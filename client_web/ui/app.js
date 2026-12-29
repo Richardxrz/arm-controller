@@ -1,3 +1,4 @@
+if (location.search.includes('static')) document.documentElement.classList.add('still');
 /* ============================================================
    机械臂客户端 · 前端逻辑
    数据源：host.py  GET /api/state（25 Hz 轮询）  POST /api/cmd
@@ -53,6 +54,7 @@ function buildJoints() {
   for (let i = 0; i < 6; i++) {
     const card = document.createElement('div');
     card.className = 'joint';
+    card.style.setProperty('--i', String(i));
     card.innerHTML = `
       <div class="errbar"><i></i></div>
       <div class="head">
@@ -61,26 +63,35 @@ function buildJoints() {
       </div>
       <div class="val">0.0<span class="unit">°</span></div>
       <div class="sub"><span class="t">目标 --</span><span class="e">误差 --</span></div>
+      <div class="track"><i class="fill"></i><b class="mark"></b></div>
       <div class="spark"><svg viewBox="0 0 100 28" preserveAspectRatio="none">
-        <polyline fill="none" stroke="rgba(237,237,240,.55)" stroke-width="1.8"
-                  vector-effect="non-scaling-stroke"
+        <defs><linearGradient id="sg${i}" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0%" stop-color="rgba(245,165,36,.20)"/>
+          <stop offset="100%" stop-color="rgba(245,165,36,0)"/>
+        </linearGradient></defs>
+        <polygon class="area" fill="url(#sg${i})" points=""></polygon>
+        <polyline class="posline" fill="none" stroke="rgba(245,165,36,.85)"
+                  stroke-width="1.6" vector-effect="non-scaling-stroke"
                   stroke-linejoin="round" stroke-linecap="round" points=""></polyline>
-        <polyline fill="none" stroke="rgba(139,139,147,.45)" stroke-width="1.2"
-                  vector-effect="non-scaling-stroke"
+        <polyline class="tgtline" fill="none" stroke="rgba(162,171,184,.5)"
+                  stroke-width="1.1" vector-effect="non-scaling-stroke"
                   stroke-dasharray="3 3" stroke-linejoin="round" points=""></polyline>
       </svg></div>`;
     host.appendChild(card);
 
-    const poly = card.querySelectorAll('polyline');
     state.joints.push({
+      card,
       name: card.querySelector('.name'),
       key: card.querySelector('.key'),
       val: card.querySelector('.val'),
       subT: card.querySelector('.t'),
       subE: card.querySelector('.e'),
       bar: card.querySelector('.errbar i'),
-      posLine: poly[0],
-      tgtLine: poly[1],
+      fill: card.querySelector('.track .fill'),
+      mark: card.querySelector('.track .mark'),
+      area: card.querySelector('.area'),
+      posLine: card.querySelector('.posline'),
+      tgtLine: card.querySelector('.tgtline'),
     });
     state.sparks.push({ pos: [], tgt: [] });
   }
@@ -285,11 +296,17 @@ function apply(s) {
       ? `实测 ${fmt(posDeg)}°  误差 ${j.err >= 0 ? '+' : ''}${fmt(j.err / DEG)}°`
       : `实测 ${hasPos ? fmt(posDeg) + '°' : '--'}`;
 
-    // 误差条：满量程 20° 打满；无实测时归零
+    // 误差柱：满量程 20° 打满；无实测时归零
     const errAbs = hasErr ? Math.abs(j.err) / DEG : 0;
     const pct = Math.min(100, (errAbs / 20) * 100);
-    ui.bar.style.width = pct.toFixed(0) + '%';
+    ui.bar.style.height = pct.toFixed(0) + '%';
     ui.bar.style.background = pct > 66 ? 'var(--err)' : pct > 33 ? 'var(--warn)' : 'var(--ok)';
+    ui.card.classList.toggle('hot', pct > 60);
+
+    // 位置 / 目标刻度轨（-180°..180° → 0..100%）
+    const pctOf = (deg) => Math.max(0, Math.min(100, ((deg + 180) / 360) * 100));
+    if (hasServo) ui.fill.style.width = pctOf(servoDeg).toFixed(1) + '%';
+    if (hasTgt) ui.mark.style.left = pctOf(j.target / DEG).toFixed(1) + '%';
 
     pushHist(i, servoDeg, hasTgt ? j.target / DEG : null);
     const h = state.sparks[i];
@@ -300,8 +317,10 @@ function apply(s) {
     const pad = span * 0.1;
     const loV = mid - span / 2 - pad, hiV = mid + span / 2 + pad;
     const lo0 = loV, hi0 = hiV;
-    ui.posLine.setAttribute('points', sparkPoints(h.pos, lo0, hi0));
+    const pts = sparkPoints(h.pos, lo0, hi0);
+    ui.posLine.setAttribute('points', pts);
     ui.tgtLine.setAttribute('points', sparkPoints(h.tgt, lo0, hi0));
+    ui.area.setAttribute('points', pts ? `0,28 ${pts} 100,28` : '');
   });
 
   if (!state.calibBuilt) buildCalib(s.joints);
@@ -332,7 +351,7 @@ function apply(s) {
     `RM2027 · ${modeTxt}${nBad ? ` · ${nBad} 轴不可信` : ''} · ${s.port || '未连接'}`;
 }
 
-let fpsMark = performance.now(), fpsCount = 0, fps = 0;
+let fpsMark = performance.now(), fpsCount = 0, fps = 0, lastMsg = 0;
 
 function startStream() {
   try {
@@ -342,7 +361,13 @@ function startStream() {
         apply(JSON.parse(ev.data));
         fpsCount++;
         const now = performance.now();
-        if (now - fpsMark >= 1000) {
+        // 首帧后立即给个瞬时值，避免统计条在窗口采满前一直显示「—」
+        if (fps === 0 && lastMsg) {
+          const inst = 1000 / Math.max(1, now - lastMsg);
+          el('st-hz').innerHTML = `${inst.toFixed(0)}<small> Hz</small>`;
+        }
+        lastMsg = now;
+        if (now - fpsMark >= 500) {
           fps = fpsCount * 1000 / (now - fpsMark);
           fpsMark = now; fpsCount = 0;
           const rx = state.last && state.last.rx_hz;
@@ -451,7 +476,7 @@ async function init3D() {
   try {
     const r = await fetch('/api/viewer');
     const { url } = await r.json();
-    if (url) el('viewer3d').src = url;
+    el('viewer3d').src = url || 'arm3d.html?embed=1';
   } catch { /* 3D 起不来不影响主界面 */ }
 }
 

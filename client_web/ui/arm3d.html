@@ -38,6 +38,7 @@ scene.add(new THREE.HemisphereLight(0xffffff, 0x223344, 1.1));
 const key = new THREE.DirectionalLight(0xffffff, 1.5); key.position.set(0.6, 1.2, 0.9); scene.add(key);
 const rim = new THREE.DirectionalLight(0x7b61ff, 0.8); rim.position.set(-0.8, 0.4, -0.7); scene.add(rim);
 
+const root = new THREE.Group(); scene.add(root);   // 机械臂整机（供构图/视点跟随复用）
 const grid = new THREE.GridHelper(2, 20, 0x1b2634, 0x121a26);
 grid.position.y = -0.001; scene.add(grid);
 
@@ -93,7 +94,7 @@ async function loadAll() {
     return box;
   };
 
-  const root = new THREE.Group(); scene.add(root);
+
   baseIds.forEach((id) => { if (models[id]) root.add(models[id]); });
 
   let parent = root;
@@ -106,7 +107,9 @@ async function loadAll() {
     const cur = box.getCenter(new THREE.Vector3());
     // pivot：上一段 bbox 与本段 bbox 的中点（近似转轴位置）
     const prev = prevBox.isEmpty() ? cur : prevBox.getCenter(new THREE.Vector3());
-    const pivot = prev.clone().add(cur).multiplyScalar(0.5);
+    // pivot 取本段 bbox 靠近上一段的那个内侧面中心：比“两段中点”更接近真实转轴，
+    // 转起来时零件不会飞散（完整解仍要靠标注关节原点，见 78 号文档）
+    const pivot = prev.clone().lerp(cur, 0.8);
 
     const pivotGroup = new THREE.Group();
     pivotGroup.position.copy(pivot).sub(prevPivot);   // 相对上一级
@@ -128,20 +131,32 @@ async function loadAll() {
     prevPivot.copy(pivot);
   }
 
-  // 视角
-  const all = new THREE.Box3();
-  Object.values(models).forEach((m) => all.union(new THREE.Box3().setFromObject(m)));
-  const c = all.getCenter(new THREE.Vector3());
-  const r = all.getSize(new THREE.Vector3()).length() * 0.75;
-  camera.position.set(c.x + r, c.y + r * 0.6, c.z + r);
-  controls.target.copy(c);
-  controls.update();
+  // 零位构图（此时所有关节旋转为 0，bbox 最紧凑，构图稳定）
   resize();
+  fitView(root);
+}
+
+// 按当前姿态的包围球 + fov 算相机距离，保证整机正好装进画面
+function fitView(obj) {
+  const box = new THREE.Box3().setFromObject(obj || scene);
+  if (box.isEmpty()) return;
+  const sphere = box.getBoundingSphere(new THREE.Sphere());
+  const c = sphere.center;
+  const fov = (camera.fov * Math.PI) / 180;
+  const dist = (sphere.radius / Math.sin(fov / 2)) * 1.12;
+  const dir = new THREE.Vector3(1, 0.62, 1).normalize();
+  camera.position.copy(c).addScaledVector(dir, dist);
+  controls.target.copy(c);
+  controls.minDistance = sphere.radius * 0.35;
+  controls.maxDistance = dist * 4;
+  controls.update();
 }
 
 /* ---------- 角度驱动 ---------- */
 let angles = [0, 0, 0, 0, 0, 0];
+const FREEZE = location.search.includes('freeze=1');   // ?freeze=1：只看零位，不跟数据（截图/排查用）
 async function poll() {
+  if (FREEZE) return;
   try {
     const s = await (await fetch('/api/state', { cache: 'no-store' })).json();
     angles = s.joints.map((j) => (j.pos !== null && j.pos !== undefined ? j.pos : j.servo));
@@ -155,13 +170,31 @@ async function poll() {
   });
 }
 
+const _c = new THREE.Vector3();
 function loop() {
   requestAnimationFrame(loop);
+  // 姿态一变，零件绕近似 pivot 转开，整体包围盒中心会漂；让视点慢慢跟住它，
+  // 这样模型不会被顶出画面（距离保持零位构图时的值，用户自己再拖/缩放）。
+  if (root && root.parent) {
+    const box = new THREE.Box3().setFromObject(root);
+    if (!box.isEmpty()) {
+      const sphere = box.getBoundingSphere(new THREE.Sphere());
+      if (sphere.radius > 0.01) {
+        controls.target.lerp(sphere.center, 0.10);
+        // 视距也跟住包围球：姿态一变零件转开、bbox 变大，慢慢拉远，保证整机留在画面里
+        const dir = camera.position.clone().sub(controls.target).normalize();
+        const want = (sphere.radius / Math.sin((camera.fov * Math.PI) / 360)) * 1.18;
+        const cur = camera.position.distanceTo(controls.target);
+        const next = cur + (want - cur) * 0.06;
+        camera.position.copy(controls.target).addScaledVector(dir, next);
+      }
+    }
+  }
   controls.update();
   renderer.render(scene, camera);
 }
 
-loadAll().then(() => { poll(); setInterval(poll, 40); loop(); });
+loadAll().then(() => { loop(); if (!FREEZE) { poll(); setInterval(poll, 40); } });
 </script>
 </body>
 </html>

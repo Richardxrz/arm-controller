@@ -820,13 +820,17 @@ class Handler(BaseHTTPRequestHandler):
             return
         # three.js 等前端库从 pc/web_viewer/lib 直供
         if path.startswith("/lib/"):
-            lib = Path(__file__).resolve().parents[1] / "web_viewer" / "lib" / path[len("/lib/"):]
-            lib = lib.resolve()
-            if lib.is_file() and str(lib).startswith(
-                    str((Path(__file__).resolve().parents[1] / "web_viewer" / "lib").resolve())):
-                ctype = {".js": "application/javascript"}.get(lib.suffix, "application/octet-stream")
-                self._send(200, lib.read_bytes(), ctype)
-                return
+            # 前端库：优先旧路径 web_viewer/lib，其次自带的 ui/lib（离线/交接用，必须两者都在）
+            rel = path[len("/lib/"):]
+            for base in (Path(__file__).resolve().parents[1] / "web_viewer" / "lib",
+                         UI_DIR / "lib"):
+                base = base.resolve()
+                lib = (base / rel).resolve()
+                if str(lib).startswith(str(base)) and lib.is_file():
+                    ctype = {".js": "application/javascript",
+                             ".css": "text/css"}.get(lib.suffix, "application/octet-stream")
+                    self._send(200, lib.read_bytes(), ctype)
+                    return
             self._send(404, b"not found", "text/plain")
             return
         # 标注页/3D 资源：/models/... → ui/models/...
