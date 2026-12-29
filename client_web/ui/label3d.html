@@ -1,0 +1,193 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8" />
+<title>零件标注 · 机械臂</title>
+<style>
+  html,body{margin:0;height:100%;background:#0a0a0b;color:#ededf0;
+            font-family:"SF Mono",ui-monospace,Menlo,monospace;font-size:12px;overflow:hidden}
+  #wrap{display:flex;height:100vh}
+  #view{flex:1;position:relative;min-width:0}
+  canvas{display:block;width:100%;height:100%}
+  #side{width:420px;border-left:1px solid #26262a;display:flex;flex-direction:column}
+  #bar{padding:10px 12px;border-bottom:1px solid #26262a;display:flex;gap:6px;flex-wrap:wrap}
+  button,select{background:#16161a;color:#ededf0;border:1px solid #35353b;border-radius:8px;
+                padding:6px 10px;font:inherit;cursor:pointer}
+  button.primary{background:#f0a83c;color:#0a0a0b;border-color:#f0a83c;font-weight:700}
+  #list{flex:1;overflow:auto}
+  .row{display:grid;grid-template-columns:22px 1fr 96px 84px;gap:6px;align-items:center;
+       padding:6px 10px;border-bottom:1px solid #1a1a1d;cursor:pointer}
+  .row:hover{background:#141418}
+  .row.sel{background:#1c1c22}
+  .row.motor td{color:#f0a83c}
+  .k{color:#8b8b93}
+  .z{color:#8b8b93;text-align:right}
+  select{width:100%;padding:3px 4px;font-size:11px}
+  #hint{padding:8px 12px;border-top:1px solid #26262a;color:#8b8b93;line-height:1.6}
+</style>
+</head>
+<body>
+<div id="wrap">
+  <div id="view"><canvas id="c"></canvas></div>
+  <div id="side">
+    <div id="bar">
+      <button onclick="guessZ()">按 Z 猜一版</button>
+      <button onclick="clearAll()">清空</button>
+      <button class="primary" onclick="exportJson()">导出 labels.json</button>
+      <button onclick="selAll()">全选</button>
+    </div>
+    <div id="list"></div>
+    <div id="hint">
+      点行 → 高亮该零件；勾选 + 下拉可批量赋值。<br>
+      归属：<b>base</b>=底座固定 / <b>J0~J5</b>=对应关节 / <b>motor</b>=电机（跟随父关节）。
+    </div>
+  </div>
+</div>
+
+<script src="/lib/three-r128.min.js"></script>
+<script src="/lib/STLLoader-umd.js"></script>
+<script src="/lib/OrbitControls.js"></script>
+<script>
+const JOINTS = ['base', 'J0', 'J1', 'J2', 'J3', 'J4', 'J5', 'motor'];
+const canvas = document.getElementById('c');
+const renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
+renderer.setPixelRatio(Math.min(2, devicePixelRatio));
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0x0a0a0b);
+const camera = new THREE.PerspectiveCamera(40, 1, 0.001, 100);
+const controls = new THREE.OrbitControls(camera, renderer.domElement);
+scene.add(new THREE.HemisphereLight(0xffffff, 0x1a2030, 1.5));
+const key = new THREE.DirectionalLight(0xffffff, 1.6); key.position.set(1, 2, 1.4); scene.add(key);
+const grid = new THREE.GridHelper(2.4, 24, 0x1b2634, 0x131a24); scene.add(grid);
+
+const MAT = new THREE.MeshStandardMaterial({ color: 0x9aa6b2, metalness: .3, roughness: .6 });
+const MAT_SEL = new THREE.MeshStandardMaterial({ color: 0xf0a83c, metalness: .2, roughness: .4 });
+const MAT_MOTOR = new THREE.MeshStandardMaterial({ color: 0x6f8fa8, metalness: .5, roughness: .4 });
+
+let parts = [], meshes = {}, labels = {}, selected = new Set();
+const loader = new THREE.STLLoader();
+
+function resize() {
+  const w = canvas.clientWidth, h = canvas.clientHeight;
+  renderer.setSize(w, h, false);
+  camera.aspect = w / h; camera.updateProjectionMatrix();
+}
+addEventListener('resize', resize);
+
+async function init() {
+  const meta = await (await fetch('models/arm2parts/parts.json')).json();
+  parts = meta.parts;
+  try {
+    const saved = JSON.parse(localStorage.getItem('arm_labels') || '{}');
+    labels = saved.labels || {};
+  } catch { labels = {}; }
+  if (!Object.keys(labels).length) guessZ(false);
+  buildList();
+  resize();            // 先定好画布尺寸，再慢慢加载 STL
+
+  const all = new THREE.Group(); scene.add(all);
+  let done = 0;
+  const load1 = (p) => new Promise((res) => loader.load(
+    `models/arm2parts/meshes/${p.id}.stl`,
+    (geo) => {
+      const m = new THREE.Mesh(geo, MAT);
+      m.userData.id = p.id;
+      all.add(m); meshes[p.id] = m;
+      done++; if (done % 10 === 0) { paint(); }
+      res();
+    }, undefined, () => res()));
+  for (let i = 0; i < parts.length; i += 8) {
+    await Promise.all(parts.slice(i, i + 8).map(load1));
+  }
+  paint();
+  const box = new THREE.Box3().setFromObject(all);
+  const c = box.getCenter(new THREE.Vector3());
+  const r = box.getSize(new THREE.Vector3()).length() * 0.8;
+  camera.position.set(c.x + r, c.y + r * 0.5, c.z + r);
+  controls.target.copy(c); controls.update();
+  resize();
+}
+
+function paint() {
+  for (const p of parts) {
+    const m = meshes[p.id]; if (!m) continue;
+    m.material = selected.has(p.id) ? MAT_SEL
+      : (labels[p.id] === 'motor' ? MAT_MOTOR : MAT);
+  }
+}
+
+function buildList() {
+  const list = document.getElementById('list');
+  list.innerHTML = parts.map((p) => `
+    <div class="row" data-id="${p.id}">
+      <input type="checkbox" data-id="${p.id}" />
+      <span><span class="k">${p.id.slice(5)}</span> ${(p.name || '').slice(0, 14) ||
+        `<span class="k">${p.size.join('×')}mm</span>`}</span>
+      <span class="z">z=${p.centroid[2]}</span>
+      <select data-id="${p.id}">
+        ${JOINTS.map((j) => `<option value="${j}" ${labels[p.id] === j ? 'selected' : ''}>${j}</option>`).join('')}
+      </select>
+    </div>`).join('');
+
+  list.querySelectorAll('.row').forEach((row) => {
+    row.addEventListener('click', (ev) => {
+      if (ev.target.tagName === 'SELECT' || ev.target.tagName === 'INPUT') return;
+      const id = row.dataset.id;
+      if (selected.has(id)) selected.delete(id); else selected.add(id);
+      row.classList.toggle('sel', selected.has(id));
+      paint();
+    });
+  });
+  list.querySelectorAll('input[type=checkbox]').forEach((cb) => {
+    cb.addEventListener('change', () => {
+      const id = cb.dataset.id;
+      if (cb.checked) selected.add(id); else selected.delete(id);
+      paint();
+    });
+  });
+  list.querySelectorAll('select').forEach((s) => {
+    s.addEventListener('change', () => {
+      const ids = selected.size ? [...selected] : [s.dataset.id];
+      ids.forEach((id) => { labels[id] = s.value; });
+      if (selected.size) {
+        list.querySelectorAll('select').forEach((el) => {
+          if (selected.has(el.dataset.id)) el.value = s.value;
+        });
+      }
+      save(); buildList(); paint();
+    });
+  });
+}
+
+function save() { localStorage.setItem('arm_labels', JSON.stringify({ labels })); }
+
+function guessZ() {
+  const zs = parts.map((p) => p.centroid[2]);
+  const z0 = Math.min(...zs), span = Math.max(1, Math.max(...zs) - z0);
+  parts.forEach((p) => {
+    const t = (p.centroid[2] - z0) / span;
+    labels[p.id] = t < 0.15 ? 'base' : 'J' + Math.min(5, Math.floor((t - 0.15) / 0.85 * 6));
+  });
+  save();
+}
+
+function clearAll() { labels = {}; selected.clear(); save(); buildList(); paint(); }
+
+function selAll() {
+  parts.forEach((p) => selected.add(p.id));
+  buildList(); paint();
+}
+
+function exportJson() {
+  const blob = new Blob([JSON.stringify({ labels }, null, 1)], { type: 'application/json' });
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = 'labels.json';
+  a.click();
+}
+
+function loop() { requestAnimationFrame(loop); controls.update(); renderer.render(scene, camera); }
+init(); loop();
+</script>
+</body>
+</html>

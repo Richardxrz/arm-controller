@@ -1,0 +1,6 @@
+# 个人标定（零点/方向/限位），各机器不同，本地生成
+calibration.json
+__pycache__/
+*.pyc
+.DS_Store
+*.log

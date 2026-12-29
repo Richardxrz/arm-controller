@@ -1,0 +1,167 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8" />
+<title>机械臂 3D · STEP 模型</title>
+<style>
+  html,body{margin:0;height:100%;background:#070a10;overflow:hidden}
+  #c{width:100%;height:100%;display:block}
+  #hud{position:fixed;left:10px;bottom:8px;color:#7f8ea3;font:11px ui-monospace,monospace}
+  #err{position:fixed;left:10px;top:10px;color:#ff5470;font:12px ui-monospace,monospace;white-space:pre}
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<div id="hud">STEP 模型 · 拖拽旋转 / 滚轮缩放</div>
+<div id="err"></div>
+
+<script src="/lib/three-r128.min.js"></script>
+<script src="/lib/STLLoader-umd.js"></script>
+<script src="/lib/OrbitControls.js"></script>
+<script>
+const err = (m) => { document.getElementById('err').textContent += m + '\n'; };
+const AXES = ['z', 'y', 'y', 'z', 'y', 'z'];   // J0 偏航 Z，肩/肘 Y，腕滚 Z，腕俯 Y，末端 Z
+
+/* ---------- three 场景 ---------- */
+const canvas = document.getElementById('c');
+const renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
+renderer.setPixelRatio(Math.min(2, devicePixelRatio));
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0x070a10);
+const camera = new THREE.PerspectiveCamera(38, 1, 0.002, 500);  // far 太小会导致缩小时模型被裁掉
+const controls = new THREE.OrbitControls(camera, renderer.domElement);
+controls.enableDamping = true;
+controls.minDistance = 0.05;
+controls.maxDistance = 12;     // 限制缩放范围，避免缩到看不见
+
+scene.add(new THREE.HemisphereLight(0xffffff, 0x223344, 1.1));
+const key = new THREE.DirectionalLight(0xffffff, 1.5); key.position.set(0.6, 1.2, 0.9); scene.add(key);
+const rim = new THREE.DirectionalLight(0x7b61ff, 0.8); rim.position.set(-0.8, 0.4, -0.7); scene.add(rim);
+
+const grid = new THREE.GridHelper(2, 20, 0x1b2634, 0x121a26);
+grid.position.y = -0.001; scene.add(grid);
+
+function resize() {
+  const w = canvas.clientWidth, h = canvas.clientHeight;
+  renderer.setSize(w, h, false);
+  camera.aspect = w / h; camera.updateProjectionMatrix();
+}
+addEventListener('resize', resize);
+
+/* ---------- 数据 ---------- */
+const partsMeta = {};       // id -> {bbox, centroid}
+const models = {};          // id -> THREE.Mesh
+const joints = [];          // 每级：{pivot, axis, rotGroup}
+const loader = new THREE.STLLoader();
+
+const mat = new THREE.MeshStandardMaterial({
+  color: 0x9fb6cc, metalness: 0.35, roughness: 0.45, flatShading: false,
+});
+const matBase = new THREE.MeshStandardMaterial({
+  color: 0x4cc9f0, metalness: 0.4, roughness: 0.5,
+});
+
+async function loadAll() {
+  const meta = await (await fetch('/models/arm/parts.json')).json();
+  meta.parts.forEach((p) => { partsMeta[p.id] = p; });
+  const model = await (await fetch('/models/arm/arm_model.json')).json();
+  const assign = model.parts || {};
+  const baseIds = model.base || [];
+
+  // 每个零件一个 mesh（几何在毫米坐标 → 缩放 0.001 到米）
+  await Promise.all(Object.keys(assign).concat(baseIds).map((id) => new Promise((res) => {
+    if (!id || models[id]) return res();
+    loader.load(`/models/arm/${id}.stl`, (geo) => {
+      geo.computeBoundingBox();
+      models[id] = new THREE.Mesh(geo, baseIds.includes(id) ? matBase : mat);
+      res();
+    }, undefined, (e) => { err(`STL ${id} 失败`); res(); });
+  })));
+
+  // ---- 关节链 ----
+  // pivot 估计：该关节零件的包围盒中心（所有该段零件 bbox 的并集中心）
+  const groups = [];
+  for (let i = 0; i < 6; i++) {
+    groups.push(Object.keys(assign).filter((k) => assign[k] === `J${i}`));
+  }
+  const unionBox = (ids) => {
+    const box = new THREE.Box3();
+    ids.forEach((id) => {
+      const m = models[id];
+      if (m) box.union(new THREE.Box3().setFromObject(m));
+    });
+    return box;
+  };
+
+  const root = new THREE.Group(); scene.add(root);
+  baseIds.forEach((id) => { if (models[id]) root.add(models[id]); });
+
+  let parent = root;
+  let prevBox = unionBox(baseIds);
+  const prevPivot = new THREE.Vector3();   // 上一级的 pivot（世界坐标）
+  for (let i = 0; i < 6; i++) {
+    const ids = groups[i];
+    if (!ids.length) continue;
+    const box = unionBox(ids);
+    const cur = box.getCenter(new THREE.Vector3());
+    // pivot：上一段 bbox 与本段 bbox 的中点（近似转轴位置）
+    const prev = prevBox.isEmpty() ? cur : prevBox.getCenter(new THREE.Vector3());
+    const pivot = prev.clone().add(cur).multiplyScalar(0.5);
+
+    const pivotGroup = new THREE.Group();
+    pivotGroup.position.copy(pivot).sub(prevPivot);   // 相对上一级
+    parent.add(pivotGroup);
+
+    const rotGroup = new THREE.Group();
+    pivotGroup.add(rotGroup);
+
+    ids.forEach((id) => {
+      const m = models[id];
+      if (!m) return;
+      m.position.copy(pivot).multiplyScalar(-1);
+      rotGroup.add(m);
+    });
+
+    joints.push({ pivot, axis: AXES[i], rot: rotGroup });
+    parent = rotGroup;
+    prevBox = box;
+    prevPivot.copy(pivot);
+  }
+
+  // 视角
+  const all = new THREE.Box3();
+  Object.values(models).forEach((m) => all.union(new THREE.Box3().setFromObject(m)));
+  const c = all.getCenter(new THREE.Vector3());
+  const r = all.getSize(new THREE.Vector3()).length() * 0.75;
+  camera.position.set(c.x + r, c.y + r * 0.6, c.z + r);
+  controls.target.copy(c);
+  controls.update();
+  resize();
+}
+
+/* ---------- 角度驱动 ---------- */
+let angles = [0, 0, 0, 0, 0, 0];
+async function poll() {
+  try {
+    const s = await (await fetch('/api/state', { cache: 'no-store' })).json();
+    angles = s.joints.map((j) => (j.pos !== null && j.pos !== undefined ? j.pos : j.servo));
+  } catch (e) { /* 后端没起就保持上一帧 */ }
+  joints.forEach((j, i) => {
+    const a = angles[i] || 0;
+    j.rot.rotation.set(0, 0, 0);
+    if (j.axis === 'z') j.rot.rotation.z = a;
+    else if (j.axis === 'y') j.rot.rotation.y = a;
+    else j.rot.rotation.x = a;
+  });
+}
+
+function loop() {
+  requestAnimationFrame(loop);
+  controls.update();
+  renderer.render(scene, camera);
+}
+
+loadAll().then(() => { poll(); setInterval(poll, 40); loop(); });
+</script>
+</body>
+</html>
