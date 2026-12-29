@@ -21,9 +21,7 @@ jobs:
       - uses: actions/checkout@v4
       - name: 生成站点（docs/）
         run: python3 tools/build_pages.py
-      - uses: actions/configure-pages@v5
-        with:
-          enablement: true          # 首次运行自动启用 Pages
+      - uses: actions/configure-pages@v5   # 需仓库管理员在 Settings→Pages 里先把 Source 选成 GitHub Actions
       - uses: actions/upload-pages-artifact@v3
         with:
           path: docs
