@@ -7,7 +7,7 @@
   3. 按"沿高度分段"把零件分组为 base + J0..J5（先给一版能动的 URDF，轴/位置后续可按实物改）
 
 用法：
-    python3 tools/step_to_urdf.py --step "/Users/.../机械臂装配体.STEP" --out ui/models/arm2
+    python3 tools/step_to_urdf.py --step "example.STEP" --out ui/models/arm2
 """
 from __future__ import annotations
 
@@ -294,7 +294,7 @@ def main() -> int:
     lines.append("</robot>")
     (out / "model.urdf").write_text("\n".join(lines), encoding="utf-8")
     (out / "parts.json").write_text(
-        json.dumps({"source": str(step_path), "parts": parts, "groups": group_of,
+        json.dumps({"source": step_path.name, "parts": parts, "groups": group_of,
                     "origins": {k: list(v) for k, v in origins.items()}},
                    ensure_ascii=False, indent=1), encoding="utf-8")
 

@@ -33,8 +33,8 @@
   <main class="card">
     <span class="tag">RM2027 · 自定义控制器</span>
     <h1>机械臂客户端（Web 版）</h1>
-    <p class="sub">浏览器实时看 6 轴关节角 / 舵机 PWM，下发使能、失能、急停与标定命令。<br />
-       这个页面是<b>前端真实 UI</b> + <b>合成数据</b>：不需要后端、不需要硬件。</p>
+    <p class="sub">查看六轴目标角与模拟跟随效果，试用暂停、同步和标定。网页没有硬件急停功能。<br />
+       在线演示使用<b>合成数据</b>，所有操作只在当前页面生效。</p>
 
     <a href="demo/"><img class="shot" src="asset/demo.png" alt="客户端界面截图（合成数据演示）" /></a>
 
@@ -47,14 +47,15 @@
     <ul>
       <li>后端 <code>client_web/host.py</code>：串口线程 + 0x0311 上行解析 + HTTP/SSE API</li>
       <li>前端 <code>client_web/ui/</code>：原生 JS，无构建步骤、无第三方框架</li>
-      <li>演示页用 <code>pages/demo-shim.js</code> 接管 <code>/api/*</code>，帧率 10 Hz 合成数据</li>
+      <li>演示页用 <code>pages/demo-shim.js</code> 接管 <code>/api/*</code>，每秒生成 30 次状态更新</li>
     </ul>
 
-    <pre>git clone git@github.com:Richardxrz/arm-controller.git
-cd arm-controller &amp;&amp; pip install pyserial
-./start_web.sh          # 本机起真后端：http://127.0.0.1:8765</pre>
+    <pre>git clone https://github.com/Richardxrz/arm-controller.git
+cd arm-controller
+# Windows 双击 scripts-win 里的“启动客户端.bat”
+# macOS / Linux 运行 ./start_web.sh</pre>
 
-    <footer>静态演示页不发任何网络请求；3D 视图使用仓库内 4.3 MB 简化模型。</footer>
+    <footer>演示页只加载本站资源。简化模型的转轴为估算值，仅供预览。</footer>
   </main>
 </body>
 </html>

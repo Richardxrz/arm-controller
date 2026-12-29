@@ -10,7 +10,6 @@
 """
 from __future__ import annotations
 
-import re
 import shutil
 from pathlib import Path
 
@@ -21,7 +20,7 @@ DEMO = OUT / "demo"
 SHIM = ROOT / "pages" / "demo-shim.js"
 
 # 前端页面：只带演示需要的
-FILES = ["index.html", "app.js", "style.css", "arm3d.html"]
+FILES = ["index.html", "app.js", "style.css", "arm3d.html", "camera-fit.js"]
 
 
 def inject_shim(html: str) -> str:
@@ -33,30 +32,38 @@ def inject_shim(html: str) -> str:
 
 
 def build_demo() -> None:
-    if DEMO.exists():
-        shutil.rmtree(DEMO)
-    DEMO.mkdir(parents=True)
+    # 只打包演示需要的资源。缺失或多余的文件需先核对，避免把本机文件一并发布。
+    assets = {
+        "demo/demo-shim.js": SHIM,
+        "asset/demo.png": ROOT / "pages" / "asset" / "demo.png",
+    }
+    for name in ("three-r128.min.js", "STLLoader-umd.js", "OrbitControls.js",
+                 "ColladaLoader.js", "URDFLoader.js", "LICENSE-three.txt", "LICENSE-urdf-loader.txt"):
+        assets["demo/lib/" + name] = ROOT / "pages" / "lib" / name
+    for name in ("parts.json", "arm_model.json", *(f"part_{n:02}.stl" for n in range(40))):
+        assets["demo/models/arm/" + name] = UI / "models" / "arm" / name
+    known = set(assets) | {"index.html", ".nojekyll"} | {"demo/" + name for name in FILES}
+    for path in OUT.rglob("*"):
+        if (path.is_symlink() or path.resolve() != path or
+                (path.is_file() and path.relative_to(OUT).as_posix() not in known)):
+            raise ValueError(f"请先检查 docs 内的额外文件或链接 {path.name}")
+    DEMO.mkdir(parents=True, exist_ok=True)
     for name in FILES:
-        src = UI / name
-        if not src.exists():
-            continue
-        text = src.read_text(encoding="utf-8")
-        text = inject_shim(text)
-        if name == "arm3d.html":                      # 绝对路径装不下 GitHub Pages 子路径
+        text = (UI / name).read_text(encoding="utf-8")
+        if name == "index.html":
+            text = inject_shim(text)
+            if "demo-shim.js" not in text:
+                raise ValueError("未找到演示模式脚本插入点")
+        elif name == "arm3d.html":
             text = text.replace("/models/", "models/").replace("/lib/", "lib/")
-        (DEMO / name).write_text(text, encoding="utf-8")
-    shutil.copy2(SHIM, DEMO / "demo-shim.js")
-    models = UI / "models" / "arm"
-    if models.exists():
-        shutil.copytree(models, DEMO / "models" / "arm")
-    asset = ROOT / "pages" / "asset"
-    if asset.exists():
-        shutil.copytree(asset, OUT / "asset")
-    # three.js（arm3d.html 用）：随仓库 vendored 在 pages/lib
-    lib = ROOT / "pages" / "lib"
-    if lib.exists():
-        shutil.copytree(lib, DEMO / "lib")
-        print(f"已带 three.js: {len(list((DEMO / 'lib').iterdir()))} 个文件")
+            text = text.replace("</head>", '<script src="demo-shim.js"></script>\n</head>')
+        (DEMO / name).write_text(text, encoding="utf-8", newline="\n")
+    for name, src in assets.items():
+        if not src.is_file() or src.resolve() != src:
+            raise ValueError(f"演示资源缺失或路径无效 {name}")
+        dst = OUT / name
+        dst.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copyfile(src, dst)
 
 
 LANDING = """<!DOCTYPE html>
@@ -94,8 +101,8 @@ LANDING = """<!DOCTYPE html>
   <main class="card">
     <span class="tag">RM2027 · 自定义控制器</span>
     <h1>机械臂客户端（Web 版）</h1>
-    <p class="sub">浏览器实时看 6 轴关节角 / 舵机 PWM，下发使能、失能、急停与标定命令。<br />
-       这个页面是<b>前端真实 UI</b> + <b>合成数据</b>：不需要后端、不需要硬件。</p>
+    <p class="sub">查看六轴目标角与模拟跟随效果，试用暂停、同步和标定。网页没有硬件急停功能。<br />
+       在线演示使用<b>合成数据</b>，所有操作只在当前页面生效。</p>
 
     <a href="demo/"><img class="shot" src="asset/demo.png" alt="客户端界面截图（合成数据演示）" /></a>
 
@@ -108,14 +115,15 @@ LANDING = """<!DOCTYPE html>
     <ul>
       <li>后端 <code>client_web/host.py</code>：串口线程 + 0x0311 上行解析 + HTTP/SSE API</li>
       <li>前端 <code>client_web/ui/</code>：原生 JS，无构建步骤、无第三方框架</li>
-      <li>演示页用 <code>pages/demo-shim.js</code> 接管 <code>/api/*</code>，帧率 10 Hz 合成数据</li>
+      <li>演示页用 <code>pages/demo-shim.js</code> 接管 <code>/api/*</code>，每秒生成 30 次状态更新</li>
     </ul>
 
-    <pre>git clone git@github.com:Richardxrz/arm-controller.git
-cd arm-controller &amp;&amp; pip install pyserial
-./start_web.sh          # 本机起真后端：http://127.0.0.1:8765</pre>
+    <pre>git clone https://github.com/Richardxrz/arm-controller.git
+cd arm-controller
+# Windows 双击 scripts-win 里的“启动客户端.bat”
+# macOS / Linux 运行 ./start_web.sh</pre>
 
-    <footer>静态演示页不发任何网络请求；3D 视图使用仓库内 4.3 MB 简化模型。</footer>
+    <footer>演示页只加载本站资源。简化模型的转轴为估算值，仅供预览。</footer>
   </main>
 </body>
 </html>
@@ -123,11 +131,11 @@ cd arm-controller &amp;&amp; pip install pyserial
 
 
 def main() -> None:
-    if OUT.exists():            # 幂等：每次从零生成，避免 CI 上 checkout 的旧产物冲突
-        shutil.rmtree(OUT)
+    if OUT.is_symlink() or OUT.resolve() != ROOT.resolve() / "docs":
+        raise ValueError("站点输出目录必须是项目内的 docs")
     OUT.mkdir(parents=True, exist_ok=True)
     build_demo()
-    (OUT / "index.html").write_text(LANDING, encoding="utf-8")
+    (OUT / "index.html").write_text(LANDING, encoding="utf-8", newline="\n")
     (OUT / ".nojekyll").write_text("", encoding="utf-8")
     n = sum(1 for _ in OUT.rglob("*") if _.is_file())
     print(f"docs/ 生成完成：{n} 个文件")

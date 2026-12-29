@@ -8,7 +8,7 @@
   4. tools/urdf_from_labels.py --labels labels.json 生成正确关节树的 URDF
 
 用法：
-    python3 tools/export_parts.py --step "/Users/a1234/Documents/重装/机械臂装配体.STEP" \
+    python3 tools/export_parts.py --step "example.STEP" \
         --out ui/models/arm2parts
 """
 from __future__ import annotations
@@ -131,7 +131,7 @@ def main() -> int:
         })
 
     (out / "parts.json").write_text(
-        json.dumps({"source": str(step_path), "flip": flip, "unit": "mm", "parts": parts},
+        json.dumps({"source": step_path.name, "flip": flip, "unit": "mm", "parts": parts},
                    ensure_ascii=False, indent=1), encoding="utf-8")
     total = sum(f.stat().st_size for f in mesh_dir.glob("*.stl"))
     print(f"写出 {len(parts)} 个零件，STL 共 {total/1e6:.1f} MB → {out}")

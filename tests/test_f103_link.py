@@ -43,6 +43,8 @@ def make_backend(via_bridge=True, bridge_prefix=False):
     b._buf = bytearray()
     b.links = {k: False for k in b.links}
     b.enabled = True
+    # 这里验证已经明确解锁后的原始下行字节，默认只读另有独立回归。
+    b.writable = True
     b.estop = False
     return b
 
@@ -177,9 +179,6 @@ class TestCommands(unittest.TestCase):
         self.assertFalse(b.cmd("nope", {})["ok"])
         self.assertEqual(b.ser.getvalue(), b"")
 
-
-if __name__ == "__main__":
-    unittest.main()
 
 class TestBridgeAir(unittest.TestCase):
     """桥 v2 的空口副路：从字节流捞 peer=linked 后，ESP-NOW/C3 两格要亮。"""

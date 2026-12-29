@@ -1,59 +1,50 @@
-# 机械臂客户端（Web 版）
+# 机械臂客户端
 
-浏览器操控 6 轴机械臂的上位机：`host.py` 起本地服务（默认 `http://127.0.0.1:8765`），
-页面轮询 `/api/state` 显示关节角/舵机 PWM，命令走 `/api/cmd`。
+在浏览器中查看六轴手柄的目标角、趋势和三维姿态。启动时使用模拟数据。切换到串口后，只有从设备收到的可用数据才会显示为实时值。
 
-```
-浏览器 ──HTTP/SSE──> client_web/host.py ──USB CDC 921600──> ESP32-S3 桥 ──UART──> STM32F103 ──> 6× 舵机
-```
+![六轴客户端的模拟界面](pages/asset/demo.png)
 
-## 在线演示（GitHub Pages）
+## 本机启动
 
-- 演示页：**https://richardxrz.github.io/arm-controller/demo/** —— 真实前端 + 合成数据，无后端无硬件
-- 落地页：https://richardxrz.github.io/arm-controller/
-- 本地重新生成站点：`python3 tools/build_pages.py`（产物在 `docs/`，推 main 后由 `.github/workflows/pages.yml` 自动发布）
+需要 Python 3.10 或更新版本。模拟、单元测试和三维预览均可离线运行。连接串口另需在启动器使用的 Python 里安装 `pyserial`。
 
-## 跑起来
+**Windows** 双击 `scripts-win\启动客户端.bat`。用同一目录的 `关闭客户端.bat` 结束服务。也可以在仓库根目录运行下面的命令。
 
-需要 Python 3.10+ 和 `pyserial`（只读状态时可不装，装了才能连串口）。
-
-```bash
-pip install pyserial
-./start_web.sh              # mac / linux：起服务并开浏览器
-./start_web.sh --stop       # 关闭
+```powershell
+powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts-win\start-web.ps1 -NoBrowser
+powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts-win\start-web.ps1 -Status
+powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts-win\start-web.ps1 -Stop
 ```
 
-Windows：双击 `scripts-win\启动客户端.bat`（关闭用 `关闭客户端.bat`），或
-`powershell -ExecutionPolicy Bypass -File scripts-win\start-web.ps1`。
+**macOS 和 Linux** 运行 `./start_web.sh`。通过 `./start_web.sh --status` 查询地址，`./start_web.sh --stop` 关闭服务。
 
-没接硬件也能跑：自动进入**演示（mock）模式**，关节角随时间摆动，用来调页面。
+服务仅监听 `127.0.0.1`。默认尝试 8765、18765，再由系统分配空闲端口。重复启动会打开当前目录的同一实例。`run/web.log` 记录启动信息。`run/` 含本地实例凭据，请勿分享。
 
-## 目录
+## 界面和设备
 
-| 路径 | 说明 |
-|---|---|
-| `client_web/host.py` | 全部后端：串口线程、0x0311 上行解析、0x0310/0x0311 下行命令、HTTP API、标定读写 |
-| `client_web/ui/` | 页面：`index.html` / `app.js` / `style.css`，3D 看板 `arm3d.html`，部件标注 `label.html` |
-| `client_web/ui/models/arm` | 4.3 MB 简化模型（`arm3d.html` 用） |
-| `client_web/tools/` | STEP→URDF / 拆分网格等离线脚本 |
-| `tests/test_f103_link.py` | 主机侧单测（0x0311 解析、NaN 轴、命令前缀、下发字节） |
-| `scripts-win/` | Windows 启动/关闭/打包脚本 |
-| `calibration.example.json` | 标定文件示例；实际用 `client_web/calibration.json`（已 gitignore，各机器自己生成） |
+- 模拟模式下可暂停、恢复、重新同步和修改标定。修改仅在当前模拟会话有效。三维简模由 40 个部件组成，转轴、中心和方向为近似值，不能用于判定真实行程或干涉。
+- 串口连接需手动选择，默认只读。设备名称和 VID/PID 只提供线索。收到有效数据后核对帧率、帧龄、序号缺口与各轴状态。未知的链路显示灰色，超时轴的模型保持最后姿态。
+- 上行目标与电机反馈分开计时。有效角度帧中断 500 ms 后锁定下发。无效轴隐藏数值。串口接收速率与网页刷新率分别统计。
+- 模拟急停、停止网页服务或关闭浏览器都不能保证设备停止。参数命令没有逐条回执，串口写入成功不能证明固件已执行。详见[链路说明](client_web/README_START.md)。
 
-## 协议（与固件契约，改前先对齐）
+## 开发与测试
 
-- 串口 **921600**，F103 以 ~77 Hz 发 `0x0311` 上行帧（60 B 载荷，6×float 关节角 + 6×pwm + 夹爪 + 按键 + 标志）。
-- 下行：`0x0310` 关节/夹爪目标；`0x0311` 控制台文本（`dir`/`gain`/`zero`/`scale` 等）。
-- 命令**无回执**，验证看下一帧数据。
-
-## 已知限制
-
-- 精细 3D 模型（`ui/models/arm2`，141 MB，URDF+网格）不在仓库里：3D 看板需要它时另行提供；
-  没有它时页面其余功能不受影响（`arm3d.html` 用仓库内的 4.3 MB 简化模型仍可看姿态）。
-- 串口号自动探测：mac `/dev/cu.usbmodem*`、Windows `COM*`；探测不到时在页面里手选。
-
-## 测试
-
-```bash
-python3 -m unittest discover -s tests -v
+```powershell
+python -m unittest discover -s tests -v
+python tools/build_pages.py
+python -m http.server 8000 --bind 127.0.0.1 --directory docs
 ```
+
+最后一条用于在 [本机预览静态演示](http://127.0.0.1:8000/demo/)。`pages/demo-shim.js` 只生成模拟数据，不访问本地硬件服务。`docs/` 由脚本按清单生成，修改前端后请重新生成并检查差异。[线上演示](https://richardxrz.github.io/arm-controller/demo/) 由主分支的 Pages 工作流发布，开发分支与线上版本可能不同。
+
+在 Windows 下制作免安装目录，先在打包用的 Python 环境安装 `pyinstaller` 和 `pyserial`，再运行 `powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts-win\build-app.ps1`。成品在 `dist\ArmClient`，请保留整个目录。可用 `-Python` 指定解释器，`-Dist` 指定新的输出目录。
+
+| 文件 | 用途 |
+| --- | --- |
+| `client_web/host.py` | 串口收帧、模拟、HTTP 和 SSE |
+| `client_web/local_service.py`、`scripts-win/manage_web.py` | 本机端口、实例核验和退出 |
+| `client_web/ui/` | 六轴界面、三维简模和镜头控制 |
+| `tests/` | 内存串口、帧解析、异常输入和本地服务回归 |
+| `pages/lib/` | 本地 JS 依赖和许可文本 |
+
+three.js r128 及配套加载器采用 [MIT 许可](pages/lib/LICENSE-three.txt)。URDFLoader 随附 [Apache 2.0 许可](pages/lib/LICENSE-urdf-loader.txt)。

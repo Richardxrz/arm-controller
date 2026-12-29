@@ -23,24 +23,26 @@
       </div>
       <div>
         <h1>机械臂客户端</h1>
-        <p id="brand-sub">RM2027 · 自定义控制器</p>
+        <p id="brand-sub">正在连接本机服务</p>
       </div>
     </div>
 
     <div class="pills" id="pills"></div>
 
     <div class="actions">
-      <button class="btn ghost" id="btn-connect" title="选择串口或 Mock">
+      <button class="btn primary" id="btn-connect" title="选择串口或模拟模式">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
              stroke-linecap="round"><path d="M8 12h8M12 8v8"/><circle cx="12" cy="12" r="9"/></svg>
-        连接
+        连接设备
       </button>
-      <button class="btn" id="btn-enable">使能</button>
-      <button class="btn" id="btn-disable">失能</button>
-      <button class="btn primary" id="btn-resync">重新同步</button>
-      <button class="btn danger" id="btn-estop">急停</button>
+      <button class="btn" id="btn-enable" hidden>恢复模拟</button>
+      <button class="btn" id="btn-disable" hidden>暂停模拟</button>
+      <button class="btn" id="btn-unlock" hidden>允许标定</button>
+      <button class="btn" id="btn-resync" disabled>重新同步</button>
+      <button class="btn danger" id="btn-estop" hidden>模拟急停</button>
     </div>
   </header>
+  <div id="notice" class="notice" role="status" hidden></div>
 
   <!-- ───────── 主网格 ───────── -->
   <main class="grid">
@@ -50,35 +52,46 @@
 
     <!-- 3D 姿态（复用 pc/web_viewer：reBot 开源 URDF + three.js URDFLoader） -->
     <section class="card pose">
-      <div class="title">机械臂姿态 <span class="tag" id="pose-tag">URDF · 3D</span></div>
+      <div class="title">三维姿态 <span class="tag" id="pose-tag">正在加载模型</span>
+        <button class="text-button" id="btn-quality" title="切换显示网格，不影响角度和标定" hidden>查看原模</button>
+        <button class="text-button" id="btn-reset-view">重置视角</button></div>
       <div class="canvas" style="overflow:hidden;border-radius:12px;background:#0a0a0b">
         <iframe id="viewer3d" src="about:blank" title="3D 姿态"
                 style="width:100%;height:100%;border:0;display:block"></iframe>
       </div>
+      <div class="help">左键旋转 · 右键平移 · 滚轮缩放</div>
     </section>
 
     <!-- 标定面板 -->
     <section class="card calib">
-      <div class="title">标定 <span class="tag" id="calib-tag">零点 / 方向 / 增益</span></div>
+      <div class="title">关节标定 <span class="tag" id="calib-tag">仅本次模拟</span></div>
+      <div class="row fields"><span>轴</span><span>零点 PWM</span><span>方向</span><span>增益</span></div>
       <div class="rows" id="calib-rows"></div>
     </section>
 
     <!-- 日志 -->
     <section class="card logs">
       <div class="title">
-        日志
+        运行日志
         <span class="tag">
           <label style="cursor:pointer"><input type="checkbox" id="log-pause" /> 暂停</label>
         </span>
       </div>
+      <div id="frame-meta" hidden></div>
       <div class="stream" id="log-stream"></div>
+      <form id="console" hidden>
+        <input id="console-line" aria-label="F103 单行命令" maxlength="64" placeholder="输入标定命令，例如 dir 0 -1" autocomplete="off" />
+        <button class="btn" id="btn-send" type="submit">发送</button>
+      </form>
     </section>
 
     <!-- 统计条 -->
     <div class="stats">
       <div class="stat"><div class="l">界面刷新</div><div class="v" id="st-hz">--<small> Hz</small></div></div>
-      <div class="stat"><div class="l">延迟</div><div class="v" id="st-lat">--<small> ms</small></div></div>
-      <div class="stat"><div class="l">丢帧</div><div class="v" id="st-drop">0</div></div>
+      <div class="stat"><div class="l">硬件帧率</div><div class="v" id="st-link">—</div></div>
+      <div class="stat"><div class="l" id="age-label">帧龄</div><div class="v" id="st-lat">--<small> ms</small></div></div>
+      <div class="stat"><div class="l" id="rx-label">有效收帧</div><div class="v" id="st-rx">--</div></div>
+      <div class="stat"><div class="l" id="drop-label">序号缺口</div><div class="v" id="st-drop">--</div></div>
     </div>
 
   </main>
@@ -87,29 +100,31 @@
 <!-- ───────── 急停横幅 ───────── -->
 <div class="estop-banner" id="estop-banner">
   <div class="box">
-    <h2>急停已触发</h2>
-    <p>机械臂已停止跟随，确认现场安全后清除故障</p>
-    <button class="btn primary" id="btn-clear-fault">清除故障 / 恢复</button>
+    <h2 id="estop-title">模拟已暂停</h2>
+    <p id="estop-msg">只影响模拟画面，未发送硬件急停指令。</p>
+    <button class="btn primary" id="btn-clear-fault">清除本地标记</button>
   </div>
 </div>
 
 <!-- ───────── 连接弹层 ───────── -->
 <div class="modal" id="modal">
   <div class="panel">
-    <h3>连接</h3>
+    <h3>选择设备</h3>
     <div class="field">
-      <select id="port-select"></select>
+      <select id="port-select" aria-label="串口"></select>
       <button class="btn" id="btn-refresh-ports" title="刷新串口">↻</button>
     </div>
-    <p class="hint">选真实串口接 ESP32-S3；没有硬件就用 Mock（数据平滑、可演示全部交互）。</p>
+    <p class="hint">请按实际设备核对 COM 口。S3 桥为首选，F103 与其他 STM32 设备可能同名。连接后默认只读。</p>
+    <p id="connect-error" role="alert"></p>
     <div class="actions" style="margin-top:16px;justify-content:flex-end">
       <button class="btn ghost" id="btn-modal-cancel">取消</button>
-      <button class="btn" id="btn-mock">Mock 模式</button>
-      <button class="btn primary" id="btn-connect-real">连接串口</button>
+      <button class="btn" id="btn-mock">切换到模拟</button>
+      <button class="btn primary" id="btn-connect-real" disabled>连接串口</button>
     </div>
   </div>
 </div>
 
+<div id="toast" role="status" hidden></div>
 <script src="demo-shim.js"></script>
 <script src="app.js"></script>
 </body>

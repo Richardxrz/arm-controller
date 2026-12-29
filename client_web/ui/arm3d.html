@@ -1,167 +1,157 @@
-<!DOCTYPE html>
+<!doctype html>
 <html lang="zh-CN">
 <head>
-<meta charset="utf-8" />
-<title>机械臂 3D · STEP 模型</title>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>六轴姿态简图</title>
 <style>
-  html,body{margin:0;height:100%;background:#070a10;overflow:hidden}
-  #c{width:100%;height:100%;display:block}
-  #hud{position:fixed;left:10px;bottom:8px;color:#7f8ea3;font:11px ui-monospace,monospace}
-  #err{position:fixed;left:10px;top:10px;color:#ff5470;font:12px ui-monospace,monospace;white-space:pre}
+html,body{margin:0;height:100%;background:#0c1219;overflow:hidden;color:#b9c7d5;font:12px/1.5 system-ui,"Microsoft YaHei",sans-serif}
+#c{display:block;width:100%;height:100%;touch-action:none}
+#hud,#error{position:absolute;left:12px;bottom:10px;max-width:86%;padding:5px 8px;background:#101820da;border-radius:6px;pointer-events:none}
+#error{bottom:auto;top:10px;color:#ffba75} [hidden]{display:none}
 </style>
 </head>
 <body>
-<canvas id="c"></canvas>
-<div id="hud">STEP 模型 · 拖拽旋转 / 滚轮缩放</div>
-<div id="err"></div>
-
+<canvas id="c" aria-label="六轴机械臂简化模型，可拖动旋转和缩放"></canvas>
+<div id="hud">载入简化模型…</div><div id="error" hidden role="alert"></div>
 <script src="/lib/three-r128.min.js"></script>
 <script src="/lib/STLLoader-umd.js"></script>
 <script src="/lib/OrbitControls.js"></script>
+<script src="camera-fit.js"></script>
 <script>
-const err = (m) => { document.getElementById('err').textContent += m + '\n'; };
-const AXES = ['z', 'y', 'y', 'z', 'y', 'z'];   // J0 偏航 Z，肩/肘 Y，腕滚 Z，腕俯 Y，末端 Z
-
-/* ---------- three 场景 ---------- */
-const canvas = document.getElementById('c');
-const renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
-renderer.setPixelRatio(Math.min(2, devicePixelRatio));
-const scene = new THREE.Scene();
-scene.background = new THREE.Color(0x070a10);
-const camera = new THREE.PerspectiveCamera(38, 1, 0.002, 500);  // far 太小会导致缩小时模型被裁掉
-const controls = new THREE.OrbitControls(camera, renderer.domElement);
-controls.enableDamping = true;
-controls.minDistance = 0.05;
-controls.maxDistance = 12;     // 限制缩放范围，避免缩到看不见
-
-scene.add(new THREE.HemisphereLight(0xffffff, 0x223344, 1.1));
-const key = new THREE.DirectionalLight(0xffffff, 1.5); key.position.set(0.6, 1.2, 0.9); scene.add(key);
-const rim = new THREE.DirectionalLight(0x7b61ff, 0.8); rim.position.set(-0.8, 0.4, -0.7); scene.add(rim);
-
-const grid = new THREE.GridHelper(2, 20, 0x1b2634, 0x121a26);
-grid.position.y = -0.001; scene.add(grid);
-
-function resize() {
-  const w = canvas.clientWidth, h = canvas.clientHeight;
-  renderer.setSize(w, h, false);
-  camera.aspect = w / h; camera.updateProjectionMatrix();
+'use strict';
+const embedded = new URLSearchParams(location.search).get('embed') === '1' && parent !== window;
+const hud = document.querySelector('#hud');
+const failure = document.querySelector('#error');
+function fail(message) {
+  failure.hidden = false;
+  failure.textContent = message;
+  hud.hidden = true;
+  if (embedded) parent.postMessage('arm-preview-failed', location.origin);
 }
-addEventListener('resize', resize);
-
-/* ---------- 数据 ---------- */
-const partsMeta = {};       // id -> {bbox, centroid}
-const models = {};          // id -> THREE.Mesh
-const joints = [];          // 每级：{pivot, axis, rotGroup}
-const loader = new THREE.STLLoader();
-
-const mat = new THREE.MeshStandardMaterial({
-  color: 0x9fb6cc, metalness: 0.35, roughness: 0.45, flatShading: false,
+const angles = Array(6).fill(0);
+let sourceSession = '';
+function setAngles(values, session) {
+  if (!Array.isArray(values) || values.length !== 6) return;
+  if (session !== sourceSession) { angles.fill(0); sourceSession = session; }
+  values.forEach((a,i) => { if (Number.isFinite(a)) angles[i] = a; });
+}
+// 这里只依据仓库简模 40 个零件的中心和装配关系估算。原标注的 J0、J4 没有单独分组。
+// 下表的展开角仅决定简图的零姿态，不用于反馈、标定或下发。坐标以毫米列出，STL 已是米。
+const chain = [
+  { axis:'y', at:[242,-170,135], rest:0, ids:[1,2,3,4,5] },
+  { axis:'z', at:[242,-170,135], rest:1.14, ids:[6,7,8,9,10,11,12,13,14,19,20] },
+  { axis:'z', at:[512,-170,135], rest:-1.64, ids:[15,16,17,18,21,22,24] },
+  { axis:'z', at:[185,-113,135], rest:0, ids:[23,25,26,27] },
+  { axis:'y', at:[111,-114,125], rest:0, ids:[28,29,30,31,32] },
+  { axis:'x', at:[69,-114,125], rest:0, ids:[33,34,35,36,37,38,39] }
+];
+const joints = [];
+let controls, camera, renderer, scene, rig, framing;
+function restoreView() { framing?.reset(); }
+addEventListener('message', e => {
+  if (!embedded || e.source !== parent || e.origin !== location.origin) return;
+  if (e.data === 'arm-reset-view') restoreView();
+  if (e.data?.type === 'arm-angles') setAngles(e.data.angles, e.data.session);
 });
-const matBase = new THREE.MeshStandardMaterial({
-  color: 0x4cc9f0, metalness: 0.4, roughness: 0.5,
-});
-
-async function loadAll() {
-  const meta = await (await fetch('/models/arm/parts.json')).json();
-  meta.parts.forEach((p) => { partsMeta[p.id] = p; });
-  const model = await (await fetch('/models/arm/arm_model.json')).json();
-  const assign = model.parts || {};
-  const baseIds = model.base || [];
-
-  // 每个零件一个 mesh（几何在毫米坐标 → 缩放 0.001 到米）
-  await Promise.all(Object.keys(assign).concat(baseIds).map((id) => new Promise((res) => {
-    if (!id || models[id]) return res();
-    loader.load(`/models/arm/${id}.stl`, (geo) => {
-      geo.computeBoundingBox();
-      models[id] = new THREE.Mesh(geo, baseIds.includes(id) ? matBase : mat);
-      res();
-    }, undefined, (e) => { err(`STL ${id} 失败`); res(); });
-  })));
-
-  // ---- 关节链 ----
-  // pivot 估计：该关节零件的包围盒中心（所有该段零件 bbox 的并集中心）
-  const groups = [];
-  for (let i = 0; i < 6; i++) {
-    groups.push(Object.keys(assign).filter((k) => assign[k] === `J${i}`));
-  }
-  const unionBox = (ids) => {
-    const box = new THREE.Box3();
-    ids.forEach((id) => {
-      const m = models[id];
-      if (m) box.union(new THREE.Box3().setFromObject(m));
-    });
-    return box;
-  };
-
-  const root = new THREE.Group(); scene.add(root);
-  baseIds.forEach((id) => { if (models[id]) root.add(models[id]); });
-
-  let parent = root;
-  let prevBox = unionBox(baseIds);
-  const prevPivot = new THREE.Vector3();   // 上一级的 pivot（世界坐标）
-  for (let i = 0; i < 6; i++) {
-    const ids = groups[i];
-    if (!ids.length) continue;
-    const box = unionBox(ids);
-    const cur = box.getCenter(new THREE.Vector3());
-    // pivot：上一段 bbox 与本段 bbox 的中点（近似转轴位置）
-    const prev = prevBox.isEmpty() ? cur : prevBox.getCenter(new THREE.Vector3());
-    const pivot = prev.clone().add(cur).multiplyScalar(0.5);
-
-    const pivotGroup = new THREE.Group();
-    pivotGroup.position.copy(pivot).sub(prevPivot);   // 相对上一级
-    parent.add(pivotGroup);
-
-    const rotGroup = new THREE.Group();
-    pivotGroup.add(rotGroup);
-
-    ids.forEach((id) => {
-      const m = models[id];
-      if (!m) return;
-      m.position.copy(pivot).multiplyScalar(-1);
-      rotGroup.add(m);
-    });
-
-    joints.push({ pivot, axis: AXES[i], rot: rotGroup });
-    parent = rotGroup;
-    prevBox = box;
-    prevPivot.copy(pivot);
-  }
-
-  // 视角
-  const all = new THREE.Box3();
-  Object.values(models).forEach((m) => all.union(new THREE.Box3().setFromObject(m)));
-  const c = all.getCenter(new THREE.Vector3());
-  const r = all.getSize(new THREE.Vector3()).length() * 0.75;
-  camera.position.set(c.x + r, c.y + r * 0.6, c.z + r);
-  controls.target.copy(c);
+function resize(){
+  const w = Math.max(1, innerWidth), h = Math.max(1, innerHeight);
+  renderer.setSize(w,h,false);
+  camera.aspect = w/h;
+  camera.updateProjectionMatrix();
+}
+function draw(){
+  joints.forEach((r,i) => { r.rotation[chain[i].axis] = chain[i].rest + angles[i]; });
+  framing.update();
   controls.update();
+  renderer.render(scene,camera);
+}
+async function start() {
+  if (typeof THREE === 'undefined' || !THREE.STLLoader || !THREE.OrbitControls)
+    throw Error('缺少本地三维库，请检查 lib 目录。');
+  renderer = new THREE.WebGLRenderer({canvas:document.querySelector('#c'),antialias:true});
+  renderer.setPixelRatio(Math.min(1.6,devicePixelRatio));
+  renderer.outputEncoding = THREE.sRGBEncoding;
+  scene = new THREE.Scene();
+  scene.background = new THREE.Color(0x0d141c);
+  camera = new THREE.PerspectiveCamera(39,1,.01,10);
+  controls = new THREE.OrbitControls(camera,renderer.domElement);
+  controls.enableDamping = true;
+  controls.minDistance = .15;
+  controls.maxDistance = 4;
+  scene.add(new THREE.HemisphereLight(0xe5f3ff,0x42495e,1.1));
+  const key = new THREE.DirectionalLight(0xfff4df,1.4);
+  key.position.set(-1,1.5,1.1);
+  const rim = new THREE.DirectionalLight(0xaccfff,.9);
+  rim.position.set(1,.6,-.8);
+  scene.add(key,rim);
+  const grid = new THREE.GridHelper(2.5,50,0x354456,0x233343);
+  grid.material.transparent = true;
+  grid.material.opacity = .55;
+  scene.add(grid);
+  rig = new THREE.Group();
+  rig.position.set(-.242,.223,-.135);
+  scene.add(rig);
+  const material = color => new THREE.MeshStandardMaterial({color,metalness:.32,roughness:.58});
+  const silver = material(0xa8bdcd), gold = material(0xe7a345), graphite = material(0x496480);
+  const loader = new THREE.STLLoader();
+  const ids = [0, ...chain.flatMap(x => x.ids)];
+  if (new Set(ids).size !== 40 || ids.length !== 40) throw Error('简化模型部件编号重复或缺失。');
+  const meshes = [];
+  let loaded = 0;
+  await Promise.all(ids.map(async id => {
+    const path = '/models/arm/part_' + String(id).padStart(2,'0') + '.stl';
+    const geometry = await loader.loadAsync(path);
+    const accent = [3,5,19,20,28,33].includes(id);
+    meshes[id] = new THREE.Mesh(geometry,accent ? gold : (id === 0 || id === 39 ? graphite : silver));
+    hud.textContent = '正在加载简模 ' + (++loaded) + ' / 40';
+  }));
+  rig.add(meshes[0]);
+  let parentJoint = rig, previous = new THREE.Vector3();
+  for (const item of chain) {
+    const origin = new THREE.Vector3(...item.at).multiplyScalar(.001);
+    const joint = new THREE.Group();
+    joint.position.copy(origin).sub(previous);
+    joint.rotation[item.axis] = item.rest;
+    parentJoint.add(joint);
+    for (const id of item.ids) {
+      meshes[id].position.copy(origin).multiplyScalar(-1);
+      joint.add(meshes[id]);
+    }
+    joints.push(joint);
+    previous = origin;
+    parentJoint = joint;
+  }
   resize();
+  framing = createArmFraming(rig,camera,controls,new THREE.Vector3(-.44,.28,1),.88);
+  framing.measure();
+  framing.reset();
+  addEventListener('resize', () => { resize(); framing.update(true); });
+  hud.textContent = '六轴示意 · 估算转轴，仅供预览';
+  hud.hidden = embedded;
+  if (!embedded) {
+    document.addEventListener('dblclick',restoreView);
+    const poll = async () => {
+      try {
+        const r = await fetch('/api/state',{cache:'no-store'});
+        if (!r.ok) throw Error();
+        const s = await r.json();
+        setAngles(s.joints.map(j => j.pos ?? j.servo),s.session);
+        hud.textContent = (s._demo || s.mode === 'mock' ? '模拟' : s.fresh ? '实时' : '保持上次读数') + ' · 简模转轴为估算值 · 双击复位';
+      } catch { hud.textContent = '数据已中断 · 保持上次姿态'; }
+      setTimeout(poll,65);
+    };
+    poll();
+  }
+  document.body.dataset.ready = 'true';
+  let last = 0;
+  function animate(t){
+    if (t - last >= 30) { draw(); last=t; }
+    requestAnimationFrame(animate);
+  }
+  requestAnimationFrame(animate);
 }
-
-/* ---------- 角度驱动 ---------- */
-let angles = [0, 0, 0, 0, 0, 0];
-async function poll() {
-  try {
-    const s = await (await fetch('/api/state', { cache: 'no-store' })).json();
-    angles = s.joints.map((j) => (j.pos !== null && j.pos !== undefined ? j.pos : j.servo));
-  } catch (e) { /* 后端没起就保持上一帧 */ }
-  joints.forEach((j, i) => {
-    const a = angles[i] || 0;
-    j.rot.rotation.set(0, 0, 0);
-    if (j.axis === 'z') j.rot.rotation.z = a;
-    else if (j.axis === 'y') j.rot.rotation.y = a;
-    else j.rot.rotation.x = a;
-  });
-}
-
-function loop() {
-  requestAnimationFrame(loop);
-  controls.update();
-  renderer.render(scene, camera);
-}
-
-loadAll().then(() => { poll(); setInterval(poll, 40); loop(); });
+start().catch(e => fail('简模加载失败。' + (e.message || '请检查 WebGL 支持和模型文件。')));
 </script>
 </body>
 </html>

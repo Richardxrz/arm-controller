@@ -1,6 +1,15 @@
-# 个人标定（零点/方向/限位），各机器不同，本地生成
+# 本机标定、运行实例、编译目录和临时文件
 calibration.json
 __pycache__/
 *.pyc
 .DS_Store
 *.log
+/run/
+/.venv/
+/.runtime/
+/build/
+/dist/
+*.spec
+/client_web/ui/models/arm2/
+/web_viewer/
+/firmware/

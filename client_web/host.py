@@ -2,7 +2,7 @@
 """
 机械臂客户端（Web UI 版）—— 宿主进程
 
-零第三方依赖：只用 Python 标准库起一个本地 HTTP 服务，
+模拟只用 Python 标准库，连接串口另需 pyserial。
 浏览器（或后续打包的窗口）打开 http://127.0.0.1:8765 即可。
 
 架构：
@@ -11,27 +11,38 @@
                                           └── RealBackend   （接 ESP32-S3 串口 / 现有 esp32_link 模块）
 
 API：
-    GET  /api/state        当前完整状态（UI 20~30 Hz 轮询）
-    POST /api/cmd          控制命令 {"cmd": "...", ...}
+    GET  /api/state        完整状态快照，UI 优先使用 /api/stream
+    POST /api/cmd          设备写入须携带当前状态的 session，默认只读
          enable / disable / estop / resync / set_zero / set_dir / set_gain / clear_fault
     GET  /api/ports        可用串口列表
-    POST /api/connect      连接 {"port": "..."} 或 {"mode": "mock"}
+    POST /api/connect      连接 {"mode": "real", "port": "..."} 或 {"mode": "mock"}
 """
 from __future__ import annotations
 
+import argparse
 import json
+import sys
+import secrets
+import re
 import math
 import random
 import struct
 import threading
 import time
-from dataclasses import dataclass, field
-from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from http.server import BaseHTTPRequestHandler
 from pathlib import Path
-from urllib.parse import urlparse
+from urllib.parse import unquote, urlparse
 
-HOST = "127.0.0.1"
-PORT = 8765            # 新客户端 UI
+PC = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(PC))
+from client_web.local_service import HOST, ROOT, LocalService
+
+runtime = ROOT / ".runtime" / "python"
+if runtime.is_dir():
+    sys.path.insert(0, str(runtime))
+
+
+PORT = 8765            # 优先端口，被占用则自动换端口
 VIEWER_PORT = 8766     # 3D 视图（复用 pc/web_viewer 的 three.js + URDF）
 UI_DIR = Path(__file__).resolve().parent / "ui"
 CAL_FILE = Path(__file__).resolve().parent / "calibration.json"
@@ -40,15 +51,54 @@ CAL_FILE = Path(__file__).resolve().parent / "calibration.json"
 def load_cal() -> dict:
     """客户端标定（零点/方向/比例）——和 S3 的 g_servo_zero 对齐用。"""
     try:
-        return json.loads(CAL_FILE.read_text())
-    except Exception:  # noqa: BLE001
+        raw = json.loads(CAL_FILE.read_text(encoding="utf-8-sig"))
+        if not isinstance(raw, dict):
+            return {}
+        result = {}
+        for key in ("zero", "dir", "gain"):
+            values = raw.get(key)
+            if values is None:
+                continue
+            if not isinstance(values, list) or len(values) != 6:
+                return {}
+            result[key] = [calibration_value("set_" + key, {"i": i, "v": v})[1]
+                           for i, v in enumerate(values)]
+        return result
+    except (OSError, ValueError, OverflowError, TypeError, RecursionError):
         return {}
 
 
-def save_cal(zero, dirs, gain) -> None:
-    CAL_FILE.write_text(json.dumps(
-        {"zero": [int(x) for x in zero], "dir": [int(x) for x in dirs],
-         "gain": [float(x) for x in gain]}, ensure_ascii=False, indent=1))
+# 模拟修改只保留在当前会话，不覆盖随包附带的机械臂标定。
+def calibration_value(name, params):
+    i = params.get("i")
+    v = params.get("v")
+    if type(i) is not int or not 0 <= i < 6:
+        raise ValueError("关节序号必须为 0 到 5 的整数")
+    if type(v) not in (int, float) or not math.isfinite(v):
+        raise ValueError("请输入有效数值")
+    if name == "set_zero" and v == int(v) and 400 <= v <= 2600:
+        return i, int(v)
+    if name == "set_dir" and v in (-1, 1):
+        return i, int(v)
+    if name == "set_gain" and 0.01 <= v <= 100:
+        return i, round(v, 3)
+    raise ValueError({"set_zero": "零点必须是 400 至 2600 的整数",
+                      "set_gain": "增益范围为 0.01 至 100",
+                      "set_dir": "方向只能为 +1 或 -1"}[name])
+
+
+def validated_cmd(func):
+    def checked(self, name, params):
+        try:
+            if name in ("set_zero", "set_dir", "set_gain"):
+                i, value = calibration_value(name, params)
+                params = dict(params, i=i, v=value)
+            with self._lock:
+                return func(self, name, params)
+        except (TypeError, ValueError, OverflowError) as exc:
+            return {"ok": False, "msg": str(exc)}
+    return checked
+
 
 JOINT_NAMES = ["J0 肩转", "J1 肩俯仰", "J2 肘", "J3 腕转", "J4 腕俯仰", "J5 末端"]
 JOINT_KEYS = ["J0", "J1", "J2", "J3", "J4", "J5"]
@@ -60,8 +110,10 @@ JOINT_KEYS = ["J0", "J1", "J2", "J3", "J4", "J5"]
 class MockBackend:
     """无硬件时的模拟后端：数据平滑变化，行为与真机一致（含 resync 语义）。"""
 
-    def __init__(self) -> None:
-        self.t0 = time.time()
+    def __init__(self, *, use_calibration=False) -> None:
+        self.t0 = time.monotonic()
+        self.session_id = secrets.token_hex(12)
+        self.sim_time = 0.0
         self.enabled = True
         self.estop = False
         self.connected = False
@@ -74,13 +126,15 @@ class MockBackend:
         self.joint = [0.0] * 6
         self.target = [0.0] * 6
         self.pwm = [1500] * 6
-        self.zero = [500, 500, 500, 500, 1500, 1500]
+        self.zero = [500, 500, 500, 500, 1500, 1500] if use_calibration else [1500] * 6
         self.dir = [1, -1, 1, 1, 1, 1]
         self.gain = [1.0] * 6
-        cal = load_cal()
+        cal = load_cal() if use_calibration else {}
         for k, attr in (("zero", "zero"), ("dir", "dir"), ("gain", "gain")):
             if isinstance(cal.get(k), list) and len(cal[k]) == 6:
                 setattr(self, attr, list(cal[k]))
+        self.sim_center = list(self.zero)
+        self.sim_dirs = list(self.dir)
         self.links = {
             "s3": True,          # PC ↔ ESP32-S3 USB
             "radio": True,       # ESP-NOW
@@ -93,9 +147,17 @@ class MockBackend:
         self.rx_hz = 50.0
         self.latency_ms = 12.0
         self.logs: list[dict] = []
-        self._last_up = time.time()
+        self._last_up = self.t0
         self._log("模拟后端已启动（无硬件模式）", "info")
-        self._lock = threading.Lock()
+        self._lock = threading.RLock()
+        self.err = ""
+        self.rx_count = 0
+        self.invalid_frames = 0
+        self._peer_ts = 0.0
+        self._thread = None
+        self._last_seq = None
+        self.missing = 0
+        self.writable = False
 
     # -- 内部 ---------------------------------------------------------------
     def _log(self, msg: str, level: str = "info") -> None:
@@ -103,27 +165,28 @@ class MockBackend:
         self.logs = self.logs[-200:]
 
     def _update(self) -> None:
-        now = time.time()
-        # 按真实时间积分：不管界面轮询 5 Hz 还是 50 Hz，运动速度都一样
-        dt = min(0.1, max(0.0, now - self._last_up))
-        self._last_up = now
-        t = now - self.t0
         with self._lock:
+            now = time.monotonic()
+            dt = min(0.1, max(0.0, now - self._last_up))
+            self._last_up = now
+            if not self.enabled or self.estop:
+                return
+            self.sim_time += dt
+            t = self.sim_time
             # 一阶跟随（时间常数 ~0.12 s）+ 限速，模拟真实响应
             k = 1.0 - math.exp(-dt / 0.12)
             for i in range(6):
                 # 舵机角度：不同频率/相位的小幅摆动，模拟手在动
                 s = 0.55 * math.sin(t * (0.35 + 0.06 * i) + i * 1.1)
                 s += 0.12 * math.sin(t * 1.7 + i * 2.3)
+                # 先生成虚拟编码器读数，再按本次模拟的标定换算。暂停时保留整组快照。
+                self.pwm[i] = max(400, min(2600, round(self.sim_center[i] + self.sim_dirs[i] * s / RAD_PER_PWM)))
+                s = (self.pwm[i] - self.zero[i]) * RAD_PER_PWM * self.dir[i] * self.gain[i]
                 self.servo[i] = s
-                if not self.enabled or self.estop:
-                    self.target[i] = self.joint[i]
-                else:
-                    self.target[i] = self.arm_ref[i] + (s - self.boot[i])
-                    d = self.target[i] - self.joint[i]
-                    step = d * k
-                    lim = 8.0 * dt          # 8 rad/s 上限
-                    self.joint[i] += max(-lim, min(lim, step))
+                self.target[i] = self.arm_ref[i] + (s - self.boot[i])
+                step = (self.target[i] - self.joint[i]) * k
+                lim = 8.0 * dt
+                self.joint[i] += max(-lim, min(lim, step))
             # 轻微链路抖动
             self.latency_ms = 11.0 + 1.5 * math.sin(t * 0.7) + random.uniform(-0.6, 0.6)
             self.rx_hz = 50.0 - min(3.0, abs(random.gauss(0, 0.5)))
@@ -133,11 +196,19 @@ class MockBackend:
         with self._lock:
             return {
                 "mode": "mock",
+                "session": self.session_id,
+                "writable": self.writable,
+                "rx": None,
+                "hz": None,
+                "age_ms": None,
+                "fresh": None,
+                "missing": None,
+                "error": self.err,
                 "connected": self.connected,
                 "port": self.port or "MOCK",
                 "enabled": self.enabled and not self.estop,
                 "estop": self.estop,
-                "links": dict(self.links),
+                "links": {key: None for key in self.links},
                 "rx_hz": round(self.rx_hz, 1),
                 "latency_ms": round(self.latency_ms, 1),
                 "joints": [
@@ -159,42 +230,43 @@ class MockBackend:
                 "boot": [round(x, 4) for x in self.boot],
             }
 
+    @validated_cmd
     def cmd(self, name: str, payload: dict) -> dict:
         with self._lock:
             if name == "enable":
+                self._last_up = time.monotonic()
                 self.enabled = True
                 self.estop = False
-                self._log("电机使能", "ok")
+                self._log("已继续模拟", "ok")
             elif name == "disable":
                 self.enabled = False
-                self._log("电机失能", "warn")
+                self._log("已暂停模拟", "warn")
             elif name == "estop":
                 self.estop = True
                 self.enabled = False
-                self._log("急停触发", "err")
+                self._log("模拟急停已触发", "err")
             elif name == "resync":
                 # 只改基准，机械臂不动
                 for i in range(6):
                     self.boot[i] = self.servo[i]
+                    self.arm_ref[i] = self.joint[i]
+                    self.target[i] = self.joint[i]
                 self._log("重新同步：控制器当前姿态已锁为新基准", "ok")
             elif name == "set_zero":
                 i = int(payload.get("i", 0))
                 self.zero[i] = int(payload.get("v", self.zero[i]))
-                save_cal(self.zero, self.dir, self.gain)
                 self._log(f"{JOINT_KEYS[i]} 零点设为 {self.zero[i]}", "ok")
             elif name == "set_dir":
                 i = int(payload.get("i", 0))
                 self.dir[i] = int(payload.get("v", 1))
-                save_cal(self.zero, self.dir, self.gain)
                 self._log(f"{JOINT_KEYS[i]} 方向设为 {self.dir[i]:+d}", "ok")
             elif name == "set_gain":
                 i = int(payload.get("i", 0))
                 self.gain[i] = float(payload.get("v", 1.0))
-                save_cal(self.zero, self.dir, self.gain)
                 self._log(f"{JOINT_KEYS[i]} 比例设为 {self.gain[i]:.2f}", "ok")
             elif name == "clear_fault":
                 self.estop = False
-                self._log("故障已清除", "ok")
+                self._log("已解除模拟急停，可点“恢复模拟”继续。", "ok")
             else:
                 return {"ok": False, "msg": f"未知命令 {name}"}
         return {"ok": True}
@@ -225,6 +297,12 @@ def crc16(d: bytes) -> int:
     return c & 0xFFFF
 
 
+def payload_ok(data: bytes, length: int, crc_at: int) -> bool:
+    """历史 PWM/电机反馈包还有独立的内部校验，60 B 角度包不走这里。"""
+    return (len(data) == length and
+            crc16(data[:crc_at]) == int.from_bytes(data[crc_at:crc_at + 2], "little"))
+
+
 def encode_frame(cmd: int, data: bytes, seq: int = 0) -> bytes:
     hdr = bytes([SOF, len(data) & 0xFF, (len(data) >> 8) & 0xFF, seq & 0xFF])
     body = hdr + bytes([crc8(hdr)]) + (cmd & 0xFFFF).to_bytes(2, "little") + data
@@ -239,13 +317,12 @@ def decode_stream(buf: bytearray) -> list[tuple[int, int, bytes]]:
             continue
         dlen = buf[1] | (buf[2] << 8)
         total = dlen + 9
-        if dlen > 300:
+        if dlen > 300 or crc8(bytes(buf[:4])) != buf[4]:
             buf.pop(0)
             continue
         if len(buf) < total:
             break
-        if crc8(bytes(buf[:4])) != buf[4] or \
-                crc16(bytes(buf[:total - 2])) != (buf[total - 2] | (buf[total - 1] << 8)):
+        if crc16(bytes(buf[:total - 2])) != (buf[total - 2] | (buf[total - 1] << 8)):
             buf.pop(0)
             continue
         out.append((buf[5] | (buf[6] << 8), buf[3], bytes(buf[7:7 + dlen])))
@@ -265,22 +342,24 @@ class RealBackend(MockBackend):
     - 另读 `0x0310`（电机回传）→ 实测位置/温度。
 
     命令通道（仅 F103 模式）：文本行写到串口 = F103 控制台命令；
-    经 ESP32 直通桥时行首加 `>`（桥据此把文本转给 F103，而不是自己当命令吃掉）。
+    仅老版 esp32_link 桥需手动开启行首 `>`（桥据此把文本转给 F103，而不是自己当命令吃掉）。
     """
 
     LINK_TIMEOUT_S = 0.5
 
-    def __init__(self, port: str, baud: int = 115200) -> None:
-        super().__init__()
+    def __init__(self, port: str, baud: int = 921600) -> None:
+        super().__init__(use_calibration=True)
         self.logs.clear()               # 真机日志从"打开串口"开始
         self.mode = "real"
         self.port = port
-        self.connected = True
+        self.connected = False
         self.ser = None
+        self.enabled = False
         self._stop = threading.Event()
         self._rx_end = 0.0
         self._frame_ts: list[float] = []
         self._motor = [None] * 6
+        self.buttons = self.flags = None
         self._rx_0302_ts = 0.0
         self._rx_0311_ts = 0.0
         self._rx_0310_ts = 0.0
@@ -300,27 +379,42 @@ class RealBackend(MockBackend):
         self.temp = [0.0] * 6          # 0x0310 的温度字段（_on_0310 里会写）
         self._buf = bytearray()
         self._seq = 0
-        self.t0 = time.time()
         # 真机：链路由帧实测决定，先全部置灰，收到帧再点亮
-        self.links = {k: False for k in self.links}
+        self.links = {k: None for k in self.links}
         try:
             import serial  # 延迟导入：无 pyserial 时降级为"仅状态"
-            self.ser = serial.Serial(port, baud, timeout=0.02)
+            self.ser = serial.Serial(port, baud, timeout=0.02, write_timeout=0.25)
+            self.connected = True
             self._log(f"打开串口 {port} @ {baud}", "info")
         except Exception as exc:  # noqa: BLE001
             self.connected = False
-            self._log(f"串口打开失败：{exc}", "err")
+            self.err = f"串口打开失败，请核对设备和端口占用。{exc}"
+            self._log(self.err, "err")
             return
-        threading.Thread(target=self._rx_loop, daemon=True).start()
+        self._thread = threading.Thread(target=self._rx_loop, daemon=True, name="arm-rx")
+        self._thread.start()
+
+    def close(self):
+        self._stop.set()
+        with self._lock:
+            self.connected = self.writable = False
+            if self.ser is not None:
+                try:
+                    self.ser.close()
+                except OSError:
+                    pass
+        if self._thread and self._thread is not threading.current_thread():
+            self._thread.join(timeout=0.5)
 
     @staticmethod
     def _is_bridge_port(port: str) -> bool:
-        """串口是不是 ESP32 直通桥（VID 0x303A）——决定命令要不要加 `>` 前缀。"""
+        """串口是不是 ESP32 直通桥（VID 0x303A），仅作候选提示，不决定是否加 `>` 前缀。"""
         try:
             from serial.tools import list_ports  # type: ignore
+            ports = list_ports.comports()
         except Exception:
             return False
-        for p in list_ports.comports():
+        for p in ports:
             if p.device == port:
                 return p.vid == 0x303A
         return False
@@ -329,6 +423,10 @@ class RealBackend(MockBackend):
         """首次收到某类帧时切换链路模式，只记一次日志。"""
         if self.link_mode == mode:
             return
+        if self.link_mode:
+            self.writable = False
+            self._frame_ts.clear()
+            self._last_seq = None
         self.link_mode = mode
         if mode == "f103":
             self._log("链路：F103 直通（0x0311，角度由固件换算，本端不再二次标定）", "info")
@@ -342,60 +440,90 @@ class RealBackend(MockBackend):
 
     def _sniff_bridge(self, data: bytes) -> None:
         """从帧流里顺便捞桥的 `peer=linked|none`（桥只往 USB 打文本，没有专门状态帧）。"""
-        if b"peer=" not in data and b"peer=" not in self._text_tail[-16:]:
-            self._text_tail = (self._text_tail + data)[-64:]
-            return
         tail = self._text_tail + data
-        self._text_tail = tail[-64:]
-        i = tail.rfind(b"peer=")
-        token = tail[i + 5:i + 9]
-        if token.startswith(b"link"):
-            if self._bridge_peer is not True:
-                self._bridge_peer = True
-                self._log("空口副路：桥上 ESP-NOW 已建链（板1 侧 C3 在线）", "ok")
-        elif token.startswith(b"none"):
-            if self._bridge_peer is not False:
-                self._bridge_peer = False
-                self._log("空口副路：桥未建链（板1 侧 C3 不在线？仍在尝试广播）", "warn")
+        # 只保留可能尚未读完的关键字，避免旧日志持续刷新链路状态。
+        self._text_tail = tail[-224:]
+        matches = list(re.finditer(rb"\[bridge\] [ -~]{0,190}?\bpeer=(linked|none)(?=[\r\n])|\[bridge\] peer lost", tail))
+        if not matches:
+            return
+        match = matches[-1]
+        self._text_tail = tail[match.end():][-224:]
+        self._peer_ts = time.monotonic()
+        linked = match.group(1) == b"linked"
+        if self._bridge_peer is not linked:
+            self._bridge_peer = linked
+            self._log("桥报告无线对端已连接" if linked else "桥报告无线对端未连接",
+                      "ok" if linked else "warn")
 
-    # ---- 接收线程 ----------------------------------------------------------
     def _rx_loop(self) -> None:
         while not self._stop.is_set():
             try:
-                data = self.ser.read(256)
-            except Exception as exc:  # noqa: BLE001
-                self._log(f"串口读取中断：{exc}", "err")
-                self.connected = False
+                # 无数据时最多等 20 ms，已有字节立即读，避免等满 256 B。
+                data = self.ser.read(max(1, min(1024, self.ser.in_waiting)))
+            except Exception as exc:
+                if not self._stop.is_set():
+                    with self._lock:
+                        self.err = f"串口已断开。{exc}"
+                        self._log(self.err, "err")
+                    self.close()
                 return
-            if not data:
-                continue
-            self._buf += data
-            self._sniff_bridge(data)
-            for cmd, _seq, payload in decode_stream(self._buf):
-                if cmd == 0x0311:
-                    self._on_0311(payload)
-                elif cmd == 0x0302:
-                    self._on_0302(payload)
-                elif cmd == 0x0310:
-                    self._on_0310(payload)
+            if data:
+                self.receive(data)
 
-    def _on_0302(self, d: bytes) -> None:
-        if len(d) < 14:
-            return
-        self._enter_mode("s3")
-        pwm = [d[2 + 2 * i] | (d[3 + 2 * i] << 8) for i in range(6)]
-        now = time.time()
+    def receive(self, data: bytes):
+        """真实串口和回放测试走同一条解析路径。"""
+        with self._lock:
+            self._buf += data
+            if self.via_bridge:
+                self._sniff_bridge(data)
+            for cmd, seq, payload in decode_stream(self._buf):
+                if cmd == 0x0311 and len(payload) == 60 and payload[59] == seq:
+                    self._on_0311(payload)
+                elif cmd == 0x0302 and payload_ok(payload, 30, 28):
+                    self._on_0302(payload)
+                elif cmd == 0x0310 and payload_ok(payload, 300, 66):
+                    self._on_0310(payload)
+                    continue
+                else:
+                    self.invalid_frames += 1
+                    continue
+                if self._last_seq is not None:
+                    distance = (seq - self._last_seq) & 0xff
+                    if 1 < distance < 128:
+                        self.missing += distance - 1
+                self._last_seq = seq
+
+    def _mark_frame(self, mode):
+        now = time.monotonic()
+        self._enter_mode(mode)
+        if self._rx_end and now - self._rx_end >= self.LINK_TIMEOUT_S:
+            self._frame_ts.clear()
+            self._last_seq = None
+            self.writable = False
         self._rx_end = now
-        self._rx_0302_ts = now
+        self.rx_count += 1
         self._frame_ts.append(now)
         self._frame_ts = self._frame_ts[-100:]
+        return now
+
+    def _on_0302(self, d: bytes) -> None:
+        if len(d) != 30:
+            return
+        pwm = struct.unpack_from("<6H", d, 2)
+        self._rx_0302_ts = self._mark_frame("s3")
         with self._lock:
             for i in range(6):
+                self.nan_axes[i] = not 400 <= pwm[i] <= 2600
+                if self.nan_axes[i]:
+                    self.pwm[i] = None
+                    continue
                 self.pwm[i] = pwm[i]
                 self.servo[i] = (pwm[i] - self.zero[i]) * RAD_PER_PWM * self.dir[i] * self.gain[i]
                 self.target[i] = self.servo[i]
                 self.nan_axes[i] = False
-            self.links["s3"] = self.links["radio"] = self.links["c3"] = True
+            self.links["s3"] = True
+            for k in ("radio", "c3", "f103", "can1", "can2", "uart1"):
+                self.links[k] = None
 
     def _on_0311(self, d: bytes) -> None:
         """0x0311（F103 直通）：60 B 数据段 = 6×float32 rad + buttons(24) + flags(25) + seq(59)。
@@ -403,16 +531,12 @@ class RealBackend(MockBackend):
         角度**已由 F103 做完 dir/gain/零点换算**，本端直接显示，绝不再乘一次标定；
         `NaN` = 该轴不可信（舵机未接/总线超时/模糊区），沿用上一帧并在 UI 打 `--`。
         """
-        if len(d) < 24:
+        if len(d) != 60:
             return
         vals = struct.unpack_from("<6f", d, 0)
-        now = time.time()
-        self._rx_end = now
-        self._rx_0311_ts = now
-        self._frame_ts.append(now)
-        self._frame_ts = self._frame_ts[-100:]
-        self._enter_mode("f103")
+        self._rx_0311_ts = self._mark_frame("f103")
         with self._lock:
+            self.buttons, self.flags = d[24], d[25]
             for i in range(6):
                 v = vals[i]
                 bad = not math.isfinite(v)
@@ -427,160 +551,122 @@ class RealBackend(MockBackend):
             self.links["f103"] = True
             for k in ("radio", "c3", "can1", "can2", "uart1"):
                 self.links[k] = None
-            # 例外：桥 v2 的空口副路会自报 peer，于是 ESP-NOW/C3 这两格能真知道
+            # 桥日志只表示对端心跳，不能据此推断电机在跟随。
             if self._bridge_peer is not None:
                 self.links["radio"] = self.links["c3"] = self._bridge_peer
 
     def _on_0310(self, d: bytes) -> None:
         if len(d) < 62:
             return
-        self._rx_0310_ts = time.time()
+        self._rx_0310_ts = time.monotonic()
         for i in range(6):
             pos_urad = int.from_bytes(d[2 + 4 * i: 6 + 4 * i], "little", signed=True)
             self._motor[i] = pos_urad / 1e6
             self.temp[i] = d[50 + i]
-        seen = [x is not None for x in self._motor]
-        with self._lock:
-            self.joint = [self._motor[i] if self._motor[i] is not None else self.joint[i]
-                          for i in range(6)]
-            self.links["can1"] = seen[0] and seen[1] and seen[2]
-            self.links["can2"] = seen[3] and seen[4] and seen[5]
-            self.links["uart1"] = seen[5]
+        # 一帧回传不能分别证明每条总线都正常，不凭数值点亮 CAN/UART 灯。
 
-    # ---- 状态 --------------------------------------------------------------
     def state(self) -> dict:
-        now = time.time()
-        alive = (now - self._rx_end) < self.LINK_TIMEOUT_S
-        if not alive:
-            with self._lock:
-                self.links["s3"] = self.links["radio"] = self.links["c3"] = False
-        ts = self._frame_ts
-        hz = 0.0
-        if len(ts) >= 2 and ts[-1] > ts[0]:
-            hz = min(200.0, (len(ts) - 1) / (ts[-1] - ts[0]))
-        snap = super().state()          # 内部自带锁；这里绝不能再持锁
-        f103 = self.link_mode == "f103"
-        if f103:
+        with self._lock:
+            now = time.monotonic()
+            age = now - self._rx_end if self._rx_end else None
+            fresh = self.connected and age is not None and age < self.LINK_TIMEOUT_S
+            motor_ok = (self.connected and self._rx_0310_ts > 0 and
+                        now - self._rx_0310_ts < self.LINK_TIMEOUT_S)
+            if not fresh:
+                self.writable = False
+            ts = self._frame_ts
+            hz = 0.0
+            if fresh and len(ts) >= 2 and ts[-1] > ts[0]:
+                hz = (len(ts) - 1) / (ts[-1] - ts[0])
+            snap = super().state()
+            f103 = self.link_mode == "f103"
+            peer = self._bridge_peer if fresh and now - self._peer_ts <= 11 else None
+            links = {k: None for k in self.links}
+            links["s3"] = fresh if self.via_bridge else None
+            links["f103"] = fresh if f103 else None
+            links["radio"] = links["c3"] = peer
             for i, j in enumerate(snap["joints"]):
-                bad = self.nan_axes[i]
-                ang = self.servo[i]
-                m = self._motor[i]
-                if bad or ang is None:
-                    j["servo"] = j["target"] = j["pos"] = j["err"] = None
+                valid = fresh and not self.nan_axes[i]
+                ang = self.servo[i] if valid else None
+                m = self._motor[i] if motor_ok else None
+                j["servo"] = j["target"] = None if ang is None else round(ang, 4)
+                j["pos"] = None if m is None else round(m, 4)
+                j["err"] = None if m is None or ang is None else round(ang - m, 4)
+                if f103 or not fresh:
+                    j["pwm"] = j["zero"] = j["dir"] = j["gain"] = None
+            bad = sum(self.nan_axes)
+            if self.connected:
+                if not fresh:
+                    self.err = ("未收到有效角度帧，请核对设备和端口。F103 原生 USB 默认不镜像数据。"
+                                if age is None else "角度帧已超时，已锁定写入，三维图仅显示上次姿态。")
+                elif bad:
+                    self.err = f"{bad} 轴不可信，已隐藏无效角度，模型保留这些轴的上次姿态。"
                 else:
-                    j["servo"] = round(ang, 4)
-                    j["target"] = j["servo"]
-                    j["pos"] = None if m is None else round(m, 4)
-                    j["err"] = None if m is None else round(ang - m, 4)
-                j["pwm"] = None                          # 直通帧里没有 PWM
-                j["zero"] = j["dir"] = j["gain"] = None  # 标定在 F103 里，本端不回显
-        else:
-            for i, j in enumerate(snap["joints"]):
-                if self._motor[i] is None:
-                    j["pos"] = None
-                    j["err"] = None
-        # 诊断：电机回传有、舵机帧没有 → S3 的 usbmirror=0（0x0302 不再打到 USB）
-        now2 = time.time()
-        n_bad = sum(1 for b in self.nan_axes if b)
-        if f103 and n_bad:
-            self.err = (f"{n_bad} 轴不可信（帧内为 NaN）：舵机未接 / 总线超时 / 读数在模糊区，"
-                        "F103 板1 会保持这些轴的上一位置")
-        elif f103:
-            self.err = ""
-        elif (self._rx_0310_ts > 0 and now2 - self._rx_0310_ts < 1.0
-                and now2 - self._rx_0302_ts > 1.5):
-            self.err = ("收到 0x0310 但没有 0x0302：S3 的 usbmirror 被关了。"
-                        "在串口里发 usbmirror 1（或重启 S3）即可恢复。")
-        snap.update({
-            "mode": "real",
-            "connected": self.connected,
-            "port": self.port,
-            "link_mode": self.link_mode or "unknown",
-            "nan_axes": list(self.nan_axes) if f103 else [False] * 6,
-            "cal_source": "f103" if f103 else "client",
-            "air_peer": self._bridge_peer,
-            "fw_writes": self._fw_writes,
-            "rx_hz": round(hz, 1),
-            "latency_ms": None,          # 单程延迟不可测（无回环），显示 --
-            "logs": self.logs[-40:],
-        })
-        if f103:
-            # 直通模式：帧里没有 PWM，旧 UI 的「舵机 PWM」一栏也没有意义
-            snap["links"] = dict(self.links)
-        return snap
+                    self.err = ""
+            snap.update(mode="real", connected=self.connected, port=self.port, links=links,
+                        link_mode=self.link_mode or "unknown", via_bridge=self.via_bridge,
+                        nan_axes=list(self.nan_axes), cal_source="f103" if f103 else "client",
+                        air_peer=peer, fw_writes=self._fw_writes, rx_hz=round(hz, 1),
+                        hz=round(hz, 1), rx=self.rx_count, fresh=fresh, latency_ms=None,
+                        age_ms=None if age is None else round(age * 1000, 1),
+                        seq=self._last_seq if fresh else None,
+                        buttons=self.buttons if fresh and f103 else None,
+                        flags=self.flags if fresh and f103 else None,
+                        missing=self.missing, invalid_frames=self.invalid_frames, error=self.err,
+                        motor_fresh=motor_ok, writable=self.writable)
+            return snap
 
-    # ---- 命令 --------------------------------------------------------------
-    # 命令分层（2026-12-26 修正，原来的 0x0320 是"假成功"）：
-    #   * S3 只解析 0x0302 / 0x0310，**不解析 0x0320 任何子命令**（0x01 RESYNC
-    #     也没有）= 发出去后端毫无反应。所以这里既不写串口，也不谎报成功：
-    #     - resync：如实返回 ok=False，提示该命令未实现已跳过；
-    #     - set_zero/set_dir/set_gain：保留本地标定表的修改（UI 立刻生效），
-    #       但返回 local_only=True 并说明"未下发"，不伪装成固件已确认；
-    #     - estop/enable/disable/clear_fault：本来就是本地状态，日志已注明。
+    # 下行只在有新鲜 0x0311，且本次连接经用户明确解锁后允许。
+    @validated_cmd
     def cmd(self, name: str, payload: dict) -> dict:
-        if self.link_mode == "f103":
-            return self._cmd_f103(name, payload)
-        with self._lock:
-            if name == "resync":
-                msg = "RESYNC（0x0320/0x01）S3 固件未实现，已跳过——本端未发送任何数据"
-                self._log(msg, "err")
-                return {"ok": False, "msg": msg}
+        if name in ("estop", "enable", "disable", "clear_fault"):
             if name == "estop":
                 self.estop = True
-                self.enabled = False
-                self._log("急停：本地已停止跟随（固件侧急停待实现）", "err")
-                return {"ok": True}
-            if name == "clear_fault":
-                self.estop = False
-                self._log("故障已清除", "ok")
-                return {"ok": True}
-            if name in ("enable", "disable"):
-                self.enabled = (name == "enable")
-                self._log(f"{'使能' if self.enabled else '失能'}（固件未实现该子命令，仅本地状态）", "warn")
-                return {"ok": True}
-            if name in ("set_zero", "set_dir", "set_gain"):
-                i = int(payload.get("i", 0))
-                v = payload.get("v")
-                if not 0 <= i < len(JOINT_KEYS):
-                    return {"ok": False, "msg": f"关节序号非法：i={i}"}
-                if name == "set_zero":
-                    self.zero[i] = int(v)
-                elif name == "set_dir":
-                    self.dir[i] = int(v)
-                else:
-                    self.gain[i] = float(v)
-                msg = f"{JOINT_KEYS[i]} {name} → 已改本地标定（0x0320 S3 未实现，未下发）"
-                self._log(msg, "warn")
-                return {"ok": True, "local_only": True, "msg": msg}
-        return {"ok": False, "msg": f"未知命令 {name}"}
-
-    # ---- F103 模式命令：文本行下发到 F103 控制台 --------------------------
-    def _local_only(self, name: str) -> dict:
-        with self._lock:
-            if name == "estop":
-                self.estop = True
-                self.enabled = False
-                self._log("急停：本端已停止跟随；F103 没有急停命令"
-                          "（真要松力矩用 console: release，注意机械臂会掉）", "err")
+                self.writable = False
             elif name == "clear_fault":
                 self.estop = False
-                self._log("故障已清除（仅本端标记）", "ok")
-            else:
-                self.enabled = (name == "enable")
-                self._log(f"{'使能' if self.enabled else '失能'}：仅本端显示状态，"
-                          "F103 侧始终跟随舵机", "warn")
-        return {"ok": True, "local_only": True}
+            msg = "仅本地标记，未发送硬件急停、使能或失能指令。"
+            self._log(msg, "warn")
+            return {"ok": True, "local_only": True, "msg": msg}
+        if name == "lock":
+            self.writable = False
+            self._log("已锁定本次连接的参数写入")
+            return {"ok": True, "local_only": True}
+        if not self.connected or time.monotonic() - self._rx_end >= self.LINK_TIMEOUT_S:
+            self.writable = False
+            return {"ok": False, "msg": "未收到新鲜的角度数据，已锁定参数写入。"}
+        if self.link_mode == "s3" and name in ("set_zero", "set_dir", "set_gain"):
+            i, v = payload["i"], payload["v"]
+            {"set_zero": self.zero, "set_dir": self.dir, "set_gain": self.gain}[name][i] = v
+            msg = f"{JOINT_KEYS[i]} 仅调整本次会话的本地换算，未下发。"
+            self._log(msg, "warn")
+            return {"ok": True, "local_only": True, "msg": msg}
+        if self.link_mode != "f103":
+            return {"ok": False, "msg": "当前链路不支持 F103 命令。"}
+        if name == "unlock" and payload.get("port") == self.port and not self.estop:
+            self.writable = True
+            self._log("已允许本次连接下发 F103 标定命令。串口无执行回执。", "warn")
+            return {"ok": True, "local_only": True}
+        if not self.writable or self.estop:
+            return {"ok": False, "msg": "当前只读，请先核对端口和固件版本。"}
+        if name == "resync" and any(self.nan_axes):
+            return {"ok": False, "msg": "存在不可信的关节，未发送六轴置零。"}
+        return self._cmd_f103(name, payload)
 
     def _fw_write(self, lines: list[str]) -> tuple[bool, str]:
-        """经 `>` 前缀（桥）或裸行（F103 直连 USB）把控制台命令写到串口。"""
+        """透明桥和直连用裸行，旧控制台桥可显式启用 > 前缀。"""
         if self.ser is None:
             return False, "串口未打开"
         prefix = ">" if self.bridge_prefix else ""
         try:
             for line in lines:
-                self.ser.write((prefix + line + "\r\n").encode())
+                data = (prefix + line + "\r\n").encode("ascii")
+                if self.ser.write(data) != len(data):
+                    self.writable = False
+                    return False, "串口未完整写入，请检查设备后重新连接"
                 self._fw_writes += 1
         except Exception as exc:  # noqa: BLE001
+            self.writable = False
             return False, str(exc)
         return True, ""
 
@@ -589,26 +675,37 @@ class RealBackend(MockBackend):
         lines: list[str] = []
         note = ""
         if name == "console":
-            line = str(payload.get("line", "")).strip()
-            if not line:
-                return {"ok": False, "msg": "console 命令为空"}
-            if line.startswith("!bridgeprefix"):
-                # 本地开关，不下发给 F103：esp32_link 形态的桥才需要 `>`
-                parts = line.split()
-                if len(parts) >= 2:
-                    self.bridge_prefix = parts[1] not in ("0", "off", "false")
-                    msg = f"桥前缀 = {'开' if self.bridge_prefix else '关'}"
-                else:
-                    msg = f"桥前缀当前 = {'开' if self.bridge_prefix else '关'}"
+            line = str(payload.get("line", ""))
+            if not line.isascii() or not line.isprintable() or len(line) > 64:
+                return {"ok": False, "msg": "请输入一条简短的 ASCII 命令。"}
+            line = line.strip()
+            parts = line.split()
+            if not parts:
+                return {"ok": False, "msg": "请输入命令。"}
+            op = parts[0]
+            if op == "!bridgeprefix" and line in ("!bridgeprefix", "!bridgeprefix 0", "!bridgeprefix 1"):
+                if len(parts) == 2:
+                    self.bridge_prefix = parts[1] == "1"
+                msg = "桥前缀" + ("已开启" if self.bridge_prefix else "已关闭")
                 self._log(msg)
-                return {"ok": True, "msg": msg}
+                return {"ok": True, "local_only": True, "msg": msg}
+            if op in ("dir", "zeroset", "gain") and len(parts) == 3:
+                cmd = {"dir": "set_dir", "zeroset": "set_zero", "gain": "set_gain"}[op]
+                if not re.fullmatch(r"[0-5]", parts[1]) or not re.fullmatch(r"[-+]?\d+(?:\.\d+)?", parts[2]):
+                    return {"ok": False, "msg": "关节编号或参数格式不正确。"}
+                return self.cmd(cmd, {"i": int(parts[1]), "v": float(parts[2])})
+            if line == "save":
+                return self.cmd("save", {})
+            if re.fullmatch(r"zero [0-5]", line):
+                if self.nan_axes[int(line[-1])]:
+                    return {"ok": False, "msg": "当前轴读数不可信，未发送置零。"}
+            elif line not in ("stats", "stat", "link", "zeroq", "dir", "help"):
+                return {"ok": False, "msg": "网页版只提供状态查询、标定和保存命令。"}
             lines = [line]
-            note = f"控制台：{line}"
+            note = line
         elif name == "resync":
             lines = [f"zero {i}" for i in range(6)]
-            for i in range(6):
-                self.boot[i] = self.servo[i]
-            note = "已把当前姿态记为 6 轴零点（zero 0..5），F103 会写 flash"
+            note = "请求将六轴当前位置设为零点"
         elif name in ("set_zero", "set_dir", "set_gain"):
             i = int(payload.get("i", 0))
             v = payload.get("v")
@@ -618,32 +715,25 @@ class RealBackend(MockBackend):
                 pwm = int(v)
                 if not 400 <= pwm <= 2600:
                     return {"ok": False, "msg": "零点 PWM 必须 400..2600"}
-                self.zero[i] = pwm
                 lines = [f"zeroset {i} {pwm}"]
-                note = f"{JOINT_KEYS[i]} 零点 {pwm}（zeroset，F103 侧持久化）"
+                note = f"{JOINT_KEYS[i]} 请求设置零点 {pwm}"
             elif name == "set_dir":
                 d = int(v)
                 if d not in (-1, 1):
                     return {"ok": False, "msg": "方向只能 ±1"}
-                self.dir[i] = d
                 lines = [f"dir {i} {d}"]
                 note = f"{JOINT_KEYS[i]} 方向 {d:+d}"
             else:
                 g = float(v)
                 if not 0.01 <= g <= 100.0:
                     return {"ok": False, "msg": "gain 必须 0.01..100"}
-                self.gain[i] = g
                 lines = [f"gain {i} {g:.3f}"]
                 note = f"{JOINT_KEYS[i]} 比例 {g:.3f}"
         elif name == "save":
             lines = ["save"]
             note = "save（F103 参数落 flash）"
         elif name == "release":
-            return {"ok": False,
-                    "msg": "release 会松掉全部舵机力矩、机械臂会因自重下坠；"
-                           "如确实要松，发控制台命令 console: release"}
-        elif name in ("estop", "enable", "disable", "clear_fault"):
-            return self._local_only(name)
+            return {"ok": False, "msg": "网页版不提供释力指令。"}
         else:
             return {"ok": False, "msg": f"未知命令 {name}"}
 
@@ -651,32 +741,34 @@ class RealBackend(MockBackend):
         if not ok:
             self._log(f"下发失败（{note}）：{why}", "err")
             return {"ok": False, "msg": f"串口写入失败：{why}"}
-        self._log(f"已下发 F103：{note}（无回读，看下一帧角度确认）", "ok")
-        return {"ok": True, "msg": "已下发，等待下一帧确认"}
+        msg = f"已写入串口 · {note}。无回执，尚未确认执行。"
+        self._log(msg, "warn")
+        return {"ok": True, "sent": True, "confirmed": False, "msg": msg}
 
 
 def find_ports() -> list[dict]:
     """列出串口，并按 VID/PID 标注设备身份，供 UI 自动选中控制器。
 
     已知设备（本项目，按推荐优先级排序）：
-      0x303A:0x1001  Espressif        → **ESP32 直通桥（要连这个）**：命令自动加 `>` 前缀
+      0x303A:0x1001  Espressif        → ESP32 桥候选，默认不加 `>` 前缀
       0x0483:0x5740  STM32 CDC        → F103 裸 USB 直连（台架调试）：命令裸行下发
       0x1A86:0x55D3  CH343            → ESP-NOW 桥 / 电机侧 C3（不是控制器）
       0xFAED:0x4870  Horco CMSIS-DAP  → DAP 调试器（不是串口设备）
       无 VID                          → macOS 内置端口（debug-console / 蓝牙），永远不选
     """
     KNOWN = {
-        (0x303A, 0x1001): ("ESP32 直通桥（PC←→F103）", "bridge", 0),
-        (0x0483, 0x5740): ("STM32F103 控制器（USB 直连）", "f103", 1),
+        (0x303A, 0x1001): ("ESP32 USB（可能是 S3 桥）", "bridge", 0),
+        (0x0483, 0x5740): ("STM32 串口（F103 或 C 板，需核对）", "f103", 1),
         (0x1A86, 0x55D3): ("ESP-NOW 桥（C3）", "other", 2),
         (0xFAED, 0x4870): ("DAP 调试器", "other", 3),
     }
     try:
         from serial.tools import list_ports  # type: ignore
+        ports = list_ports.comports()
     except Exception:
         return []
     out = []
-    for p in list_ports.comports():
+    for p in ports:
         label, kind, rank = "未知设备", "other", 9
         if p.vid is None:
             label, rank = "系统端口（勿选）", 99
@@ -704,25 +796,27 @@ VIEWER = None
 def start_viewer() -> str | None:
     """启动 URDF 3D 查看器；失败不影响主界面。"""
     global VIEWER
+    if not (PC / "web_viewer" / "index.html").is_file():
+        return None
     try:
-        import sys as _sys
-        from pathlib import Path as _P
-
-        _sys.path.insert(0, str(_P(__file__).resolve().parents[1]))
         from web_viewer.server import ViewerServer  # type: ignore
 
         # 优先用"我自己的臂"（STEP 转出来的 URDF），没有就回退开源 B601
-        model = _P(__file__).resolve().parent / "ui" / "models" / "arm2"
+        model = UI_DIR / "models" / "arm2"
         if not model.is_dir():
-            web = _P(__file__).resolve().parents[1] / "web_viewer"
+            web = PC / "web_viewer"
             model = web / "models" / "rebot"
             if not model.is_dir():
                 model = web / "models" / "demo"
-        VIEWER = ViewerServer(str(model), None, VIEWER_PORT)
+        try:
+            VIEWER = ViewerServer(str(model), None, VIEWER_PORT)
+        except OSError:
+            VIEWER = ViewerServer(str(model), None, 0)
+        VIEWER.httpd.read_only = True
         VIEWER.start()
-        print(f"(旧 reBot 查看器已停用)")
-        return f"http://{HOST}:{VIEWER_PORT}/"
-    except Exception as exc:  # noqa: BLE001
+        print(f"三维服务 {VIEWER.url}  模型 {model.name}")
+        return VIEWER.url
+    except (Exception, SystemExit) as exc:
         print(f"3D 视图启动失败（不影响主界面）：{exc}")
         VIEWER = None
         return None
@@ -732,20 +826,69 @@ def push_viewer_angles(joints) -> None:
     """把当前关节角推给 3D 查看器（进程内直接改全局，不走 HTTP）。"""
     if VIEWER is None:
         return
-    try:
-        from web_viewer import server as vs  # type: ignore
-
-        with vs.LOCK:
-            vs.ANGLES = [float(j.get("pos") if j.get("pos") is not None else j.get("servo", 0.0))
-                         for j in joints][:6]
-    except Exception:
-        pass
+    from web_viewer import server as vs
+    with vs.LOCK:
+        for i, joint in enumerate(joints[:6]):
+            val = joint["pos"] if joint.get("pos") is not None else joint.get("servo")
+            if val is not None and math.isfinite(val):
+                vs.ANGLES[i] = float(val)
 
 
 # --------------------------------------------------------------------------- #
 #  HTTP
 # --------------------------------------------------------------------------- #
 BACKEND: MockBackend = MockBackend()
+BACKEND_LOCK = threading.RLock()
+
+
+def connect(body):
+    global BACKEND
+    mode = body.get("mode")
+    port = body.get("port")
+    with BACKEND_LOCK:
+        previous = BACKEND
+        if mode == "mock":
+            new = MockBackend()
+        elif mode == "real" and isinstance(port, str) and port:
+            if isinstance(previous, RealBackend) and previous.port == port and previous.connected:
+                previous.cmd("lock", {})
+                return {"ok": True, "mode": mode, "port": port}
+            if port not in [p["device"] for p in find_ports() if p["rank"] != 99]:
+                return {"ok": False, "msg": "设备不在当前串口列表，请刷新后核对。"}
+            new = RealBackend(port)
+            if not new.connected:
+                new.close()
+                return {"ok": False, "msg": new.err or "连接未建立。"}
+        else:
+            return {"ok": False, "msg": "请选择模拟模式或一个可用串口。"}
+        BACKEND = new
+        if isinstance(previous, RealBackend):
+            previous.close()
+        if VIEWER:
+            from web_viewer import server as vs
+            with vs.LOCK:
+                vs.ANGLES = [0.0] * 6
+        return {"ok": True, "mode": mode, "port": new.port}
+
+
+def snapshot(push=False):
+    with BACKEND_LOCK:
+        snap = BACKEND.state()
+        if push:
+            push_viewer_angles(snap["joints"])
+        return snap
+
+
+def static_file(root, rel):
+    try:
+        if "\\" in rel or ":" in rel or "\x00" in rel or ".." in rel.split("/"):
+            return None
+        file = (root / rel).resolve()
+        if file.is_relative_to(root.resolve()) and file.is_file():
+            return file
+    except (OSError, ValueError):
+        pass
+    return None
 
 
 class Handler(BaseHTTPRequestHandler):
@@ -760,48 +903,51 @@ class Handler(BaseHTTPRequestHandler):
         self.send_header("Content-Type", ctype + "; charset=utf-8")
         self.send_header("Content-Length", str(len(body)))
         self.send_header("Cache-Control", "no-store")
+        self.send_header("X-Content-Type-Options", "nosniff")
+        self.send_header("X-Frame-Options", "SAMEORIGIN" if ctype == "text/html" else "DENY")
         self.end_headers()
         self.wfile.write(body)
 
     def _json(self, obj: dict, code: int = 200) -> None:
-        self._send(code, json.dumps(obj, ensure_ascii=False).encode())
+        self._send(code, json.dumps(obj, ensure_ascii=False, allow_nan=False).encode())
 
-    def _read_json(self) -> dict:
-        n = int(self.headers.get("Content-Length") or 0)
-        if n <= 0:
-            return {}
-        try:
-            return json.loads(self.rfile.read(n).decode())
-        except Exception:
-            return {}
+    def _read_json(self):
+        n = int(self.headers.get("Content-Length", "0"))
+        if not 0 < n <= 4096 or self.headers.get_content_type() != "application/json":
+            raise ValueError
+        self.connection.settimeout(3.0)
+        obj = json.loads(self.rfile.read(n).decode("utf-8"))
+        if not isinstance(obj, dict):
+            raise ValueError
+        return obj
 
-    # -- 路由 ---------------------------------------------------------------
     def do_GET(self) -> None:
-        global BACKEND
-        path = urlparse(self.path).path
+        if not self.server.accepts_host(self.headers.get("Host", "")):
+            self._json({"ok": False}, 403)
+            return
+        path = unquote(urlparse(self.path).path)
+        if path == "/api/health":
+            self._json(self.server.info)
+            return
         if path == "/api/state":
-            snap = BACKEND.state()
-            push_viewer_angles(snap.get("joints", []))
-            self._json(snap)
+            self._json(snapshot(push=True))
             return
         if path == "/api/stream":
-            # SSE：一条长连接按 120 Hz 推状态，浏览器不用轮询
+            # SSE 只推界面快照，独立于串口接收频率。
             self.send_response(200)
             self.send_header("Content-Type", "text/event-stream; charset=utf-8")
             self.send_header("Cache-Control", "no-cache")
             self.send_header("Connection", "keep-alive")
             self.end_headers()
-            period = 1.0 / 120.0
+            period = 1.0 / 60.0
             k = 0
-            # 绝对时间基准：把"干活耗时"从周期里扣掉，否则 sleep+work 累积 → 只有 ~100 Hz
+            # 按单调时钟调度，落后时不补发过期快照。
             next_t = time.perf_counter()
             try:
                 while True:
-                    snap = BACKEND.state()
-                    if k % 3 == 0:
-                        push_viewer_angles(snap.get("joints", []))
+                    snap = snapshot(push=k % 3 == 0)
                     k += 1
-                    body = json.dumps(snap).encode()
+                    body = json.dumps(snap, ensure_ascii=False, allow_nan=False).encode()
                     self.wfile.write(b"data: " + body + b"\n\n")
                     self.wfile.flush()
                     next_t += period
@@ -813,40 +959,31 @@ class Handler(BaseHTTPRequestHandler):
             except Exception:  # 客户端断开 / 服务停止
                 return
         if path == "/api/viewer":
-            self._json({"url": (VIEWER.url + "?follow=1&embed=1") if VIEWER else None})
+            preview = UI_DIR / "models" / "arm2" / "preview"
+            lite = (UI_DIR / "models" / "arm" / "arm_model.json").is_file()
+            url = VIEWER.url + "?follow=1&embed=1" if VIEWER else "/arm3d.html?embed=1" if lite else None
+            self._json({"url": url, "approx": not VIEWER and lite,
+                        "preview": bool(VIEWER) and all((preview / f"{stem}.stl").is_file()
+                                                       for stem in ["base", *JOINT_KEYS])})
             return
         if path == "/api/ports":
             self._json({"ports": find_ports()})
             return
-        # three.js 等前端库从 pc/web_viewer/lib 直供
-        if path.startswith("/lib/"):
-            lib = Path(__file__).resolve().parents[1] / "web_viewer" / "lib" / path[len("/lib/"):]
-            lib = lib.resolve()
-            if lib.is_file() and str(lib).startswith(
-                    str((Path(__file__).resolve().parents[1] / "web_viewer" / "lib").resolve())):
-                ctype = {".js": "application/javascript"}.get(lib.suffix, "application/octet-stream")
-                self._send(200, lib.read_bytes(), ctype)
-                return
-            self._send(404, b"not found", "text/plain")
-            return
-        # 标注页/3D 资源：/models/... → ui/models/...
-        if path.startswith("/models/"):
-            f = UI_DIR / path.lstrip("/")
-            if f.is_file():
-                ctype = {".json": "application/json", ".stl": "model/stl"}.get(
-                    f.suffix, "application/octet-stream")
-                self._send(200, f.read_bytes(), ctype)
-                return
-            self._send(404, b"not found", "text/plain")
-            return
-        # 静态文件
         rel = "index.html" if path in ("/", "") else path.lstrip("/")
-        f = (UI_DIR / rel).resolve()
-        if not str(f).startswith(str(UI_DIR.resolve())) or not f.is_file():
+        if path.startswith("/lib/"):
+            f = (static_file(PC / "web_viewer" / "lib", path[5:]) or
+                 static_file(PC / "pages" / "lib", path[5:]) or static_file(UI_DIR / "lib", path[5:]))
+        elif path.startswith("/models/"):
+            f = static_file(UI_DIR / "models", path[8:])
+        else:
+            f = static_file(UI_DIR, rel)
+        if f is None:
             self._send(404, b"not found", "text/plain")
             return
         ctype = {
             ".html": "text/html",
+            ".stl": "model/stl",
+            ".json": "application/json",
             ".css": "text/css",
             ".js": "application/javascript",
             ".svg": "image/svg+xml",
@@ -856,38 +993,56 @@ class Handler(BaseHTTPRequestHandler):
         self._send(200, f.read_bytes(), ctype)
 
     def do_POST(self) -> None:
-        global BACKEND
+        host = self.headers.get("Host", "")
+        origin = self.headers.get("Origin")
+        if (not self.server.accepts_host(host) or (origin and origin != f"http://{host}")
+                or self.headers.get("Sec-Fetch-Site", "same-origin") not in ("same-origin", "none")):
+            self._json({"ok": False, "msg": "只接受本地客户端的请求。"}, 403)
+            return
         path = urlparse(self.path).path
-        body = self._read_json()
+        try:
+            body = self._read_json()
+        except (ValueError, OSError, RecursionError):
+            self._json({"ok": False, "msg": "请求必须是有效的 JSON 对象。"}, 400)
+            return
         if path == "/api/cmd":
-            name = str(body.get("cmd", ""))
-            res = BACKEND.cmd(name, body)
+            with BACKEND_LOCK:
+                if isinstance(BACKEND, RealBackend) and body.get("session") != BACKEND.session_id:
+                    res = {"ok": False, "msg": "设备会话已切换，请重新核对端口。"}
+                else:
+                    res = BACKEND.cmd(str(body.get("cmd", "")), body)
             self._json(res)
-            return
-        if path == "/api/connect":
-            mode = body.get("mode", "mock")
-            if mode == "mock":
-                BACKEND = MockBackend()
-                self._json({"ok": True, "mode": "mock"})
-            else:
-                port = str(body.get("port", ""))
-                BACKEND = RealBackend(port)
-                self._json({"ok": True, "mode": "real", "port": port})
-            return
-        self._json({"ok": False, "msg": "unknown"}, 404)
+        elif path == "/api/connect":
+            self._json(connect(body))
+        elif path == "/api/shutdown" and self.server.can_stop(self.headers.get("X-Arm-Stop", "")):
+            self._json({"ok": True})
+            self.server.shutdown()
+        else:
+            self._json({"ok": False, "msg": "unknown"}, 404)
 
 
-def main() -> None:
-    start_viewer()
-    srv = ThreadingHTTPServer((HOST, PORT), Handler)
-    print(f"机械臂客户端已启动： http://{HOST}:{PORT}")
-    print("按 Ctrl+C 退出")
+def main():
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--port", type=int, default=0)
+    args = parser.parse_args()
+    if not 0 <= args.port <= 65535:
+        parser.error("端口超出范围")
+    srv = LocalService.bind_port(args.port, Handler)
     try:
-        srv.serve_forever()
+        start_viewer()
+        srv.publish()
+        print(f"机械臂客户端已启动  http://{HOST}:{srv.server_port}/")
+        srv.serve_forever(poll_interval=0.1)
     except KeyboardInterrupt:
         pass
     finally:
         srv.server_close()
+        with BACKEND_LOCK:
+            if isinstance(BACKEND, RealBackend):
+                BACKEND.close()
+        if VIEWER:
+            VIEWER.stop()
+        srv.forget()
 
 
 if __name__ == "__main__":
