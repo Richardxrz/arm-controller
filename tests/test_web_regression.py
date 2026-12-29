@@ -258,6 +258,50 @@ class service:
             c.close()
 
 
+class MacPortTests(unittest.TestCase):
+    @staticmethod
+    def environment():
+        def port(device, vid=None, pid=None):
+            return types.SimpleNamespace(device=device, vid=vid, pid=pid, description="USB")
+        values = [
+            port("/dev/cu.Bluetooth-Incoming-Port"), port("/dev/cu.debug-console"),
+            port("/dev/cu.usbmodem202", 0x0483, 0x5740),
+            port("/dev/cu.usbmodem101", 0x303a, 0x1001),
+            port("COM7", 0x0483, 0x5740),
+        ]
+        listing = types.SimpleNamespace(comports=lambda: values)
+        tools = types.SimpleNamespace(list_ports=listing)
+        serial = types.SimpleNamespace(Serial=unittest.mock.Mock(return_value=MemorySerial()), tools=tools)
+        return {"serial": serial, "serial.tools": tools, "serial.tools.list_ports": listing}
+
+    def test_macos_ports_only_enumerate(self):
+        env = self.environment()
+        with patch.dict(sys.modules, env):
+            ports = host.find_ports()
+            self.assertEqual(ports[0]["device"], "/dev/cu.usbmodem101")
+            self.assertEqual(ports[0]["kind"], "bridge")
+            self.assertEqual(sum(x["kind"] == "f103" for x in ports), 2)
+            self.assertEqual(sum(x["rank"] == 99 for x in ports), 2)
+            for blocked in ("/dev/cu.debug-console", "/dev/cu.Bluetooth-Incoming-Port", "/dev/tty.unknown"):
+                self.assertFalse(host.connect({"mode": "real", "port": blocked})["ok"])
+            env["serial"].Serial.assert_not_called()
+
+    def test_macos_explicit_connection_stays_readonly(self):
+        env = self.environment()
+        port = "/dev/cu.usbmodem101"
+        with patch.dict(sys.modules, env), patch.object(host, "BACKEND", host.MockBackend()):
+            try:
+                self.assertTrue(host.connect({"mode": "real", "port": port})["ok"])
+                env["serial"].Serial.assert_called_once_with(port, 921600, timeout=0.02, write_timeout=0.25)
+                self.assertTrue(host.BACKEND.via_bridge)
+                self.assertFalse(host.BACKEND.bridge_prefix)
+                self.assertFalse(host.BACKEND.cmd("save", {})["ok"])
+                self.assertEqual(bytes(env["serial"].Serial.return_value.tx), b"")
+            finally:
+                host.connect({"mode": "mock"})
+            self.assertTrue(env["serial"].Serial.return_value.closed)
+
+
 class ServiceTests(unittest.TestCase):
     def test_loopback_origin_and_shutdown(self):
         with service() as s:

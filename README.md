@@ -16,7 +16,9 @@ powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts-win\start-web.ps1 
 powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts-win\start-web.ps1 -Stop
 ```
 
-**macOS 和 Linux** 运行 `./start_web.sh`。通过 `./start_web.sh --status` 查询地址，`./start_web.sh --stop` 关闭服务。
+**macOS** 双击 `运行自检.command` 检查网页和串口环境，再双击 `启动客户端.command`。需要关闭后台时双击 `关闭客户端.command`。[Mac 使用说明](scripts-mac/使用说明.md) 中列出了标准库模拟、串口依赖和常用 Python 路径。
+
+**macOS 和 Linux 终端** 使用 `sh ./start_web.sh`。加上 `--check` 执行自检，`--status` 显示地址，`--stop` 关闭后台。可用 `PYTHON` 指定解释器。
 
 服务仅监听 `127.0.0.1`。默认尝试 8765、18765，再由系统分配空闲端口。重复启动会打开当前目录的同一实例。`run/web.log` 记录启动信息。`run/` 含本地实例凭据，请勿分享。
 
@@ -26,6 +28,19 @@ powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts-win\start-web.ps1 
 - 只找到一个桥候选时会预选该端口，仍需手动连接。串口默认只读。设备名称和 VID/PID 只提供线索。收到有效数据后核对帧率、帧龄、序号缺口与各轴状态。未知的链路显示灰色，超时轴的模型保持最后姿态。
 - 上行目标与电机反馈分开计时。有效角度帧中断 500 ms 后锁定下发。无效轴隐藏数值。串口接收速率与网页刷新率分别统计。
 - 模拟急停、停止网页服务或关闭浏览器都不能保证设备停止。参数命令没有逐条回执，串口写入成功不能证明固件已执行。详见[链路说明](client_web/README_START.md)。
+
+## 制作离线演示和 Mac 包
+
+在仓库根目录运行以下命令。生成器只用 Python 标准库。
+
+```sh
+python3 tools/build_offline.py
+python3 tools/package_mac.py
+```
+
+- `dist/离线演示.html` 可直接双击。界面、40 个简模部件和脚本都在文件里，断网可用，仅演示合成数据。
+- `dist/ArmClient-Mac.zip` 同时包含演示文件和支持串口的 Python 客户端。保留整个目录解压使用。默认不收录本机标定或运行状态。若要附带离线串口库，可在打包命令后添加 `--wheel` 和官方 `pyserial-3.5-py2.py3-none-any.whl` 文件路径。打包脚本会校验 SHA-256。已有同名 ZIP 时请另选输出路径。
+- 这两个生成器也可以在 Windows 用 `python` 运行。Mac 包保留可执行位及 LF 换行。脚本需要电脑上已有 Python 3.10+。打包后的程序未在实机 macOS 上验收。
 
 ## 开发与测试
 

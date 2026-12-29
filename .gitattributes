@@ -1,4 +1,6 @@
 *.sh text eol=lf
+*.command text eol=lf
+scripts-mac/*.py text eol=lf
 *.bat text eol=crlf
 *.stl binary
 *.png binary
