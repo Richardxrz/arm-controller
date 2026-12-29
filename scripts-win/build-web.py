@@ -61,6 +61,16 @@ subprocess.run(cmd, cwd=PC, check=True)
 for filename in ("LICENSE", "LICENSE.txt", "LICENSE-three.txt", "LICENSE-urdf-loader.txt"):
     if (PC / library / filename).is_file():
         shutil.copy2(PC / library / filename, product / filename)
+shutil.copy2(PC / "scripts-win/LICENSE-pyserial.txt", product / "LICENSE-pyserial.txt")
+python_license = Path(sys.base_prefix) / "LICENSE.txt"
+if python_license.is_file():
+    shutil.copy2(python_license, product / "LICENSE-Python.txt")
+from importlib.metadata import distribution
+pyinstaller = distribution("pyinstaller")
+for item in pyinstaller.files or ():
+    if item.name == "COPYING.txt" and ".dist-info/" in item.as_posix():
+        shutil.copy2(pyinstaller.locate_file(item), product / "COPYING-PyInstaller.txt")
+        break
 (product / "关闭客户端.bat").write_bytes(
     b'@echo off\r\nstart "" /wait "%~dp0ArmClient.exe" --stop\r\n')
 (product / "使用说明.txt").write_text(

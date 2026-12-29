@@ -54,6 +54,7 @@ def files(use_lite, wheel):
         if hashlib.sha256(data).hexdigest() != SERIAL_HASH:
             raise ValueError("串口库版本或 SHA256 不匹配")
         payload[WHEEL] = data
+        add('LICENSE-pyserial.txt', 'scripts-win/LICENSE-pyserial.txt')
     payload["先读我.md"] = payload["scripts-mac/使用说明.md"]
     model_info = "轻量模型，7 个网格" if use_lite else "公开简模，40 个部件"
     serial_info = "已附 pyserial 3.5，离线使用" if wheel else "需自行准备 pyserial 才能连接串口"
