@@ -1,0 +1,116 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>机械臂客户端 · RM2027</title>
+<link rel="stylesheet" href="style.css" />
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%234cc9f0'/%3E%3Cpath d='M8 24V14l6-4 6 4v6l4 2' stroke='%23070a10' stroke-width='2.4' fill='none' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E" />
+</head>
+<body>
+<div class="app">
+
+  <!-- ───────── 顶栏 ───────── -->
+  <header class="topbar">
+    <div class="brand">
+      <div class="logo">
+        <svg viewBox="0 0 24 24" fill="none" stroke="#04070d" stroke-width="2.1"
+             stroke-linecap="round" stroke-linejoin="round">
+          <path d="M5 20V10l4-3 4 3v5l3 1.5" />
+          <circle cx="5" cy="20" r="1.6" />
+          <circle cx="16" cy="17.5" r="1.6" />
+        </svg>
+      </div>
+      <div>
+        <h1>机械臂客户端</h1>
+        <p id="brand-sub">RM2027 · 自定义控制器</p>
+      </div>
+    </div>
+
+    <div class="pills" id="pills"></div>
+
+    <div class="actions">
+      <button class="btn ghost" id="btn-connect" title="选择串口或 Mock">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+             stroke-linecap="round"><path d="M8 12h8M12 8v8"/><circle cx="12" cy="12" r="9"/></svg>
+        连接
+      </button>
+      <button class="btn" id="btn-enable">使能</button>
+      <button class="btn" id="btn-disable">失能</button>
+      <button class="btn primary" id="btn-resync">重新同步</button>
+      <button class="btn danger" id="btn-estop">急停</button>
+    </div>
+  </header>
+
+  <!-- ───────── 主网格 ───────── -->
+  <main class="grid">
+
+    <!-- 6 轴关节卡片 -->
+    <section class="joints" id="joints"></section>
+
+    <!-- 3D 姿态（复用 pc/web_viewer：reBot 开源 URDF + three.js URDFLoader） -->
+    <section class="card pose">
+      <div class="title">机械臂姿态 <span class="tag" id="pose-tag">URDF · 3D</span></div>
+      <div class="canvas" style="overflow:hidden;border-radius:12px;background:#0a0a0b">
+        <iframe id="viewer3d" src="about:blank" title="3D 姿态"
+                style="width:100%;height:100%;border:0;display:block"></iframe>
+      </div>
+    </section>
+
+    <!-- 标定面板 -->
+    <section class="card calib">
+      <div class="title">标定 <span class="tag" id="calib-tag">零点 / 方向 / 增益</span></div>
+      <div class="rows" id="calib-rows"></div>
+    </section>
+
+    <!-- 日志 -->
+    <section class="card logs">
+      <div class="title">
+        日志
+        <span class="tag">
+          <label style="cursor:pointer"><input type="checkbox" id="log-pause" /> 暂停</label>
+        </span>
+      </div>
+      <div class="stream" id="log-stream"></div>
+    </section>
+
+    <!-- 统计条 -->
+    <div class="stats">
+      <div class="stat"><div class="l">界面刷新</div><div class="v" id="st-hz">--<small> Hz</small></div></div>
+      <div class="stat"><div class="l">延迟</div><div class="v" id="st-lat">--<small> ms</small></div></div>
+      <div class="stat"><div class="l">丢帧</div><div class="v" id="st-drop">0</div></div>
+    </div>
+
+  </main>
+</div>
+
+<!-- ───────── 急停横幅 ───────── -->
+<div class="estop-banner" id="estop-banner">
+  <div class="box">
+    <h2>急停已触发</h2>
+    <p>机械臂已停止跟随，确认现场安全后清除故障</p>
+    <button class="btn primary" id="btn-clear-fault">清除故障 / 恢复</button>
+  </div>
+</div>
+
+<!-- ───────── 连接弹层 ───────── -->
+<div class="modal" id="modal">
+  <div class="panel">
+    <h3>连接</h3>
+    <div class="field">
+      <select id="port-select"></select>
+      <button class="btn" id="btn-refresh-ports" title="刷新串口">↻</button>
+    </div>
+    <p class="hint">选真实串口接 ESP32-S3；没有硬件就用 Mock（数据平滑、可演示全部交互）。</p>
+    <div class="actions" style="margin-top:16px;justify-content:flex-end">
+      <button class="btn ghost" id="btn-modal-cancel">取消</button>
+      <button class="btn" id="btn-mock">Mock 模式</button>
+      <button class="btn primary" id="btn-connect-real">连接串口</button>
+    </div>
+  </div>
+</div>
+
+<script src="demo-shim.js"></script>
+<script src="app.js"></script>
+</body>
+</html>

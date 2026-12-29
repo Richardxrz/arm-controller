@@ -7,6 +7,12 @@
 浏览器 ──HTTP/SSE──> client_web/host.py ──USB CDC 921600──> ESP32-S3 桥 ──UART──> STM32F103 ──> 6× 舵机
 ```
 
+## 在线演示（GitHub Pages）
+
+- 演示页：**https://richardxrz.github.io/arm-controller/demo/** —— 真实前端 + 合成数据，无后端无硬件
+- 落地页：https://richardxrz.github.io/arm-controller/
+- 本地重新生成站点：`python3 tools/build_pages.py`（产物在 `docs/`，推 main 后由 `.github/workflows/pages.yml` 自动发布）
+
 ## 跑起来
 
 需要 Python 3.10+ 和 `pyserial`（只读状态时可不装，装了才能连串口）。

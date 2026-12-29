@@ -1,0 +1,119 @@
+{
+ "note": "人工标注",
+ "source": "机械臂.STEP",
+ "unit": "mm→m",
+ "joints": [
+  {
+   "name": "J0",
+   "part_of": []
+  },
+  {
+   "name": "J1",
+   "part_of": [
+    "part_07",
+    "part_09",
+    "part_12",
+    "part_17",
+    "part_22"
+   ]
+  },
+  {
+   "name": "J2",
+   "part_of": [
+    "part_00",
+    "part_01",
+    "part_04",
+    "part_06",
+    "part_14",
+    "part_18",
+    "part_20",
+    "part_23",
+    "part_25",
+    "part_26",
+    "part_27",
+    "part_28",
+    "part_29",
+    "part_30",
+    "part_31",
+    "part_32",
+    "part_33",
+    "part_34",
+    "part_35",
+    "part_38",
+    "part_39"
+   ]
+  },
+  {
+   "name": "J3",
+   "part_of": [
+    "part_02",
+    "part_08",
+    "part_10",
+    "part_11",
+    "part_13",
+    "part_15",
+    "part_16",
+    "part_19",
+    "part_21",
+    "part_24"
+   ]
+  },
+  {
+   "name": "J4",
+   "part_of": []
+  },
+  {
+   "name": "J5",
+   "part_of": [
+    "part_03",
+    "part_36"
+   ]
+  }
+ ],
+ "base": [
+  "part_05",
+  "part_37"
+ ],
+ "parts": {
+  "part_00": "J2",
+  "part_01": "J2",
+  "part_02": "J3",
+  "part_03": "J5",
+  "part_04": "J2",
+  "part_05": "base",
+  "part_06": "J2",
+  "part_07": "J1",
+  "part_08": "J3",
+  "part_09": "J1",
+  "part_10": "J3",
+  "part_11": "J3",
+  "part_12": "J1",
+  "part_13": "J3",
+  "part_14": "J2",
+  "part_15": "J3",
+  "part_16": "J3",
+  "part_17": "J1",
+  "part_18": "J2",
+  "part_19": "J3",
+  "part_20": "J2",
+  "part_21": "J3",
+  "part_22": "J1",
+  "part_23": "J2",
+  "part_24": "J3",
+  "part_25": "J2",
+  "part_26": "J2",
+  "part_27": "J2",
+  "part_28": "J2",
+  "part_29": "J2",
+  "part_30": "J2",
+  "part_31": "J2",
+  "part_32": "J2",
+  "part_33": "J2",
+  "part_34": "J2",
+  "part_35": "J2",
+  "part_36": "J5",
+  "part_37": "base",
+  "part_38": "J2",
+  "part_39": "J2"
+ }
+}
