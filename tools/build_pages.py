@@ -123,7 +123,9 @@ cd arm-controller &amp;&amp; pip install pyserial
 
 
 def main() -> None:
-    OUT.mkdir(exist_ok=True)
+    if OUT.exists():            # 幂等：每次从零生成，避免 CI 上 checkout 的旧产物冲突
+        shutil.rmtree(OUT)
+    OUT.mkdir(parents=True, exist_ok=True)
     build_demo()
     (OUT / "index.html").write_text(LANDING, encoding="utf-8")
     (OUT / ".nojekyll").write_text("", encoding="utf-8")
