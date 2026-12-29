@@ -2,3 +2,9 @@
 *.bat text eol=crlf
 *.stl binary
 *.png binary
+# 生成器写入 LF。Windows 检出后重复构建保持干净。
+docs/*.html text eol=lf
+docs/demo/*.html text eol=lf
+docs/demo/*.css text eol=lf
+docs/demo/*.js text eol=lf
+pages/demo-shim.js text eol=lf

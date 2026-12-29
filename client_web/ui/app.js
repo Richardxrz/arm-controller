@@ -531,7 +531,7 @@ async function init3D() {
     if (!url) throw new Error('no viewer');
     const target = new URL(url, location.href);
     state.approx = !!approx;
-    document.querySelector('.pose .help').textContent = (approx ? '简模 · 转轴为估算值 ｜ ' : '') + '左键旋转 · 右键平移 · 滚轮缩放';
+    document.querySelector('.pose .help').textContent = (approx ? '简模 · 转轴为估算值 ｜ ' : '转轴按外形估算 ｜ ') + '左键旋转 · 右键平移 · 滚轮缩放';
     const switcher = el('btn-quality');
     switcher.hidden = !preview;
     const loadModel = full => {
