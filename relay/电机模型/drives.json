@@ -1,0 +1,362 @@
+{
+  "format": "relay.physical-preview/1",
+  "version": "0.17.0",
+  "application": "766291f66a82068a87af0f74f5f56b73f5453054d1a588e53fc1664292c24810",
+  "reference": "达妙 DM-J8009-2EC 和 DM-J4340-2EC，24 V，V1.0，第 8 页。型号后缀待核。",
+  "use": "仅用于离线预览。安装方向和偏移为假设。不可用作控制参数、加工尺寸、碰撞或负载判据。",
+  "assumptions": "转动惯量为整机均匀实心圆柱的质心惯量估算。全质量计入壳体，法兰仅供显示。未建模转子与减速器的等效惯量。",
+  "original": "arm2/preview/model.urdf",
+  "preserved": "J2 · IM6014 仅保留原件，不计入附加电机质量",
+  "modelUnits": {
+    "mm": "外径 mm",
+    "depth": "轴长 mm",
+    "g": "参考质量 g",
+    "ratio": "减速比（输入转数 / 输出转数）",
+    "rated": "额定转矩 N·m",
+    "peak": "峰值转矩 N·m",
+    "rpm": "额定转速 rpm",
+    "free": "空载转速 rpm",
+    "edition": "说明书版本日期"
+  },
+  "catalogue": {
+    "4340": {
+      "model": "DM-J4340-2EC",
+      "mm": 57,
+      "depth": 53.3,
+      "g": 362,
+      "ratio": 40,
+      "rated": 9,
+      "peak": 27,
+      "rpm": 36,
+      "free": 52,
+      "edition": "2024.03.14",
+      "manual": "https://doc.switch-science.com/media/files/60198374-4f15-47e7-87ff-dbc539d61d72.pdf#page=8"
+    },
+    "8009": {
+      "model": "DM-J8009-2EC",
+      "mm": 98,
+      "depth": 61.7,
+      "g": 896,
+      "ratio": 9,
+      "rated": 20,
+      "peak": 40,
+      "rpm": 100,
+      "free": 160,
+      "edition": "2023.10.15",
+      "manual": "https://docs.openarm.dev/assets/files/dm8009-90ee7f15d06666e15afd49e5d5417150.pdf#page=8"
+    }
+  },
+  "volts": 24,
+  "floorZ_mm": -126.69999999999999,
+  "home_deg": [
+    -14,
+    25,
+    14,
+    -23,
+    -9,
+    7
+  ],
+  "origin_mm": [
+    [
+      0,
+      39.7,
+      -61
+    ],
+    [
+      0,
+      0,
+      61
+    ],
+    [
+      -95.65,
+      -8.3,
+      270.85
+    ],
+    [
+      117.15,
+      -1.4,
+      182.35
+    ],
+    [
+      133.9,
+      7.5,
+      -66
+    ],
+    [
+      0,
+      0,
+      -56.5
+    ]
+  ],
+  "mounts": [
+    {
+      "id": "J0",
+      "sku": "8009",
+      "axis": "Z",
+      "longitudinalOffset_mm": -34.85,
+      "outputFace": 1,
+      "placement": "底部转台，参考底板下表面定位。",
+      "provisional": true,
+      "statorParent": "base",
+      "remote": false,
+      "axisInParent": [
+        0,
+        0,
+        1
+      ],
+      "inertiaXZ_kg_m2": 0,
+      "flangeParent": "J0",
+      "bodyCenterInParent_m": [
+        0,
+        0.039700000000000006,
+        -0.09584999999999999
+      ],
+      "flangeCenterInChild_m": [
+        0,
+        0,
+        -0.03485
+      ],
+      "bodyMesh": "meshes/J0-8009-case.stl",
+      "flangeMesh": "meshes/J0-8009-flange.stl",
+      "mass_kg": 0.896,
+      "axial_kg_m2": 0.0010756480000000002,
+      "transverse_kg_m2": 0.0008220717866666668,
+      "inertiaAtCenter_kg_m2": [
+        0.0008220717866666668,
+        0.0008220717866666668,
+        0.0010756480000000002
+      ]
+    },
+    {
+      "id": "J1",
+      "sku": "8009",
+      "axis": "Y",
+      "longitudinalOffset_mm": -4.5,
+      "outputFace": -1,
+      "placement": "肩部大圆座，按装配记录另列一台 8009。",
+      "provisional": true,
+      "statorParent": "J0",
+      "remote": false,
+      "axisInParent": [
+        0,
+        1,
+        0
+      ],
+      "inertiaXZ_kg_m2": 0,
+      "flangeParent": "J1",
+      "bodyCenterInParent_m": [
+        0,
+        -0.0045000000000000005,
+        0.061
+      ],
+      "flangeCenterInChild_m": [
+        0,
+        -0.0045000000000000005,
+        0
+      ],
+      "bodyMesh": "meshes/J1-8009-case.stl",
+      "flangeMesh": "meshes/J1-8009-flange.stl",
+      "mass_kg": 0.896,
+      "axial_kg_m2": 0.0010756480000000002,
+      "transverse_kg_m2": 0.0008220717866666668,
+      "inertiaAtCenter_kg_m2": [
+        0.0008220717866666668,
+        0.0010756480000000002,
+        0.0008220717866666668
+      ]
+    },
+    {
+      "id": "J3",
+      "sku": "4340",
+      "axis": "Y",
+      "longitudinalOffset_mm": 11.2,
+      "outputFace": -1,
+      "placement": "腕部第一轴，按两侧安装面居中。",
+      "provisional": true,
+      "statorParent": "J2",
+      "remote": false,
+      "axisInParent": [
+        0,
+        1,
+        0
+      ],
+      "inertiaXZ_kg_m2": 0,
+      "flangeParent": "J3",
+      "bodyCenterInParent_m": [
+        0.11715,
+        0.0098,
+        0.18234999999999998
+      ],
+      "flangeCenterInChild_m": [
+        0,
+        0.0112,
+        0
+      ],
+      "bodyMesh": "meshes/J3-4340-case.stl",
+      "flangeMesh": "meshes/J3-4340-flange.stl",
+      "mass_kg": 0.362,
+      "axial_kg_m2": 0.00014701725,
+      "transverse_kg_m2": 0.00015920880666666666,
+      "inertiaAtCenter_kg_m2": [
+        0.00015920880666666666,
+        0.00014701725,
+        0.00015920880666666666
+      ]
+    },
+    {
+      "id": "J4",
+      "sku": "4340",
+      "axis": "Y",
+      "longitudinalOffset_mm": -2.5,
+      "outputFace": -1,
+      "placement": "腕部第二轴，按两侧安装面居中。",
+      "provisional": true,
+      "statorParent": "J3",
+      "remote": false,
+      "axisInParent": [
+        0,
+        1,
+        0
+      ],
+      "inertiaXZ_kg_m2": 0,
+      "flangeParent": "J4",
+      "bodyCenterInParent_m": [
+        0.13390000000000002,
+        0.005,
+        -0.066
+      ],
+      "flangeCenterInChild_m": [
+        0,
+        -0.0025,
+        0
+      ],
+      "bodyMesh": "meshes/J4-4340-case.stl",
+      "flangeMesh": "meshes/J4-4340-flange.stl",
+      "mass_kg": 0.362,
+      "axial_kg_m2": 0.00014701725,
+      "transverse_kg_m2": 0.00015920880666666666,
+      "inertiaAtCenter_kg_m2": [
+        0.00015920880666666666,
+        0.00014701725,
+        0.00015920880666666666
+      ]
+    },
+    {
+      "id": "J5",
+      "sku": "4340",
+      "axis": "梁向",
+      "longitudinalOffset_mm": 79.65,
+      "outputFace": 1,
+      "placement": "安装在 J3 与 J4 两台 4340 之间的双板内，随前臂运动。末端 2006 和原传动件保留。",
+      "provisional": true,
+      "statorParent": "J3",
+      "remote": true,
+      "axisInParent": [
+        0.8969582144640792,
+        0,
+        -0.4421153260241167
+      ],
+      "inertiaXZ_kg_m2": 0.000004834671196098219,
+      "flangeParent": "DM_4340_J5",
+      "bodyCenterInParent_m": [
+        0.07144272178206391,
+        0.005,
+        -0.0352144857178209
+      ],
+      "flangeCenterInChild_m": [
+        0,
+        0,
+        0
+      ],
+      "bodyMesh": "meshes/J5-4340-case.stl",
+      "flangeMesh": "meshes/J5-4340-flange.stl",
+      "mass_kg": 0.362,
+      "axial_kg_m2": 0.00014701725,
+      "transverse_kg_m2": 0.00015920880666666666,
+      "inertiaAtCenter_kg_m2": [
+        0.0001494002843460977,
+        0.00015920880666666666,
+        0.00015682577232056897
+      ]
+    }
+  ],
+  "mass_kg": {
+    "J0_J3_J4_J5": 1.982,
+    "includingJ1": 2.878
+  },
+  "mesh": {
+    "meshes/J0-8009-case.stl": {
+      "sha256": "8520b6e5c7875561731d9147dde742a0ee457569dd501ec5c19748833bd7ac8a",
+      "triangles": 2672,
+      "units": "m",
+      "use": "visual"
+    },
+    "meshes/J0-8009-flange.stl": {
+      "sha256": "cf1f4f7b5ed007019877d2ee5920e49f94d88038315e4a7b3af3ece3426de5e7",
+      "triangles": 720,
+      "units": "m",
+      "use": "visual"
+    },
+    "meshes/J1-8009-case.stl": {
+      "sha256": "4a4c15d6ced289571a54603aced1770a59d8805b9953a52d69e9e513b33c4eba",
+      "triangles": 2672,
+      "units": "m",
+      "use": "visual"
+    },
+    "meshes/J1-8009-flange.stl": {
+      "sha256": "c92bf5f4704815b0102e1454ddbbc0c247a2a99a67b5bc46906a4b5c04bb00d4",
+      "triangles": 720,
+      "units": "m",
+      "use": "visual"
+    },
+    "meshes/J3-4340-case.stl": {
+      "sha256": "3ac5fba8e7db59006154cd6132aa6e420439d65660472648999d93c0909ac6e7",
+      "triangles": 2672,
+      "units": "m",
+      "use": "visual"
+    },
+    "meshes/J3-4340-flange.stl": {
+      "sha256": "c39209821fdb28bf350c1591a991343e2f39f639baec4a7f0baeb9b5996a69c1",
+      "triangles": 720,
+      "units": "m",
+      "use": "visual"
+    },
+    "meshes/J4-4340-case.stl": {
+      "sha256": "0bde9582cf2eec5379a1c060b08c5e25bdb087ff9ad966369fb049c4d2c38b29",
+      "triangles": 2672,
+      "units": "m",
+      "use": "visual"
+    },
+    "meshes/J4-4340-flange.stl": {
+      "sha256": "f2c925c4380f12a35c8b4da5182debe06d79d9cd48c28531b4a4a472e303a660",
+      "triangles": 720,
+      "units": "m",
+      "use": "visual"
+    },
+    "meshes/J5-4340-case.stl": {
+      "sha256": "44b4b87bb747950c52c33cbd1b4c956a2bf52cfed4b329c585df1b53b118f7e1",
+      "triangles": 2672,
+      "units": "m",
+      "use": "visual"
+    },
+    "meshes/J5-4340-flange.stl": {
+      "sha256": "0fd12296c97e645ea12aa73c2981da808ebecf30733056b859eeed1a8610ff45",
+      "triangles": 720,
+      "units": "m",
+      "use": "visual"
+    }
+  },
+  "gltf": {
+    "sha256": "a15d8d4791d8edcfef30c7a5c5dc0fae9426b71c7e9cccb2772b54426e9f6cad",
+    "nodes": 24,
+    "meshes": 17,
+    "samples": 301,
+    "seconds": 12,
+    "meters": true
+  },
+  "glass": {
+    "sha256": "9316b01aec4e26a2f7909d52c527e8a815eafaed401040a4cce17e94fdf121ac",
+    "geometryAndMotionIdentical": true,
+    "method": "glTF 2.0 ALPHA_BLEND, flat PBR. No runtime studio lighting."
+  }
+}

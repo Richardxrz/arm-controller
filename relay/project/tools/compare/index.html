@@ -1,0 +1,138 @@
+<!DOCTYPE html>
+<html lang="zh-CN"><head>
+<meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline' 'wasm-unsafe-eval'; style-src 'unsafe-inline'; img-src data:; connect-src 'none'">
+<title>六轴负载对照 · Relay</title>
+<style>
+:root{color-scheme:light;--ink:#262531;--dim:#676470;--page:#f5f5f9;--soft:#f3f2f6;--sheet:#ffffffed;--border:#27213b15;--a:#047972;--b:#ad305c;--pick:#fce9f1;--action:#272330;--on:#fff;--tint:#ffedf3;--tint2:#dfe6fa;--bar:#ffffffb5}
+*{box-sizing:border-box}
+body{margin:0;background:radial-gradient(ellipse 52% 560px at 14% 0%,var(--tint),transparent),radial-gradient(ellipse 60% 530px at 90% 0%,var(--tint2),transparent),var(--page);color:var(--ink);font:14px/1.55 system-ui,-apple-system,"Segoe UI","Microsoft YaHei UI","PingFang SC",sans-serif;-webkit-font-smoothing:antialiased}
+.wrap{max-width:1190px;margin:auto;padding:20px 32px 42px}
+button,input,select{color:inherit;font:inherit}
+button{border:1px solid transparent;border-radius:20px;padding:8px 15px;background:var(--soft);font-weight:550;cursor:pointer;transition:background .16s ease}
+button:hover{border-color:var(--border);filter:brightness(.96)}
+button:active{transform:translateY(1px)}
+:focus-visible{outline:3px solid var(--a);outline-offset:3px}
+button svg{display:block}
+button.main{background:var(--action);color:var(--on)}
+h1,h2,p{margin:0}
+h1{font-size:28px;letter-spacing:-1px;font-weight:680}
+h2{font-size:16px;font-weight:660}
+header,.row,.line,.top,.tabs,.legend{display:flex;align-items:center;gap:10px}
+header,.top,.spread,.line{justify-content:space-between}
+.brand{display:flex;align-items:center;font-size:19px;font-weight:750;letter-spacing:-.65px;gap:6px}
+.brand small{font-weight:540;letter-spacing:0;font-size:12px;color:var(--dim);margin-left:8px;padding:1px 0 1px 13px;border-left:1px solid var(--border)}
+header .row{gap:7px}header button{font-size:13px;background:var(--bar);border-color:var(--border)}
+.top{align-items:flex-end;margin:23px 0 16px;flex-wrap:wrap}
+.muted,small,footer{font-size:12.5px;color:var(--dim)}
+.top p{font-size:13px;color:var(--dim);margin-top:2px}
+#source{max-width:min(500px,100%);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.grid{display:grid;grid-template-columns:minmax(0,1.82fr) minmax(325px,1fr);gap:15px;align-items:stretch}
+section,details{border:1px solid var(--border);box-shadow:0 10px 32px #22203f05;border-radius:23px;padding:20px;background:var(--sheet);min-width:0}
+#reader{display:flex;flex-direction:column}
+.mono,.readout strong,time,.data,#massOut{font-family:"SFMono-Regular",Consolas,ui-monospace,monospace;letter-spacing:-.03em;font-variant-numeric:tabular-nums}
+.tabs{border-radius:17px;gap:1px;padding:3px;background:var(--soft)}
+.tabs button{font-size:12px;border-radius:14px;padding:4px 12px;color:var(--dim);background:none;white-space:nowrap}
+.tabs [aria-pressed=true]{background:var(--sheet);box-shadow:0 1px 6px #201d3714;color:var(--ink)}
+.torque{display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px;margin:22px 0 5px}
+.readout+div{padding-left:19px;border-left:1px solid var(--border)}
+.readout span{display:flex;align-items:center;gap:7px;color:var(--dim);font-size:12px}
+.readout strong{display:block;font-size:clamp(21px,2.45vw,31px);line-height:1.43;font-weight:520}
+.a{color:var(--a)}.b{color:var(--b)}
+i{display:inline-block;width:15px;border-top:2px solid currentColor;flex-shrink:0}
+.a i,i.a{border-top-style:dashed}
+#stage{position:relative;width:100%;margin:8px 0 3px;min-height:208px;flex:1;user-select:none;touch-action:pan-y;cursor:crosshair}
+canvas{display:block;position:absolute;width:100%;height:100%}
+#cursor{width:1px;background:var(--dim);position:absolute;top:8px;bottom:26px;pointer-events:none}
+#cursor div{border-radius:100%;height:11px;width:11px;margin:-5.5px 0 0 -5px;display:block;position:absolute;box-shadow:0 0 0 2px var(--sheet);background:currentColor}
+.timeline{display:grid;grid-template-columns:38px minmax(0,1fr) auto;gap:12px;align-items:center}
+#play{display:grid;place-items:center;width:37px;height:37px;padding:0;border-radius:50%}
+input[type=range]{margin:0;accent-color:var(--b);width:100%;min-width:0;cursor:pointer;height:26px}
+time{font-size:14px}
+#waypoints{display:flex;gap:6px;flex-wrap:wrap;margin-top:15px}
+#waypoints button{font-size:12px;background:var(--soft);padding:5px 11px}
+#waypoints button[aria-pressed=true]{color:var(--b);background:var(--pick)}
+#waypoints[hidden], [hidden]{display:none!important}
+.note{display:flex;gap:6px;align-items:baseline;padding:10px 0 0;font-size:12.5px;line-height:1.55;color:var(--dim);min-height:2.5em}
+.status{border-radius:20px;padding:4px 10px;background:var(--soft);font-size:12px;color:var(--dim)}
+#matrix{display:grid;grid-template-rows:auto repeat(6,1fr);flex:1;gap:4px;padding:13px 0 6px}
+.data{display:grid;grid-template-columns:1.54fr 1fr 1fr 1fr;align-items:center;gap:3px;text-align:right;width:100%;border-radius:12px;background:transparent;padding:8px 11px;font-size:14px;font-weight:500}
+.data>*:first-child{text-align:left;white-space:nowrap}
+.data small{font:11px system-ui,sans-serif;letter-spacing:0}
+.data.h{color:var(--dim);font:12px system-ui,sans-serif;padding-top:0;padding-bottom:2px}
+.data[aria-pressed=true]{background:var(--pick)}
+.data b{font-weight:650}
+.axisbox{margin-top:7px;border-top:1px solid var(--border);padding:12px 0 0}
+.axisbox .row{flex-wrap:wrap;gap:3px 7px}
+.axisbox .row + p{margin-top:4px}
+#peak{font-size:12px;color:var(--b);background:transparent;padding:3px 0;text-decoration:underline;text-underline-offset:3px}
+#compare{margin-top:15px}
+.controls{display:flex;align-items:center;justify-content:space-between;gap:12px}
+.plan{display:flex;flex-direction:column;gap:4px;min-width:0;flex:1}
+.plan b{font-weight:620;white-space:nowrap;text-overflow:ellipsis;overflow:hidden}
+.plan .row{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px}
+.plan button{font-size:12px;padding:4px 11px}
+.plan p{font-size:12.5px;color:var(--dim)}
+.mass{width:30%;background:var(--soft);padding:9px 16px 7px;border-radius:15px}
+#massOut{font-size:16px;font-weight:600;color:var(--b)}
+.mass label{font-size:12px;font-weight:560}
+#feedback{margin:12px 0 0;color:var(--b);font-size:13px}
+details{padding:14px 19px;margin-top:14px}
+summary{cursor:pointer;font-size:13px;font-weight:570}
+.diff{display:flex;align-items:baseline;gap:15px;justify-content:space-between;flex-wrap:wrap;border-top:1px solid var(--border);padding-top:7px;margin-top:7px;font-size:13px}
+.details{color:var(--dim);margin:9px 0 2px;font-size:12px}
+footer{padding-top:14px;line-height:1.7}
+@media(max-width:930px){.wrap{padding:16px 18px 28px}.grid{grid-template-columns:minmax(0,1fr)}.controls{flex-wrap:wrap}.mass{width:100%;display:grid;grid-template-columns:160px auto;gap:18px}.plan{min-width:230px}.data{padding:5px 12px}#stage{min-height:225px}.readout strong{font-size:26px}.axisbox{display:flex;justify-content:space-between;gap:5px;flex-wrap:wrap}}
+@media(max-width:580px){.wrap{padding:15px 11px 23px}.brand small{display:none}.brand{font-size:16px}.brand svg{width:18px}.row,header{gap:5px}header .row{gap:4px}header button{font-size:11px;padding:7px 8px}h1{font-size:24px}.top{margin:17px 3px 13px;gap:5px}section{padding:15px 12px;border-radius:19px}.readout strong{font-size:clamp(17px,5vw,25px)}.readout+div{padding-left:8px}.torque{gap:5px}.readout span{font-size:11px;gap:4px}.readout i{width:10px}.tabs button{padding:4px 9px}.plan{min-width:100%}.mass{display:block}.data{font-size:13px;padding:7px 6px}#stage{min-height:170px}#waypoints{gap:4px}#waypoints button{padding:5px 8px}h2{font-size:14px}.timeline{gap:8px}time{font-size:13px}.line{flex-wrap:wrap;gap:6px}.note{min-height:3.4em}.grid{gap:12px}}
+@media(prefers-color-scheme:dark){:root{color-scheme:dark;--page:#17171c;--ink:#f1f0f5;--dim:#bdbac8;--soft:#34323e;--sheet:#24232af7;--border:#ffffff18;--tint:#3c2636;--tint2:#252d42;--a:#79dcce;--b:#ff9bb9;--action:#f2f1f7;--on:#24212e;--pick:#452e3f;--bar:#34323d}}
+@media(prefers-reduced-motion:reduce){button{transition:none}}
+@media print{header button,#play,#waypoints,.plan button,.mass,details{display:none!important}body{background:#fff}.wrap{padding:0}section{box-shadow:none;break-inside:avoid}.grid{grid-template-columns:1fr}.controls{flex-wrap:wrap}.timeline{display:block;text-align:right}.timeline input{display:none}}
+</style></head>
+<body>
+<div class="wrap">
+<header>
+ <div class="brand"><svg aria-hidden="true" width="24" height="20" viewBox="0 0 26 20" fill="currentColor"><path d="M0 19 10 1h5L5 19zm8 0L18 1h5L13 19zm9 0 4.5-8 4.5 8z"/></svg>Relay<small>arm2　·　离线估算</small></div>
+ <div class="row"><button id="open">导入动作</button><button id="reset">恢复示例</button><button id="export" class="main">导出对照 CSV</button></div>
+</header>
+<div class="top"><div><h1>六轴负载对照</h1><p>用同一段动作，比较两套质量与外载参数。</p></div><div id="source" class="muted"></div></div>
+<main>
+<div class="grid">
+<section id="reader" aria-label="扭矩时间曲线">
+ <div class="line"><h2 id="title">J1 · 8009</h2><div class="tabs" aria-label="计算方式"><button id="dyn" aria-pressed="true">重力 + 运动</button><button id="stat" aria-pressed="false">只看重力</button></div></div>
+ <div class="torque">
+  <div class="readout"><span><i class="a"></i>方案 A</span><strong class="a" id="va">—</strong></div>
+  <div class="readout"><span><i class="b"></i>方案 B</span><strong class="b" id="vb">—</strong></div>
+  <div class="readout"><span>差值 B − A</span><strong id="delta">—</strong></div>
+ </div>
+ <div id="stage"><canvas aria-label="两方案的电机输出扭矩曲线，纵轴单位为牛米，横轴为秒。下方滑块可逐帧查看。"></canvas><div id="cursor"><div class="a"></div><div class="b"></div></div></div>
+ <div class="timeline"><button id="play" class="main" aria-label="播放"></button><input type="range" id="time" min="0" max="23500" step="1" value="5000" aria-label="当前帧"><time id="timeLabel">5.00 s</time></div>
+ <div id="waypoints" aria-label="示例关键帧"></div>
+ <p class="note" id="explain"></p>
+</section>
+<section id="matrixCard" style="display:flex;flex-direction:column" aria-label="选择对照轴">
+ <div class="line"><h2>六轴读数 <small>　N·m</small></h2><span id="status" class="status"></span></div>
+ <div id="matrix"><div class="data h"><span>电机</span><span class="a">A</span><span class="b">B</span><span>B − A</span></div></div>
+ <div class="axisbox"><div class="row spread"><b id="angles"></b><span class="muted" id="percent"></span></div>
+ <p class="muted" id="pieces"></p>
+ <button id="peak"></button></div>
+</section>
+</div>
+<section id="compare" aria-label="方案设置">
+ <div class="controls">
+  <div class="plan"><div class="row"><b class="a" id="name0"></b><button id="read0">导入 A 参数</button></div><p id="desc0"></p></div>
+  <div class="plan"><div class="row"><b class="b" id="name1"></b><button id="read1">导入 B 参数</button></div><p id="desc1"></p></div>
+  <div class="mass"><div class="line"><label for="mass">试调 B 外载</label><output for="mass" id="massOut"></output></div><input type="range" id="mass" min="0" max="1000" step="1" value="250"></div>
+ </div>
+ <p id="feedback" role="status" hidden></p>
+</section>
+<details id="differences"><summary>参数差异与估算范围</summary><div id="diff"></div>
+<p class="details">导入工作台的七列动作 CSV 和「末端载荷」导出的参数 JSON。两套参数都按本页上方选定的计算方式处理。重心坐标以 J5 为原点，单位 mm。试调只修改 B 的外载质量，重心与半径保持不变。文件只在当前页面读取，离开后恢复示例。对照 CSV 每轴有角度、A、B 和带符号的差值四列。要重新载入动作，请保留原始动作和参数。</p>
+<p class="details">角度跳变或样本不足时只显示重力。整段峰值按每帧可估算的合计值取最大绝对值，缺失运动项可能漏掉峰值。J2 的 IM6014 按同向 31.7、反向 34.4 N·m 参考，静止或方向未知时取 31.7。J5 按 4340 输出端计算，M2006 只计随动质量。</p></details>
+</main>
+<footer>读数为电机减速器输出端所需的扭矩。差值按未舍入数值计算。正负号表示方向，占比以参考峰值为基准。未计摩擦、线束、转子惯量及接触力，不能据此判定实机承载能力。</footer>
+<noscript>需在浏览器中启用 JavaScript 才能查看动态对照。</noscript>
+<input type="file" hidden id="picker" aria-label="选择对照文件">
+</div>
+<script>/*APP*/</script>
+</body></html>

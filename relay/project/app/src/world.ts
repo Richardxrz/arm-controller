@@ -1,0 +1,317 @@
+import * as T from 'three'
+import {OrbitControls} from 'three/examples/jsm/controls/OrbitControls.js'
+import {useGPU} from './studio.ts'
+import {finishes,sheetOpacity} from './finish.ts'
+import {bounds,model} from './model.ts'
+import {orbitPath,progress} from './orbit.ts'
+import {oblique,projection} from './framing.ts'
+import {bus} from './engine.ts'
+import {home} from './signal.ts'
+import {software} from './software.ts'
+
+export type CameraView='斜视'|'正视'|'侧视'|'俯视'
+export type CameraState={
+  position:T.Vector3;target:T.Vector3;extent:T.Vector3;zoom:number
+}
+export type StageParams={
+  saved:CameraState|null;
+  payload:SVGSVGElement; showPayload:()=>boolean;
+  root:HTMLDivElement; overlay:HTMLDivElement; gizmo:SVGSVGElement; position:HTMLDivElement;
+  pose:(now:number)=>number[]; live:()=>boolean; selected:()=>number; onPick:(i:number)=>void
+}
+const cameraDirections:Record<CameraView,number[]>={
+  斜视:oblique,正视:[0,.045,1],侧视:[1,.08,.001],俯视:[0,1,.0001]
+}
+
+// Keep one renderer across the mutually exclusive workbench and playback views.
+// A short stay in Devices need not rebuild the PMREM, buffers and shader programs.
+function prepare(root:HTMLDivElement){
+  const canvas=document.createElement('canvas')
+  canvas.setAttribute('aria-label','可交互的六轴机械臂')
+  root.appendChild(canvas)
+  const scene=new T.Scene(),arm=model()
+  scene.add(arm.frame)
+  const camera=new T.OrthographicCamera(-300,300,240,-240,1,5000)
+  const context=canvas.getContext('webgl2',{alpha:true,antialias:false,depth:false,powerPreference:'high-performance'})
+  // The CPU renderer flattens all buffers during setup. GPU skins can be lazy.
+  if(!context)arm.ensureShell()
+  const engine=context?useGPU(canvas,context,scene,camera):software(canvas,camera,arm)
+  return {canvas,arm,camera,context,engine}
+}
+
+let unused:ReturnType<typeof prepare>|null=null
+let expiry=0
+function release(){
+  clearTimeout(expiry)
+  if(!unused)return
+  const {arm,engine}=unused
+  unused=null
+  arm.parts.forEach(p=>p.geometry.dispose())
+  arm.materials.forEach(m=>m.dispose())
+  engine.dispose()
+}
+window.addEventListener('pagehide',release)
+export function createViewer(params:StageParams){
+  const {root,gizmo,overlay}=params
+  clearTimeout(expiry)
+  if(unused?.context?.isContextLost())release()
+  const stage=unused??prepare(root)
+  unused=null
+  const {canvas,camera,context,engine,arm}=stage
+  if(canvas.parentElement!==root)root.appendChild(canvas)
+  root.dataset.mode=context?'webgl':'cpu'
+  const controls=new OrbitControls(camera,canvas)
+  controls.enableDamping=true;controls.dampingFactor=.17
+  controls.minZoom=.33;controls.maxZoom=5.5;controls.panSpeed=.86
+  controls.maxPolarAngle=Math.PI/2+.12;controls.rotateSpeed=.71
+  controls.zoomSpeed=.8
+  let w=0,h=0,size=new T.Vector3(),req=0,alive=true,previous=-100
+  let force=true,cameraChanged=true
+  const schedule=()=>{if(alive&&!req&&!document.hidden)req=requestAnimationFrame(tick)}
+  const invalidate=()=>{force=true;schedule()}
+  const changed=()=>{cameraChanged=true;schedule()}
+  controls.addEventListener('change',changed)
+  const frame=()=>{
+    const width=Math.max(1,root.clientWidth),heightPx=Math.max(1,root.clientHeight)
+    if(width<2||heightPx<2)return
+    if(w!==width||h!==heightPx){
+      w=width;h=heightPx
+      engine.resize(w,h)
+    }
+    const aspect=w/h
+    projection(camera,aspect,size,h,!!root.closest('.replay,.scene.full')||w<514&&w>346&&window.innerWidth>740)
+    controls.update()
+    changed()
+  }
+  let scale=0
+  const scaleBar=()=>{
+    const height=camera.top-camera.bottom
+    if(scale===h*camera.zoom/height)return
+    scale=h*camera.zoom/height
+    const gauge=root.parentElement?.querySelector<HTMLElement>('.measure')
+    if(gauge){
+      const unit=h*camera.zoom/height
+      const mm=[1,2,5,10,20,50,100,200,500,1000].filter(n=>n*unit<=Math.min(104,w*.2)).at(-1)??1
+      gauge.style.width=String(unit*mm)+'px'
+      gauge.querySelector('span')!.textContent=mm+' mm'
+    }
+  }
+  type Tween={path:ReturnType<typeof orbitPath>,clock:ReturnType<typeof progress>,center:T.Vector3,target:T.Vector3,
+    fromSize:T.Vector3,toSize:T.Vector3,startZoom:number,finalZoom:number,zoomClock?:ReturnType<typeof progress>}
+  let transition:Tween|null=null
+  const stopMove=()=>{transition=null}
+  controls.addEventListener('start',stopMove)
+  const moveTo=(destination:T.Vector3,direction:T.Vector3,extent:T.Vector3,zoom:number,duration:number)=>{
+    const from=camera.position.clone().sub(controls.target).normalize()
+    const center=controls.target.clone()
+    if(bus.reduced||!duration){
+      transition=null
+      controls.target.copy(destination)
+      camera.position.copy(destination).addScaledVector(direction,1300)
+      camera.zoom=zoom;size=extent;frame()
+    }else{
+      const path=orbitPath(from,direction)
+      transition={path,clock:progress(duration<0?path.span:duration),center,target:destination,
+        fromSize:size.clone(),toSize:extent,startZoom:camera.zoom,finalZoom:zoom}
+    }
+    invalidate()
+  }
+  const advance=(now:number)=>{
+    const m=transition!
+    const k=m.clock(now,bus.reduced)
+    const dir=m.path.at(k)
+    controls.target.lerpVectors(m.center,m.target,k)
+    camera.position.copy(controls.target).addScaledVector(dir,1300)
+    const z=m.zoomClock?m.zoomClock(now,bus.reduced):k
+    camera.zoom=T.MathUtils.lerp(m.startZoom,m.finalZoom,z)
+    size.lerpVectors(m.fromSize,m.toSize,k)
+    if(k>=1&&z>=1)transition=null
+    frame()
+  }
+  let lastMask=-1,finish='',skin=''
+  const surface=()=>{
+    if(finish===bus.finish)return
+    const f=finishes[bus.finish]
+    arm.materials.forEach((m,k)=>{
+      if(k>=4)return
+      m.opacity=sheetOpacity(bus.finish,k)
+      const glass=m.opacity<1
+      if(m.transparent!==glass){
+        m.transparent=glass
+        m.depthWrite=!glass
+        m.needsUpdate=true
+      }
+      m.color.setHex(f.color[k]);m.metalness=f.metal[k];m.roughness=f.rough[k]
+    })
+    finish=bus.finish
+  }
+  const layers=()=>{
+    if(lastMask===bus.hiddenMotors&&skin===bus.finish)return
+    lastMask=bus.hiddenMotors
+    skin=bus.finish
+    const cosmetic=skin==='樱铠'
+    if(cosmetic)arm.ensureShell()
+    for(const part of arm.parts){
+      const {drive,shell}=part.userData
+      if(shell!==undefined)part.visible=cosmetic
+      else if(drive!==undefined)part.visible=!(lastMask&(1<<drive))&&(!cosmetic||drive===5)
+      else part.visible=!cosmetic||['J3','J4','J5'].includes(part.name)
+    }
+  }
+  const view=(mode:CameraView,useCurrent=false,animate=true)=>{
+    const direction=new T.Vector3().fromArray(cameraDirections[mode]).normalize()
+    // Flush old drag momentum without applying it to the new start position.
+    const held=camera.position.clone(),pivot=controls.target.clone()
+    controls.enableDamping=false;controls.update()
+    controls.target.copy(pivot);camera.position.copy(held);controls.update();controls.enableDamping=!bus.reduced
+    const aim=camera.clone()
+    aim.position.copy(direction).multiplyScalar(1300)
+    aim.lookAt(0,0,0);aim.updateMatrixWorld()
+    arm.pose(useCurrent?params.pose(performance.now()):home)
+    layers()
+    const box=bounds(arm,aim)
+    const center=box.getCenter(new T.Vector3()).applyMatrix4(aim.matrixWorld)
+    arm.pose(params.pose(performance.now()))
+    moveTo(center,direction,box.getSize(new T.Vector3()),1,animate?-1:0)
+  }
+  const point=new T.Vector3(),quat=new T.Quaternion()
+  const unit=[new T.Vector3(1,0,0),new T.Vector3(0,0,-1),new T.Vector3(0,1,0)]
+  const axes=Array.from(gizmo.children)
+  const labels=params.position.querySelectorAll('b')
+  const mark=params.payload
+  const leader=mark.querySelectorAll('line'),anchor=mark.querySelector('g')!
+  const radius=anchor.querySelector('circle')!,caption=anchor.querySelector('g')!
+  const drawMass=()=>{
+    const {payload,centre,radius:mm}=bus.loadStudy.settings
+    if(!params.showPayload()||!payload||!bus.prefs.marks){
+      if(mark.style.display!=='none')mark.style.display='none'
+      return
+    }
+    mark.style.display='block'
+    arm.pivots[5].getWorldPosition(point).project(camera)
+    const x0=(point.x*.5+.5)*w, y0=(.5-point.y*.5)*h
+    arm.pivots[5].localToWorld(point.fromArray(centre)).project(camera)
+    const x=(point.x*.5+.5)*w, y=(.5-point.y*.5)*h
+    for(const line of leader){
+      line.setAttribute('x1',String(x0));line.setAttribute('y1',String(y0))
+      line.setAttribute('x2',String(x));line.setAttribute('y2',String(y))
+    }
+    anchor.setAttribute('transform','translate('+x+','+y+')')
+    const r=mm*h*camera.zoom/(camera.top-camera.bottom)
+    radius.setAttribute('r',String(r))
+    const dx=x>w-122?-63:63
+    const dy=y>h-90?-22:22
+    caption.setAttribute('transform','translate('+dx+','+dy+')')
+  }
+  let lastPosition=-100
+  let prevPose:number[]=[]
+  function tick(now:number){
+    req=0
+    if(!alive||document.hidden)return
+    if(w===0||h===0)frame()
+    if(w===0||h===0)return
+    if(now-previous<(context?13.6:31.5)){schedule();return}
+    previous=now
+    if(params.live())schedule()
+    if(transition){advance(now);if(transition)schedule()}
+    controls.enableDamping=!bus.reduced
+    controls.update()
+    const pose=params.pose(now)
+    const moved=pose.some((v,i)=>v!==prevPose[i])
+    if(!force&&!cameraChanged&&!moved)return
+    arm.pose(pose)
+    prevPose=pose
+    layers()
+    surface()
+    engine.draw(bus.prefs.grid,skin==='樱铠'||!(lastMask&1))
+    if(bus.prefs.coords && (force||bus.manual.every(v=>v!==null)||now-lastPosition>126||lastPosition<0)){
+      // J5 origin in the URDF base frame, in millimetres, not a calibrated TCP.
+      arm.pivots[5].getWorldPosition(point)
+      const values=[point.x,-point.z,point.y]
+      labels.forEach((label,i)=>{const text=values[i].toFixed(1);if(label.firstChild?.nodeValue!==text)label.textContent=text})
+      lastPosition=now
+    }
+    drawMass()
+    const active=params.selected()
+    const hidden=!bus.prefs.marks||active<0
+    if(overlay.hidden!==hidden)overlay.hidden=hidden
+    if(!overlay.hidden){
+      arm.pivots[active].getWorldPosition(point).project(camera)
+      const x=(point.x*.5+.5)*w, y=(.5-point.y*.5)*h
+      overlay.style.transform='translate('+x+'px,'+y+'px)'
+      overlay.classList.toggle('left',x>w-130)
+      overlay.classList.toggle('down',y<114)
+    }
+    if(cameraChanged){
+      scaleBar()
+      quat.copy(camera.quaternion).invert()
+      axes.forEach((g,i)=>{
+        point.copy(unit[i]).applyQuaternion(quat)
+        const x=point.x*22,y=-point.y*22
+        g.children[0].setAttribute('x2',String(x));g.children[0].setAttribute('y2',String(y))
+        g.children[1].setAttribute('transform','translate('+x+','+y+')')
+      })
+    }
+    force=cameraChanged=false
+  }
+  document.addEventListener('visibilitychange',invalidate)
+  canvas.addEventListener('webglcontextrestored',invalidate)
+  if(params.saved){
+    const s=params.saved
+    controls.target.copy(s.target)
+    camera.position.copy(s.position)
+    camera.zoom=s.zoom;size.copy(s.extent)
+    frame()
+  }else view('斜视',false,false)
+  const resize=new ResizeObserver(frame);resize.observe(root)
+  const ray=new T.Raycaster()
+  const start=new T.Vector2()
+  const down=(e:PointerEvent)=>start.set(e.clientX,e.clientY)
+  const up=(e:PointerEvent)=>{
+    if(e.button!==0||start.distanceTo(new T.Vector2(e.clientX,e.clientY))>5)return
+    const rect=canvas.getBoundingClientRect()
+    ray.setFromCamera(new T.Vector2((e.clientX-rect.left)/w*2-1,1-(e.clientY-rect.top)/h*2),camera)
+    const hit=ray.intersectObjects(arm.parts,false).find(x=>x.object.visible)
+    const idx=hit?(hit.object.userData.drive??hit.object.userData.shell??Math.max(0,arm.parts.indexOf(hit.object as T.Mesh)-1)):-1
+    params.onPick(idx===params.selected()?-1:idx)
+  }
+  canvas.addEventListener('pointerdown',down);canvas.addEventListener('pointerup',up)
+  return {
+    view,invalidate,
+    snapshot:():CameraState=>{
+      // Each workspace owns its viewpoint, even though they share a renderer.
+      // A preset chosen just before navigating resolves to its destination.
+      if(transition)return {position:transition.target.clone().addScaledVector(transition.path.at(1),1300),
+        target:transition.target.clone(),zoom:transition.finalZoom,extent:transition.toSize.clone()}
+      return {position:camera.position.clone(),target:controls.target.clone(),zoom:camera.zoom,extent:size.clone()}
+    },
+    zoom:(k:number)=>{
+      // A button zoom takes over the visible scale while a preset finishes its orbit.
+      // Additional clicks accumulate against the button target only.
+      const m=transition
+      const next=T.MathUtils.clamp((m?.zoomClock?m.finalZoom:camera.zoom)*k,.33,5.5)
+      if(!m){
+        const dir=camera.position.clone().sub(controls.target).normalize()
+        moveTo(controls.target.clone(),dir,size.clone(),next,196)
+      }
+      if(transition){
+        transition.startZoom=camera.zoom
+        transition.finalZoom=next
+        transition.zoomClock=progress(196)
+        invalidate()
+      }
+    },
+    dispose:()=>{
+      alive=false;cancelAnimationFrame(req)
+      resize.disconnect()
+      controls.removeEventListener('start',stopMove)
+      controls.removeEventListener('change',changed);controls.dispose()
+      canvas.removeEventListener('pointerdown',down);canvas.removeEventListener('pointerup',up)
+      canvas.removeEventListener('webglcontextrestored',invalidate)
+      document.removeEventListener('visibilitychange',invalidate)
+      canvas.remove()
+      release();unused=stage
+      expiry=window.setTimeout(release,30000)
+    }
+  }
+}

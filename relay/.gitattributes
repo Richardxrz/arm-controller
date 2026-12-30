@@ -1,0 +1,20 @@
+# 保留交接包字节，避免检出时改写内嵌页面、CAD 数据和复测记录的换行。
+* -text whitespace=cr-at-eol
+*.sh text eol=lf
+*.stl binary
+*.bin binary
+*.glb binary
+*.webp binary
+*.png binary
+*.icns binary
+*.ico binary
+
+# 生成的内嵌资源及原版许可按原始字节保存，源码审查以未打包文件为准。
+project/app/dist/** linguist-generated=true -whitespace
+project/app/assembly/dist/** linguist-generated=true -whitespace
+project/app/public/Relay-CAD.js linguist-generated=true
+project/app/src/loadModule.ts linguist-generated=true
+project/app/src/han.css linguist-generated=true
+project/app/assembly/han.css linguist-generated=true
+电机模型/装配检视.html linguist-generated=true -whitespace
+project/notices/**/*.txt linguist-vendored=true whitespace=-trailing-space,cr-at-eol

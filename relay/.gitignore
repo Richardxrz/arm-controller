@@ -1,0 +1,24 @@
+# 仅跟踪本版随源码分发的离线页面和示例，排除本地开发产物。
+node_modules/
+__pycache__/
+*.py[cod]
+*.log
+*.user
+.env
+.env.*
+.venv/
+RelayData/
+Thumbs.db
+.DS_Store
+/results/
+/variants/
+/scratch/
+/bench-build/
+/bench-build-*/
+/native-build*/
+/project/build*/
+/project/motor-export/
+/project/app/.vite/
+**/relay-qa.*
+**/loads-qa.*
+**/cad-qa.*

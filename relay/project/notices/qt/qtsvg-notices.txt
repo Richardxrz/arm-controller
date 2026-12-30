@@ -1,0 +1,21 @@
+qtsvg · Qt 6.10.3
+Extracts from Qt-distributed SBOM qtsvg-6.10.3.spdx.json
+
+Packages
+
+qtsvg  77765f9+HEAD  NOASSERTION
+Copyright (C) The Qt Company Ltd. and other contributors.
+Svg_Attribution_xsvg  unknown  HPND-sell-variant
+Copyright 2002 USC/Information Sciences Institute
+Svg  6.10.3  LicenseRef-Qt-Commercial OR LGPL-3.0-only OR GPL-2.0-only OR GPL-3.0-only
+Copyright (C) The Qt Company Ltd. and other contributors.
+QSvgIconPlugin  6.10.3  LicenseRef-Qt-Commercial OR LGPL-3.0-only OR GPL-2.0-only OR GPL-3.0-only
+Copyright (C) The Qt Company Ltd. and other contributors.
+QSvgPlugin  6.10.3  LicenseRef-Qt-Commercial OR LGPL-3.0-only OR GPL-2.0-only OR GPL-3.0-only
+Copyright (C) The Qt Company Ltd. and other contributors.
+SvgWidgets  6.10.3  LicenseRef-Qt-Commercial OR LGPL-3.0-only OR GPL-2.0-only OR GPL-3.0-only
+Copyright (C) The Qt Company Ltd. and other contributors.
+CMake  3.30.5  NOASSERTION
+CMake generator Ninja Multi-Config  1.10.2  NOASSERTION
+Compiler MSVC  19.39.33520.0  NOASSERTION
+Linker MSVC  14.39.33520.0  NOASSERTION

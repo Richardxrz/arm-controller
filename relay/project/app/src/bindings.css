@@ -1,0 +1,70 @@
+.source-line,.profiles,.profiles button,.bind-dialog header,.bind-dialog footer,.bind-pair,.response{display:flex;align-items:center;gap:6px}
+.source-line{min-width:0}.source-line .picker{flex:1}.source-line .binding{width:27px;height:29px;border-radius:8px;flex:none;color:var(--accent);background:var(--active)}
+.profiles{flex-wrap:wrap;gap:7px}
+.profiles span{color:var(--soft);font-size:12px;margin:0 auto 0 9px}
+.profiles button{padding:7px 12px;background:var(--crystal);border:1px solid var(--rim);color:var(--medium);font-size:13px;border-radius:18px;box-shadow:var(--silver)}
+.profiles button:hover,.source-line .binding:hover{color:var(--accent);background:var(--panel)}
+.mapping.detail{padding:clamp(4px,1.45vh,20px) min(3.5vw,58px);gap:clamp(7px,1.75vh,22px)}
+.mapping .map-row output{white-space:nowrap;font-size:13px}
+.bind-dialog{width:min(430px,94vw);border:1px solid var(--edge);border-radius:25px;background:var(--panel);color:var(--text);padding:24px;box-shadow:var(--shadow-float);margin:auto;text-align:left}
+.bind-dialog::backdrop{background:#27141f47;backdrop-filter:blur(7px)}
+.bind-dialog header,.bind-dialog footer{justify-content:space-between}.bind-dialog h2{font-size:18px;font-weight:580}
+.bind-dialog p,.bind-dialog footer span{color:var(--soft);font-size:12px;line-height:1.7}
+.bind-dialog p{margin:11px 0}.bind-dialog [role=alert]{color:var(--red)}
+.bind-dialog h3{font-size:13px;margin:17px 0 9px}
+.bind-pair,.response{align-items:stretch;gap:10px}
+.bind-pair div,.response button{flex:1;min-width:0;display:flex;flex-direction:column;gap:6px;font-size:12px}
+.bind-pair div span{color:var(--medium)}
+.bind-pair button:first-of-type,.response button{border-radius:13px;border:1px solid var(--line);background:var(--side);padding:12px;align-items:flex-start;text-align:left}
+.bind-pair button:first-of-type{justify-content:center;font-size:16px;font-weight:570}
+.bind-pair button+button{font-size:11px;color:var(--soft)}
+.response button b{font-size:13px}.response button span{line-height:1.65;color:var(--medium);font-weight:400}
+.bind-dialog button[aria-pressed=true]{border-color:var(--accent);color:var(--accent);background:var(--active)}
+.bind-dialog footer{margin-top:23px}
+.source-badge{border-radius:6px;font:500 10.5px/1.6 var(--ui);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;padding:1px 5px;color:var(--medium);background:var(--inset)}
+.source-badge[data-on=true]{background:var(--primary);color:var(--on-primary)}
+.workspace .monitor .keys:has(.current-key){display:flex}
+.workspace .monitor kbd.current-key{width:auto;max-width:120px;text-overflow:ellipsis;white-space:nowrap;overflow:hidden;padding:0 6px}
+.keys:has(.current-key) kbd:not(.held){display:none}
+@media(min-width:741px){
+ .application .topbar .island-rail{position:relative;top:auto;left:auto;transform:none;flex:0 0 0;align-items:flex-start;margin:0 auto;min-width:194px}
+ .application .topbar .top-actions{margin-left:0}
+ .application .topbar nav button{padding-inline:clamp(7px,.76vw,14px)}
+ .mapping .map-row{grid-template-columns:minmax(108px,1.16fr) minmax(121px,1.25fr) minmax(70px,.65fr) 40px 17px minmax(98px,1fr) minmax(77px,.78fr);gap:clamp(7px,1.6vw,35px)}
+ .map-panel .source-line select{padding-left:8px}
+}
+@media(min-width:741px) and (max-width:1000px){
+ .application .topbar .island-rail{min-width:170px;height:34px}
+ .application .topbar nav button{padding-inline:5px}
+ .mapping .map-row{padding-inline:9px;gap:6px}
+ .mapping.detail{padding:2px}
+ .application .topbar .identity b,.application .topbar .brand-caption,.application .topbar .word-divider{display:none}
+ .application .topbar .identity{width:auto;flex:none}
+ .map-panel .source-line{gap:2px}
+ .map-panel .picker select{font-size:11px;padding-left:6px}
+ .mapping .map-row output{font-size:11px}
+}
+@media(max-width:740px){
+ .application .topbar nav{width:100%;gap:0}.application .topbar nav button{padding-inline:4px}
+ .application .topbar nav button svg{display:none}
+ .profiles span{display:none}.profiles button{font-size:11px;padding:6px 9px}
+ .profiles{gap:5px}
+ .mapping .map-row .source-line select{padding-left:5px;font-size:11px}
+ .source-line{gap:2px}
+}
+@media(max-width:475px){
+ .profiles button{padding:6px 8px}.profiles button svg{display:none}
+}
+
+.open-map{font-size:11px;color:var(--accent);padding:4px 6px;border-radius:7px;background:var(--crystal)}
+.workspace .monitor .open-map:hover{background:var(--panel)}
+@media(min-width:1001px) and (max-width:1320px) and (min-height:641px){
+  .workspace .monitor .keys .key-Space:not(.held){display:none}
+}
+@media(min-width:1001px) and (max-width:1170px) and (min-height:641px){
+  .workspace .monitor .open-map{display:none}
+}
+@media(max-width:1000px),(max-height:640px){
+ .workspace .monitor .open-map{align-self:center;margin:3px 0}
+ .workspace .monitor .monitor-note{display:none}
+}

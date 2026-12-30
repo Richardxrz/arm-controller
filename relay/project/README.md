@@ -1,0 +1,135 @@
+# Relay 0.17.0 · I/O 控制终端
+
+从源码包顶层阅读时，请先进入 `project` 目录。
+
+这是一份单独开发的本地交互原型。可用工作台内的虚拟控制器、两种虚拟板卡和窗口键鼠验证输入、映射、关节显示与回放。程序没有连接机械臂、串口、网络板卡或摄像头的能力，没有向执行器发指令的路径。
+
+## 快速预览
+
+直接打开 `app/dist/index.html`。请保留同目录的 `Relay-CAD.js`，仅导入 STEP 时需要它。浏览器使用 TypeScript 模拟源。Windows 桌面版和从源码构建的 Mac 桌面版使用 Qt 6 + C++ 模拟源，界面相同。
+
+体验输入映射时，将 J2 的输入设备设为本机键盘，输入通道选择 S / W，再应用映射。回到工作台，按住 W 或 S 会显示不同方向的角度，松开回到 0°。再次进入输入映射，先点恢复默认，再应用映射。手动拖过滑杆的关节需恢复跟随后才受输入源控制。
+
+## 本版变化
+
+0.17.0 增加内置 arm2 的六轴电机负载。右侧切到「负载」，可看每轴输出、重力和运动分量、峰值占比、动作峰值及姿态对比。J5 由前臂双板内的 4340 驱动，M2006 仅计入随 J4 移动的质量与惯量。用「零件质量」核对 38 个原装配组并替换整组称重值。Windows、Mac 预览和 Qt 窗口都使用内嵌 C++ WebAssembly，RelayLoad 使用同源原生内核。
+
+源码包顶层的「负载示例/六轴负载对照.html」可直接比较两套参数与同一条动作。详见同层「电机负载说明.md」。重建路径、模型边界、独立核算和命令行接口见 project/tools/负载构建.md。
+
+## 已有交互
+
+输入映射增加六轴键盘和键鼠联控预设、单键和双键录入、连续调节、直接映射、保存与读取方案。模型库支持原始模型、URDF、STL 和 STEP 预览。具体试用方法请看包内「键鼠与模型库.md」。库内关节独立于输入映射。
+
+工作台和回放各自保存视角与缩放。镜头以方位和俯仰两个角度做缓入缓出，顶部分页按切换方向轻移并淡入。系统和应用的减少动效偏好均会生效。
+
+工作台底部的圆球打开皮肤库。七种基础材质共用原装配。「樱铠」使用随动的独立展示外壳，打开电机检视会切回最近一次使用的基础材质。「工作台设置」可关闭樱花渐变。模型位姿、录制与质量估计和皮肤相互独立。详细说明见随包的使用说明与安装说明。
+
+## 资源重建
+
+在 app 安装锁定依赖后，`npm run build` 自动调用 cad.mjs 打包本地解析组件。装配页另用 `npm run assembly`。`studio.bin` 是内置反射环境。如需改灯光，可在 project 目录使用带有 Playwright 和 WebKit 的 Python 执行 `python tools/bake.py`，再构建两份页面。
+
+## 工程结构
+
+| 位置 | 职责 |
+| --- | --- |
+| `native/loads.hpp`、`load_wasm.cpp`、`load_cli.cpp` | 速度和加速度拟合、分项逆动力学、Wasm 与原生批处理入口 |
+| `native/trace_csv.hpp`、`rig.hpp` | 动作校验与默认六段刚体参数 |
+| `app/src/loadRig.ts`、`loads.ts`、`LoadPanel.tsx` | 质量合并、估算、导出、动作峰值与姿态对比 |
+| `assets/mass-groups.json`、`app/src/partData.ts` | 117 个实体的质量分组、局部重心与惯量 |
+| `tools/compare`、`tools/compare_loads.mjs` | 共用计算模块的离线双方案对照工具 |
+| `native/signal.hpp` | 可移植的 C++ 模拟波形和采样时钟。十路板卡模拟量按 100 Hz 生成 |
+| `native/stream.h` | Qt 工作线程批量推送、界面桥接与 CSV 保存对话框 |
+| `native/main.cpp` | 桌面窗口、资源白名单、本地存储与内存缓存、原生回归检查 |
+| `app/src/library/` | URDF 连杆与关节、STEP 工作线程、STL、本机存储、独立检视 |
+| `app/src/bindings.ts`、`Controls.tsx` | 自定义键对、按住调节、鼠标通道与方案管理 |
+| `app/src/bridge.ts` | QWebChannel 接入与离线 HTML 模式 |
+| `app/src/signal.ts` | 输入通道定义、映射、角度限制和 CSV 解析 |
+| `app/src/engine.ts` | 窗口键鼠状态、用户接管、采集缓存、录制片段、日志和界面选项 |
+| `app/src/Workbench.tsx`、`Pages.tsx` | 工作台、设备、映射、回放与设置 |
+| `app/src/model.ts`、`world.ts`、`software.ts` | 模型装配、三维交互与无 WebGL 2 时的 CPU 渲染 |
+| `app/src/Chart.tsx` | 波形、指定时间范围、读数和暂停 |
+| `assets/preview` | 原交接包中的 arm2 预览 URDF 和七个网格 |
+| `app/src/motors.ts`、`app/assembly/` | 电机目录、模型装配、单独的装配检视与质量计算 |
+| `native/drive_mass.hpp`、`drive_catalogue.hpp` | C++ 电机群质量、质心和惯量计算及生成的安装数据 |
+| `tools` | Windows 和 Mac 构建脚本、示例动作、模型与字体处理工具 |
+| `notices` | 第三方依赖、字体许可及 Qt 来源说明 |
+
+## 构建 Qt 桌面程序
+
+已附上完整的 `app/dist/index.html`，只编译桌面端时无需运行 npm。使用 CMake 3.22 或更高版本和 C++20。当前 Windows 版验证环境为 Qt 6.10.3 MSVC 2022 x64 套件、MSVC 14.51、Ninja 和 CMake 3.31。Qt 至少需要 Widgets、WebEngineWidgets、WebChannel 及其依赖，含 Qt Quick、Positioning。
+
+### macOS
+
+先在 Mac 上准备 Xcode 命令行开发工具、CMake 和匹配本机架构的 Qt 6 macOS 套件。用终端进入本目录，按实际 Qt 安装路径修改最后一个参数。
+
+```sh
+sh tools/build-macos.sh "$HOME/Qt/6.10.3/macos"
+```
+
+产物通常是 `build-macos/Relay.app`，多配置生成器也可能在 `build-macos/Release/Relay.app`。脚本用 `macdeployqt` 收集运行库并进行本机临时签名。向其他电脑分发前，由维护者在目标 Mac 上复核 QtWebEngineProcess、签名与启动流程。本次未在 Mac 上编译、签名、公证或启动原生版本。
+
+如只需预览，将 Mac 包整体解压，用浏览器打开 `Relay.html`，同层的 `Relay-CAD.js` 用于导入 STEP。网页通过了 Windows 环境的 Edge 与 Playwright WebKit 离线检查，Mac 实机仍需复核。
+
+参考 [Qt 官方 macOS 部署说明](https://doc.qt.io/qt-6/macos-deployment.html) 和 [Qt WebEngine 部署说明](https://doc.qt.io/qt-6/qtwebengine-deploying.html)。
+
+### Windows
+
+在 VS x64 开发者 PowerShell 中进入源码根目录，按实际安装路径调用下列命令。
+
+```powershell
+.\tools\build-windows.ps1 -QtPrefix 'C:\Qt\6.10.3\msvc2022_64'
+```
+
+构建结果位于 `build-windows/portable`。将整个文件夹一起保留。若要对发布目录做自检，在空的测试目录中启动 `Relay.exe --verify`。它会截取本程序自己的工作台，写入当前目录的 `relay-qa.png` 与 `relay-qa.json`，再检查 J2 手动录制与回放，导入示例 STEP，将观察值与截图写入 cad-qa.json、cad-qa.png。另在 1.5 秒处读取六轴负载并核对 IM6014、导出内容与参数格式，写入 loads-qa.json 和 loads-qa.png 后退出。成功退出码为 0。正常启动时不执行上述自检。
+
+## 前端开发
+
+使用 Node.js 24 和 npm，在 `app` 下运行以下命令。首轮安装需要获取锁定的依赖。
+
+```sh
+npm ci
+npm test
+npm run build
+npm run assembly
+npm run dev
+```
+
+`npm run build` 会进行 TypeScript 检查并生成单文件 HTML。`npm run assembly` 生成独立的 `app/assembly/dist/index.html`。修改前端后再构建桌面端，以便 Qt 重新嵌入页面。
+
+### 可选资源更新
+
+源包已附处理后的资源。需要更换资源时，在工程根目录操作。
+
+- `python tools/prepare_model.py assets/preview/meshes` 需要 NumPy。再用 C++17 或更新的编译器生成 `tools/finish_mesh.cpp` 对应的可执行文件，运行 `finish_mesh model-intermediate.bin app/src/robot.bin`。现有打包器针对这组七个网格和当前配色。替换不同机构时同时核对坐标、单位、转轴和材质分组。
+- `python tools/typeface.py` 需要 fonttools、brotli 和已安装的 npm 依赖。修改中文文案后可重建字形子集。
+- `node tools/brand.mjs` 生成启动图标。
+- `node --experimental-strip-types tools/example.mjs Relay-demo.csv` 可重建 16 秒模拟片段。
+
+### 独立核对 C++ 采样
+
+```sh
+cmake -S . -B build-core -DRELAY_CORE_ONLY=ON
+cmake --build build-core --config Release
+ctest --test-dir build-core -C Release --output-on-failure
+```
+
+### 电机模型与离线质量估计
+
+从工程根目录执行以下命令。Node 依赖与前端相同。更换安装位置之后重新生成数据头并编译 C++，在上一级目录使用 lab/physics.py 与 URDF 对照。
+
+```sh
+python tools/export_physics.py motor-export
+python tools/drive_header.py motor-export/drives.json native/drive_catalogue.hpp
+python tools/typeface.py --assembly
+```
+
+RelayMass 从标准输入读取六轴 CSV，带 --four 时计算用户指定的四台电机，省略时包含交接资料中的 J1。位姿和惯量都用 SI 单位。整机连杆、线束、工具、驱动动态和碰撞模型不在计算范围内。
+
+## 当前边界
+
+- 六轴负载仅适用内置 arm2，导入的外部模型不自动套用本机参数。结果只用于动作与假设比较，未用实体标定。不确定的材料、J5 外传动比、达妙具体后缀均需复核。
+- 采样时钟使用单调时间，目标 100 Hz，桌面端每约 30 ms 合并发送一批。状态栏显示最近一次实测采样速率，界面刷新和后台节流会使读数浮动。启动时波形由同一函数补出模拟历史。
+- 用户录制只包含相对时间和六轴角度，保存为 UTF-8 CSV，列名为 `time_s,J0_deg,J1_deg,J2_deg,J3_deg,J4_deg,J5_deg`。一个片段 2 至 12001 帧，从 0 秒开始递增，最多 120 秒，预览角度限制为 ±90°。一次会话最多保留 12 个自录或导入片段，另有内置示例。导入仅影响回放。
+- 手动关节优先于映射。停用输入源后，对应的跟随关节使用预览基准角。键盘支持内置键对与自定义按键，鼠标支持窗口内的位置、按键和滚轮。没有系统级钩子。
+- 机型和传输方式均为演示标签。J5 坐标为模型基坐标系内的关节原点，单位为毫米，未做实机工具中心标定。没有实物运动学验证、执行器控制、安全互锁、相机输入和多机同步。
+- 扩展新设备时建议将现场适配器留在原生层，另设带时间戳和设备状态的信号接口。当前按键映射、录制和预览限幅由 TypeScript 完成，不能据此判断真实控制性能。

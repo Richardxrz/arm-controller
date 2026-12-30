@@ -1,0 +1,35 @@
+{
+  "name": "relay-workbench",
+  "version": "0.17.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "predev": "node cad.mjs",
+    "prebuild": "node cad.mjs",
+    "dev": "vite --host 127.0.0.1",
+    "build": "tsc --noEmit && vite build",
+    "check": "tsc --noEmit",
+    "assembly": "tsc --noEmit -p tsconfig.assembly.json && vite build --config vite.assembly.ts",
+    "test": "node --experimental-strip-types --test tests/*.test.ts"
+  },
+  "dependencies": {
+    "@fontsource-variable/geist": "^5.2.5",
+    "@fontsource-variable/noto-sans-sc": "^5.2.5",
+    "@fontsource/ibm-plex-mono": "^5.2.5",
+    "fflate": "0.8.4",
+    "lucide-react": "^0.577.0",
+    "motion": "^12.34.0",
+    "occt-import-js": "0.0.23",
+    "react": "^19.2.0",
+    "react-dom": "^19.2.0",
+    "three": "^0.183.0"
+  },
+  "devDependencies": {
+    "@types/react": "^19.2.0",
+    "@types/react-dom": "^19.2.0",
+    "@types/three": "^0.183.0",
+    "typescript": "~5.9.3",
+    "vite": "^7.3.0",
+    "vite-plugin-singlefile": "^2.3.0"
+  }
+}

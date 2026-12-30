@@ -4,6 +4,12 @@
 
 ![六轴客户端的模拟界面](pages/asset/demo.png)
 
+## Relay 0.17.0 离线工作台
+
+[打开 Relay 目录与使用指南](relay/README.md) · [键鼠与模型库](relay/键鼠与模型库.md) · [六轴负载估算](relay/电机负载说明.md)
+
+在 Windows 或 Mac 上克隆仓库或完整解压下载的 ZIP，双击 `relay/Relay.html` 即可预览。Relay 提供键鼠映射、URDF 和 STEP 模型库、动作回放及电机负载分析。它使用模拟或导入数据。需要串口连接时，请按下文启动原客户端。
+
 ## 本机启动
 
 需要 Python 3.10 或更新版本。模拟、单元测试和三维预览均可离线运行。连接串口另需在启动器使用的 Python 里安装 `pyserial`。

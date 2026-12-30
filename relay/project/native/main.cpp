@@ -1,0 +1,307 @@
+#include <QApplication>
+#include <QFile>
+#include <QIcon>
+#include <QMainWindow>
+#include <QScreen>
+#include <QThread>
+#include <QTimer>
+#include <QJsonArray>
+#include <QWebChannel>
+#include <QWebEnginePage>
+#include <QWebEngineProfile>
+#include <QWebEngineSettings>
+#include <QWebEngineUrlRequestInterceptor>
+#include <QWebEngineView>
+#include <QDateTime>
+#include <QDir>
+#include <QStandardPaths>
+#include <QJsonDocument>
+#include <QJsonObject>
+#include <QCloseEvent>
+#include <QMessageBox>
+#include "stream.h"
+
+#ifdef Q_OS_WIN
+#include <windows.h>
+#include <dwmapi.h>
+#endif
+
+class LocalResources final : public QWebEngineUrlRequestInterceptor {
+public:
+    using QWebEngineUrlRequestInterceptor::QWebEngineUrlRequestInterceptor;
+    void interceptRequest(QWebEngineUrlRequestInfo &info) override {
+        const auto url=info.requestUrl();
+        if(url.scheme()!="qrc" && url.scheme()!="data" && url.scheme()!="blob" && url.toString()!="about:blank")
+            info.block(true);
+    }
+};
+
+class Page final : public QWebEnginePage {
+public:
+    using QWebEnginePage::QWebEnginePage;
+protected:
+    bool acceptNavigationRequest(const QUrl& url,NavigationType type,bool main) override{
+        if(!main) return false;
+        return url==QUrl(QStringLiteral("qrc:/ui/index.html")) && type!=QWebEnginePage::NavigationTypeReload;
+    }
+    QWebEnginePage *createWindow(WebWindowType) override{return nullptr;}
+};
+
+class Workbench final : public QMainWindow {
+    bool closing_=false;
+public:
+    bool test=false;
+    QWebEngineView *view=nullptr;
+    explicit Workbench(QWebEngineProfile *profile){
+        setWindowTitle(QStringLiteral("Relay  ·  I/O 控制终端"));
+        view=new QWebEngineView(this);
+        auto page=new Page(profile,view);
+        page->setBackgroundColor(QColor("#f4f6f8"));
+        view->setPage(page);
+        view->setContextMenuPolicy(Qt::NoContextMenu);
+        setCentralWidget(view);
+        resize(1380,870);
+        setMinimumSize(740,520);
+#ifdef Q_OS_WIN
+        connect(page,&QWebEnginePage::titleChanged,this,[this](const QString &title){
+            const BOOL dark=title.endsWith(QStringLiteral(" · 深色"))?TRUE:FALSE;
+            DwmSetWindowAttribute(reinterpret_cast<HWND>(winId()),20,&dark,sizeof(dark));
+        });
+#endif
+    }
+protected:
+    void closeEvent(QCloseEvent *event) override {
+        if(test||closing_){ event->accept();return; }
+        event->ignore();
+        QPointer<Workbench> self(this);
+        view->page()->runJavaScript(QStringLiteral("document.documentElement.dataset.hasRecordings==='yes'"),[self](const QVariant &pending){
+            if(!self||self->closing_)return;
+            if(pending.toBool() && QMessageBox::question(self,QStringLiteral("结束本次会话"),
+                    QStringLiteral("关闭后，本次录制的片段会被清空。确定关闭 Relay 吗？"),
+                    QMessageBox::Yes|QMessageBox::No,QMessageBox::No)!=QMessageBox::Yes)return;
+            self->closing_=true;
+            self->close();
+        });
+        // If the renderer has terminated its JavaScript callback returns an invalid QVariant.
+    }
+};
+
+// 在已有 --verify 的独立临时配置内，通过真实页面触发回放、负载估算和两个导出入口。
+static void checkLoads(Workbench &window) {
+    auto page=window.view->page();
+    page->runJavaScript(QStringLiteral(R"JS(
+      (() => {
+        document.querySelectorAll('nav button')[3].click()
+        const step=async ()=>{
+          const pause=ms=>new Promise(r=>setTimeout(r,ms))
+          const choose=async selector=>{
+            for(let i=0;i<30;i++){
+              const b=document.querySelector(selector)
+              if(b){b.click();await pause(120);return}
+              await pause(100)
+            }
+            throw new Error(selector)
+          }
+          await choose('.tab .clips .clip:last-child')
+          await choose('.tab .joint-tabs button:last-child')
+          const input=document.querySelector('.tab .transport input')
+          Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,'value').set.call(input,'1.50')
+          input.dispatchEvent(new Event('input',{bubbles:true}))
+          await pause(180)
+          await choose('.tab .load-open')
+          await choose('dialog.load-dialog footer .secondary')
+          await choose('.load-views button:nth-child(4)')
+          await choose('.profile-actions button:last-child')
+          await choose('.load-views button:first-child')
+        }
+        step().then(()=>document.body.dataset.loads='ready').catch(()=>document.body.dataset.loads='error')
+      })()
+    )JS"));
+    QTimer::singleShot(4200,&window,[&window,page]{
+        page->runJavaScript(QStringLiteral(R"JS(
+           JSON.stringify({
+             status:document.body.dataset.loads,
+             columns:document.querySelectorAll('.load-dialog .load-hd span').length,
+             nm:Array.from(document.querySelectorAll('.tab .load-value'),b=>Number(b.dataset.nm)),
+             joint:document.querySelector('.tab .load-value[data-peak="34.4"],.tab .load-value[data-peak="31.7"] .load-sku')?.innerText,
+             mode:document.querySelector('.tab .load-value')?.dataset.mode,
+             cells:document.querySelectorAll('.load-dialog .load-table [data-axis]').length,
+             step:document.querySelector('.tab .transport input')?.value
+           })
+        )JS"),[&window](const QVariant &s){
+            auto result=QJsonDocument::fromJson(s.toString().toUtf8()).object();
+            const auto torque=result.value("nm").toArray();
+            result["csv"]=qApp->property("loadCsvChecked").toBool();
+            result["profile"]=qApp->property("loadProfileChecked").toBool();
+            const bool ok=torque.size()==6&&qAbs(torque.at(1).toDouble()+5.696963638)<1e-6&&
+                result.value("columns").toInt()==6&&result.value("cells").toInt()==6&&
+                result.value("mode").toString()=="1"&&result.value("status").toString()=="ready"&&
+                result.value("csv").toBool()&&result.value("profile").toBool();
+            result["ok"]=ok;
+            QFile dump(QStringLiteral("loads-qa.json"));
+            if(dump.open(QIODevice::WriteOnly))dump.write(QJsonDocument(result).toJson());
+            window.view->grab().save(QStringLiteral("loads-qa.png"));
+            QCoreApplication::exit(ok?0:9);
+        });
+    });
+}
+
+int main(int argc,char **argv){
+    QApplication::setAttribute(Qt::AA_ShareOpenGLContexts);
+    QApplication app(argc,argv);
+    app.setApplicationName(QStringLiteral("Relay"));
+    app.setApplicationVersion(QStringLiteral("0.17.0"));
+    app.setWindowIcon(QIcon(QStringLiteral(":/brand/relay.png")));
+    LocalResources resources;
+    const bool verifying=app.arguments().contains("--verify");
+    QWebEngineProfile profile(verifying?QString():QStringLiteral("RelayLocal"));
+    if(!verifying){
+#ifdef Q_OS_WIN
+        const auto data=QDir(QCoreApplication::applicationDirPath()).absoluteFilePath(QStringLiteral("../RelayData"));
+#else
+        const auto data=QStandardPaths::writableLocation(QStandardPaths::AppLocalDataLocation);
+#endif
+        profile.setPersistentStoragePath(QDir::cleanPath(data+QStringLiteral("/library")));
+        profile.setCachePath(QDir::cleanPath(data+QStringLiteral("/cache")));
+    }
+    profile.setUrlRequestInterceptor(&resources);
+    profile.setHttpCacheType(QWebEngineProfile::MemoryHttpCache);
+    profile.setPersistentCookiesPolicy(QWebEngineProfile::NoPersistentCookies);
+    Workbench window(&profile);
+    auto page=window.view->page();
+    auto settings=page->settings();
+    settings->setAttribute(QWebEngineSettings::LocalContentCanAccessRemoteUrls,false);
+    settings->setAttribute(QWebEngineSettings::LocalContentCanAccessFileUrls,false);
+    settings->setAttribute(QWebEngineSettings::JavascriptCanOpenWindows,false);
+    settings->setAttribute(QWebEngineSettings::JavascriptCanAccessClipboard,false);
+    settings->setAttribute(QWebEngineSettings::WebGLEnabled,true);
+    QThread worker;
+    auto source=new Source;
+    source->moveToThread(&worker);
+    QObject::connect(&worker,&QThread::finished,source,&QObject::deleteLater);
+    auto channel=new QWebChannel(page);
+    auto bridge=new Bridge(channel);
+    channel->registerObject(QStringLiteral("relay"),bridge);
+    page->setWebChannel(channel);
+    QObject::connect(bridge,&Bridge::ready,source,&Source::start);
+    QObject::connect(source,&Source::batch,bridge,&Bridge::stream);
+    worker.start();
+
+    window.test=app.arguments().contains("--verify");
+    if(window.test){
+        // Explicit local QA mode captures only this application's widget.
+        QObject::connect(page,&QWebEnginePage::loadFinished,&window,[&window,page](bool ok){
+            if(!ok){QCoreApplication::exit(2);return;}
+            QTimer::singleShot(3800,&window,[&window,page]{
+                page->runJavaScript(QStringLiteral(R"JS(
+                JSON.stringify({
+                    backend:document.querySelector('.status-right')?.innerText,
+                    status:document.querySelector('.status-left')?.innerText,
+                    renderer:document.querySelector('.viewport')?.dataset.mode,
+                    joints:[...document.querySelectorAll('.joint output')].map(x=>x.innerText),
+                    cards:document.querySelectorAll('.device-row').length,
+                    driveInfo:!!document.querySelector('.drive-button'),
+                    inner:[innerWidth,innerHeight],dpr:devicePixelRatio,
+                    issue:[...document.querySelectorAll('.device-list,.event-list,.workspace,.topbar,.event span')].filter(x=>x.scrollWidth>x.clientWidth+1||x.scrollHeight>x.clientHeight+2).map(x=>x.className)
+                })
+                )JS"),[&window](const QVariant &v){
+                    auto json=v.toString().toUtf8();
+                    auto obj=QJsonDocument::fromJson(json).object();
+                    QFile state(QStringLiteral("relay-qa.json"));
+                    const bool ok=state.open(QIODevice::WriteOnly)&&state.write(json)==json.size();
+                    state.close();
+                    const bool img=window.view->grab().save(QStringLiteral("relay-qa.png"));
+                    const bool passed=ok&&img&&obj.value("backend").toString().contains("C++")&&obj.value("status").toString().contains("Hz")
+                        &&obj.value("cards").toInt()==5&&!obj.value("renderer").toString().isEmpty()&&obj.value("driveInfo").toBool();
+                    if(!passed){QCoreApplication::exit(3);return;}
+                    auto p=window.view->page();
+                    p->runJavaScript(QStringLiteral(R"JS(
+                        (() => {
+                            const input=document.querySelectorAll('.rail input')[2]
+                            const set=Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,'value').set
+                            set.call(input,'37.5')
+                            input.dispatchEvent(new Event('input',{bubbles:true}))
+                            document.querySelector('.top-actions .primary').click()
+                        })()
+                    )JS"));
+                    QTimer::singleShot(880,&window,[&window,p]{
+                        p->runJavaScript(QStringLiteral(R"JS(
+                            (() => {
+                                const b=document.querySelector('.recording')
+                                const v=document.querySelectorAll('.joint output')[2].innerText
+                                const ok=Boolean(b)&&v.includes('37.5')&&document.querySelector('.return-one')!==null
+                                b?.click()
+                                document.querySelector('.follow')?.click()
+                                document.querySelectorAll('nav button')[3].click()
+                                return ok
+                            })()
+                        )JS"),[&window,p](const QVariant &live){
+                            if(!live.toBool()){QCoreApplication::exit(5);return;}
+                            QTimer::singleShot(1600,&window,[p,&window]{
+                                p->runJavaScript(QStringLiteral(R"JS(
+                                    document.querySelectorAll('.clip').length===2 &&
+                                    Number(document.querySelector('.transport input')?.max)>.1 &&
+                                    document.querySelectorAll('.joint output')[2]?.innerText.includes('37.5')
+                                )JS"),[p,&window](const QVariant &replay){
+                                    if (!replay.toBool()){QCoreApplication::exit(6);return;}
+                                    QFile example(QStringLiteral(":/samples/bracket.step"));
+                                    if(!example.open(QIODevice::ReadOnly)){QCoreApplication::exit(7);return;}
+                                    const auto payload=QString::fromLatin1(example.readAll().toBase64());
+                                    p->runJavaScript(QStringLiteral(R"JS(
+                                      (() => {
+                                        document.querySelectorAll('nav button')[4].click();
+                                        const load=()=>{
+                                          const input=document.querySelector('.lib-layout input[type=file]');
+                                          if(!input){setTimeout(load,100);return;}
+                                          const data=new DataTransfer();
+                                          data.items.add(new File([atob('%1')],'bracket.step'));
+                                          input.files=data.files;
+                                          input.dispatchEvent(new Event('change',{bubbles:true}));
+                                        };
+                                        setTimeout(load,400);
+                                      })()
+                                    )JS").arg(payload));
+                                    QTimer::singleShot(5700,&window,[p,&window]{
+                                        p->runJavaScript(QStringLiteral(R"JS(
+                                            JSON.stringify({
+                                                model:document.querySelector('.lib-name')?.innerText,
+                                                size:document.querySelector('.lib-size')?.innerText,
+                                                triangles:document.querySelector('.lib-triangles')?.innerText,
+                                                status:document.querySelector('.lib-list')?.innerText
+                                            })
+                                        )JS"),[&window](const QVariant &s){
+                                            const auto raw=s.toString().toUtf8();
+                                            const auto result=QJsonDocument::fromJson(raw).object();
+                                            QFile dump(QStringLiteral("cad-qa.json"));
+                                            if(dump.open(QIODevice::WriteOnly))dump.write(raw);
+                                            window.view->grab().save(QStringLiteral("cad-qa.png"));
+                                            if(result.value("triangles").toString()!="264"||
+                                                !result.value("size").toString().contains("80")){QCoreApplication::exit(8);return;}
+                                            checkLoads(window);
+                                        });
+                                    });
+                                });
+                            });
+                        });
+                    });
+                });
+            });
+        });
+        QTimer::singleShot(34000,&window,[]{QCoreApplication::exit(4);});
+    }
+
+    const auto size=QGuiApplication::primaryScreen()->availableGeometry().size();
+    if(window.test){
+        window.resize(qMin(size.width()-16,1440),qMin(size.height()-56,900));
+        window.setAttribute(Qt::WA_ShowWithoutActivating);
+        window.setAttribute(Qt::WA_DontShowOnScreen);
+        window.setWindowFlag(Qt::WindowDoesNotAcceptFocus,true);
+        window.show();
+    }else if(size.width()<1530||size.height()<980)window.showMaximized();
+    else window.show();
+    page->load(QUrl(QStringLiteral("qrc:/ui/index.html")));
+    const int result=app.exec();
+    worker.quit();
+    worker.wait();
+    return result;
+}

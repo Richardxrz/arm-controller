@@ -1,0 +1,16 @@
+<!doctype html><meta charset="utf-8"><title>Deterministic error injection</title>
+<div class="viewport"><canvas width="20" height="20"></canvas></div><div class="plot"><canvas></canvas></div>
+<div class="top-actions"><button class="primary">x</button></div><div class="joint"><output>0</output><output>1</output><output>2</output><output>3</output><output>4</output><output>5</output></div>
+<script>
+const a=document.querySelector('.viewport canvas').getContext('2d'),b=document.querySelector('.plot canvas').getContext('2d')
+let n=0
+function draw(){
+  a.drawImage(b.canvas,0,0);b.stroke()
+  if(n<6){
+    let i=[1,2,4,4,5,6][n]
+    JSON.parse(JSON.stringify({object:'relay',type:1,args:[[[i/100,...Array(10).fill(n===5?null:0)]]]}))
+  }
+  n++; requestAnimationFrame(draw)
+}
+requestAnimationFrame(draw)
+</script>

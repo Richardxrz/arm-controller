@@ -1,0 +1,177 @@
+import {useEffect,useLayoutEffect,useRef,useState} from 'react'
+import {Box,FileBox,FolderOpen,Upload,Trash2,Grid2x2,Scan,RotateCcw,TriangleAlert,Cuboid,SlidersHorizontal,X} from 'lucide-react'
+import {IconBtn,PanelTitle} from '../ui.tsx'
+import {builtin,parseEntry,listEntries,storeEntry,removeEntry,type Entry} from './catalog.ts'
+import {describe,preview} from './preview.ts'
+import type {LibraryModel,LibraryJoint} from './types.ts'
+import './library.css'
+
+type Item=Entry & {temporary?:boolean}
+const zero=(joint:LibraryJoint)=>Math.min(joint.max,Math.max(0,joint.min))
+const fmt=(n:number)=>n.toLocaleString('zh-CN',{maximumFractionDigits:3,useGrouping:false})
+function prepare(model:LibraryModel,id:string){
+  const axes=model.joints.filter(j=>j.max>j.min)
+  const values=axes.map(zero)
+  axes.forEach((j,i)=>j.set(values[i]))
+  return {model,id,axes,values,info:describe(model)}
+}
+const example=()=>prepare(builtin(),'builtin')
+const explain=(reason:unknown)=>reason instanceof Error?reason.message:'无法解析，请核对文件格式和内容'
+const formats=['斜视','正视','侧视','俯视']
+
+export function Library(){
+  const [current,select]=useState(example)
+  const {model,axes,values,info,id}=current
+  const [entries,setEntries]=useState<Item[]>([])
+  const [busy,working]=useState('')
+  const [message,notify]=useState('')
+  const [deleting,confirm]=useState<Item|null>(null)
+  const [drag,setDrag]=useState(false)
+  const [grid,setGrid]=useState(true)
+  const [wire,setWire]=useState(false)
+  const [gpu,setGpu]=useState(true)
+  const stage=useRef<HTMLDivElement>(null)
+  const file=useRef<HTMLInputElement>(null)
+  const inspector=useRef<HTMLElement>(null)
+  const api=useRef<ReturnType<typeof preview>>(null)
+  const loaded=useRef(false)
+  const locked=useRef(false)
+  const input=entries.find(e=>e.id===id)
+  useEffect(()=>{
+    if(loaded.current)return
+    loaded.current=true
+    listEntries().then(items=>{
+      setEntries(now=>[...now,...items.filter(x=>!now.some(n=>n.id===x.id))])
+    }).catch(()=>notify('无法读取本地模型库，仍可在本次会话中导入。'))
+  },[])
+  useLayoutEffect(()=>{
+    try{
+      api.current=preview(stage.current!,model,info)
+    }catch{api.current=null}
+    setGpu(!!api.current)
+    return ()=>{api.current?.dispose();api.current=null}
+  },[model,info])
+  useLayoutEffect(()=>{api.current?.style(grid,wire)},[model,grid,wire])
+  useEffect(()=>{if(inspector.current)inspector.current.scrollTop=0},[model])
+
+  async function load(files:File[],prior?:Item){
+    if(locked.current||!files.length)return
+    locked.current=true;working(prior?'载入模型…':'解析模型…');notify('');confirm(null)
+    try{
+      const result=await parseEntry(files)
+      const item:Item=prior??result.entry
+      const next=prepare(result.model,item.id)
+      if(!prior){
+        try{await storeEntry(item)}
+        catch{item.temporary=true;notify('本地存储不可用或空间不足。该模型仅保留到本次会话结束。')}
+        setEntries(rows=>[item,...rows.filter(e=>e.id!==item.id)])
+      }
+      select(next)
+    }catch(err){notify(explain(err))}
+    finally{locked.current=false;working('')}
+  }
+  async function erase(item:Item){
+    if(locked.current)return
+    locked.current=true;working('正在移除…');notify('')
+    try{
+      if(!item.temporary)await removeEntry(item.id)
+      if(id===item.id)select(example())
+      setEntries(rows=>rows.filter(e=>e.id!==item.id))
+      confirm(null)
+    }catch{notify('未能移除本地副本，请重试。')}
+    finally{locked.current=false;working('')}
+  }
+  const actuate=(i:number,v:number)=>{
+    const next=values.slice()
+    next[i]=v
+    axes[i].set(v);api.current?.invalidate()
+    select({...current,values:next})
+  }
+  const reset=()=>{
+    const next=axes.map(zero)
+    axes.forEach((j,i)=>j.set(next[i]))
+    select({...current,values:next})
+    api.current?.fit()
+  }
+  const sizes=info.size.toArray().map(fmt)
+  const choose=()=>{if(!locked.current)file.current?.click()}
+  return <div className="lib-layout" aria-label="模型库"
+    onDragOver={e=>{e.preventDefault();if(!busy&&e.dataTransfer.types.includes('Files'))setDrag(true)}}
+    onDragLeave={e=>{if(!e.currentTarget.contains(e.relatedTarget as Node|null))setDrag(false)}}
+    onDrop={e=>{e.preventDefault();setDrag(false);void load([...e.dataTransfer.files])}}>
+    <section className="panel lib-list">
+      <PanelTitle icon={FolderOpen} count={entries.length+1}>模型库</PanelTitle>
+      <input type="file" multiple ref={file} hidden accept=".urdf,.step,.stp,.stl" aria-label="选择模型文件"
+        onChange={e=>{const files=Array.from(e.target.files??[]);e.target.value='';void load(files)}}/>
+      <button className="primary lib-add" disabled={!!busy} onClick={choose}><Upload size={15}/>导入模型</button>
+      <div className="lib-rows">
+        <button className="lib-row" data-id="builtin" aria-pressed={id==='builtin'} disabled={!!busy}
+          onClick={()=>{confirm(null);notify('');if(id!=='builtin')select(example())}}>
+          <Box size={19}/><span><strong>六轴机械臂</strong><small>内置示例 · URDF</small></span>
+        </button>
+        {entries.map(item=><div key={item.id} className="lib-item">
+          <button className="lib-row" data-id={item.id} title={item.name} aria-pressed={item.id===id} disabled={!!busy}
+            onClick={()=>{confirm(null);notify('');if(id!==item.id)void load(item.files,item)}}>
+            <FileBox size={18}/><span><strong>{item.name}</strong><small>{item.format} · {item.temporary?'仅本次':'本地副本'}</small></span>
+          </button>
+          <IconBtn icon={Trash2} size={15} label={'移除 '+item.name} disabled={!!busy} onClick={()=>confirm(item)}/>
+        </div>)}
+      </div>
+      {deleting&&<div className="lib-confirm">
+        <p>从库中移除「{deleting.name}」？原文件会保留。</p>
+        <div><button className="secondary" disabled={!!busy} onClick={()=>confirm(null)}>取消</button>
+        <button className="danger" disabled={!!busy} onClick={()=>void erase(deleting)}>确认移除</button></div>
+      </div>}
+      <div className="lib-note">
+        <strong>拖放文件到这里</strong>
+        <span>URDF · STEP / STP · STL</span>
+        <p>导入 URDF 时，请一并选中它引用的 STL 文件。</p>
+      </div>
+    </section>
+    <section className="lib-stage" aria-label="模型预览">
+      <header><span>{model.format}</span><h2 className="lib-name" title={model.name}>{model.name}</h2></header>
+      <div className="lib-canvas" ref={stage} onDoubleClick={()=>api.current?.fit()}/>
+      {!gpu&&<p className="lib-fallback">当前环境不支持 WebGL 2。可查看模型参数与导入提示。</p>}
+      {gpu&&<div className="lib-toolbox">
+        {formats.map((name,i)=><button key={name} onClick={()=>api.current?.fit(i)}>{name}</button>)}
+        <i/>
+        <IconBtn icon={Grid2x2} label="网格" active={grid} onClick={()=>setGrid(!grid)}/>
+        <IconBtn icon={Cuboid} label="线框" active={wire} onClick={()=>setWire(!wire)}/>
+        <IconBtn icon={Scan} label="适配视图" onClick={()=>api.current?.fit()}/>
+      </div>}
+      {busy&&<p className="lib-busy" role="status">{busy}</p>}
+      {message&&<div className="lib-alert" role="alert"><TriangleAlert size={17}/><span>{message}</span>
+        <IconBtn icon={X} label="关闭提示" onClick={()=>notify('')}/></div>}
+    </section>
+    <aside ref={inspector} className="panel lib-inspector">
+      <PanelTitle icon={Box}>模型信息</PanelTitle>
+      <div className="lib-metrics">
+        <div><span>零件</span><b className="lib-parts">{model.parts}</b></div>
+        <div><span>三角面</span><b className="lib-triangles">{info.triangles.toLocaleString('zh-CN')}</b></div>
+        <div><span>关节</span><b>{model.joints.length}</b></div>
+      </div>
+      <div className="lib-facts">
+        <small>初始包围盒 · X / Y / Z</small>
+        <div className="lib-size">{sizes.join(' × ')} mm</div>
+        {input&&<small title={input.name}>{input.name}</small>}
+      </div>
+      {model.warnings.length>0&&<details className="lib-warnings" open>
+        <summary>导入提示 · {model.warnings.length}</summary>
+        {model.warnings.map((m,i)=><p key={i}>{m}</p>)}
+      </details>}
+      {axes.length>0?<div className="lib-joints">
+        <h2><SlidersHorizontal size={16}/>关节预览<IconBtn icon={RotateCcw} label="恢复姿态" onClick={reset}/></h2>
+        {axes.map((j,i)=>{
+          const unit=j.type==='prismatic'?' mm':'°'
+          return <label key={i}><span title={j.name}>{j.name}</span><output>{fmt(values[i])}{unit}</output>
+            <input type="range" aria-label={j.name} aria-valuetext={fmt(values[i])+unit} min={j.min} max={j.max}
+              step={Math.min(.1,(j.max-j.min)/100)} value={values[i]} disabled={!gpu}
+              onChange={e=>actuate(i,e.target.valueAsNumber)}/>
+          </label>
+        })}
+      </div>:<p className="lib-static">静态模型，可旋转、平移和缩放查看。</p>}
+      <p className="lib-help">拖动旋转，右键平移，滚轮缩放。<br/>仅本地预览，不改变工作台映射。</p>
+    </aside>
+    {drag&&<div className="lib-drop"><Upload size={25}/>松开导入模型</div>}
+  </div>
+}

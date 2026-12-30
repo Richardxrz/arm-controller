@@ -1,0 +1,13 @@
+qttranslations · Qt 6.10.3
+Extracts from Qt-distributed SBOM qttranslations-6.10.3.spdx.json
+
+Packages
+
+qttranslations  6.10.3  NOASSERTION
+Copyright (C) The Qt Company Ltd. and other contributors.
+Translations  6.10.3  LicenseRef-Qt-Commercial OR BSD-3-Clause
+Copyright (C) The Qt Company Ltd. and other contributors.
+CMake  3.30.5  NOASSERTION
+CMake generator Ninja Multi-Config  1.10.2  NOASSERTION
+Compiler MSVC  19.39.33520.0  NOASSERTION
+Linker MSVC  14.39.33520.0  NOASSERTION

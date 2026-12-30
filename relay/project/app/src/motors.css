@@ -1,0 +1,41 @@
+.drive-button{display:inline-flex;align-items:center;justify-content:center;height:28px;gap:5px;border-radius:4px;color:var(--medium);font:500 12px var(--ui);padding:0 6px}
+.drive-button:hover{background:var(--hover);color:var(--hot)}
+.scene{container-name:stage;container-type:inline-size}
+@container stage (width<515px){.drive-button span{display:none}.drive-button{padding:0;width:25px}}
+@container stage (width<375px){.scene-head h2 svg{display:none}.scene-head h2{font-size:12px}.scene-head .tools{gap:0;padding:2px}.scene-head .tools .ib{width:23px}.scene-head .tools select{padding-inline:6px 19px;font-size:11px}}
+@container stage (width<294px){.scene-head h2{display:none}.scene-head{justify-content:flex-end}}
+.modal.drives{width:min(540px,calc(100vw - 22px));max-height:calc(100dvh - 26px);user-select:text}
+.drives .modal-in{padding:20px 24px}
+.drive-list{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));border-bottom:1px solid var(--line);margin:0 -4px}
+.drive-list button{min-width:0;flex-direction:column;gap:1px;font:550 14px var(--mono);padding:5px 0 8px;color:var(--soft);border-bottom:2px solid transparent}
+.drive-list button span{display:block;font:500 11.5px var(--ui);margin-top:2px}
+.drive-list button:hover{background:var(--hover)}
+.drive-list button[aria-pressed=true]{color:var(--accent);border-color:var(--accent);background:var(--active)}
+.drive-name,.drive-name>div,.drive-actions,.drive-overview{display:flex;align-items:center;justify-content:space-between}
+.drive-name{margin:14px 0;min-height:22px}.drive-name>div{gap:10px;font-size:12px;color:var(--soft)}
+.drive-overview{background:var(--side);border-block:1px solid var(--edge-soft);padding:7px 12px 7px 15px;gap:9px}
+.drive-overview>div{flex-shrink:0}
+.drive-overview strong{font:600 16px var(--mono);color:var(--medium)}
+.drive-overview p:last-child{margin-top:12px}
+.drive-draft{display:block;width:54%;color:var(--brand);stroke:currentColor;stroke-width:1.12;fill:none}
+.drive-draft text{fill:currentColor;text-anchor:middle;font:500 11.5px var(--mono);stroke:none}
+.drive-data{display:grid;grid-template-columns:1fr 1fr;gap:11px 16px;margin:13px 0 11px;padding:0 0 13px;border-bottom:1px solid var(--edge-soft)}
+.drive-data dt{font-size:12px;color:var(--soft)}.drive-data dd{margin:3px 0 0;font:500 13px var(--mono)}
+.drives .drive-note{color:var(--medium);font-weight:550}
+.drive-actions{margin-top:16px;gap:7px}.drive-actions button{font-size:13px;height:33px}
+.kept-part{min-height:164px;padding:24px 16px;background:var(--side);border:1px solid var(--edge)}
+@media(max-width:740px){.topbar{gap:0;grid-template-rows:54px 44px}}
+@media(max-width:490px){
+ .drives .modal-in{padding:16px}.drive-overview{padding:9px}.drive-draft{width:46%}
+ .drive-overview strong{font-size:13px}.drive-overview p:last-child{margin-top:4px}
+ .drive-data{gap:9px 6px}.drive-data dd{font-size:11.5px}.drive-actions button{padding:0 9px}
+}
+@media(max-width:355px){.drive-draft{width:43%}.drive-overview{padding:9px 4px}.drive-data dd{font-size:10.5px}}
+
+.drives .drive-size{color:var(--medium);font:500 12px var(--mono);margin-top:6px}
+@media(max-height:675px) and (min-width:490px){
+ .drives .modal-in{padding:13px 20px 16px}.drives .modal-in header{margin-bottom:7px}
+ .drive-list button{padding:3px}.drive-overview{padding-block:6px}.drive-draft{width:46%}
+ .drive-name{margin:8px 0}.drive-data{margin:9px 0;padding-bottom:8px;gap:7px}
+ .drive-actions{margin-top:10px}
+}

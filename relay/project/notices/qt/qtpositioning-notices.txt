@@ -1,0 +1,29 @@
+qtpositioning · Qt 6.10.3
+Extracts from Qt-distributed SBOM qtpositioning-6.10.3.spdx.json
+
+Packages
+
+qtpositioning  6.10.3  NOASSERTION
+Copyright (C) The Qt Company Ltd. and other contributors.
+Bundled_Poly2Tri  commit a922022da4c0d3a55b1d6b6d634219caea653053  BSD-3-Clause
+Poly2Tri Copyright (c) 2009-2010, Poly2Tri Contributors
+Bundled_Clipper  6.4.2  BSL-1.0
+Copyright Angus Johnson 2010-2017
+Bundled_Clip2Tri  commit f62a734d22733814b8a970ed8a68a4d94c24fa5f  MIT
+Copyright (c) 2014 Bitfighter developers
+Positioning  6.10.3  LicenseRef-Qt-Commercial OR LGPL-3.0-only OR GPL-2.0-only OR GPL-3.0-only
+Copyright (C) The Qt Company Ltd. and other contributors.
+QGeoPositionInfoSourceFactoryPollPlugin  6.10.3  LicenseRef-Qt-Commercial OR LGPL-3.0-only OR GPL-2.0-only OR GPL-3.0-only
+Copyright (C) The Qt Company Ltd. and other contributors.
+QGeoPositionInfoSourceFactoryWinRTPlugin  6.10.3  LicenseRef-Qt-Commercial OR LGPL-3.0-only OR GPL-2.0-only OR GPL-3.0-only
+Copyright (C) The Qt Company Ltd. and other contributors.
+QGeoPositionInfoSourceFactoryNmeaPlugin  6.10.3  LicenseRef-Qt-Commercial OR LGPL-3.0-only OR GPL-2.0-only OR GPL-3.0-only
+Copyright (C) The Qt Company Ltd. and other contributors.
+PositioningQuick  6.10.3  LicenseRef-Qt-Commercial OR LGPL-3.0-only OR GPL-2.0-only OR GPL-3.0-only
+Copyright (C) The Qt Company Ltd. and other contributors.
+positioningquickplugin  6.10.3  LicenseRef-Qt-Commercial OR LGPL-3.0-only OR GPL-2.0-only OR GPL-3.0-only
+Copyright (C) The Qt Company Ltd. and other contributors.
+CMake  3.30.5  NOASSERTION
+CMake generator Ninja Multi-Config  1.10.2  NOASSERTION
+Compiler MSVC  19.39.33520.0  NOASSERTION
+Linker MSVC  14.39.33520.0  NOASSERTION

@@ -1,0 +1,21 @@
+{
+  "model": "relay-arm2-load-v1",
+  "settings": {
+    "payload": 0,
+    "centre": [
+      0,
+      0,
+      -60
+    ],
+    "radius": 0,
+    "ratio": 1,
+    "dynamic": true,
+    "plate": 4,
+    "glass": 1.85,
+    "aluminium": 2.7,
+    "polymer": 1.24,
+    "fill": 50,
+    "grams": {},
+    "kind": {}
+  }
+}

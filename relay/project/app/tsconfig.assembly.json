@@ -1,0 +1,4 @@
+{
+  "extends":"./tsconfig.json",
+  "include":["assembly","vite.assembly.ts"]
+}
