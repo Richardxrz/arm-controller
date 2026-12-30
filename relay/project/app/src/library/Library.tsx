@@ -1,7 +1,9 @@
-import {useEffect,useLayoutEffect,useRef,useState} from 'react'
+import {useEffect,useLayoutEffect,useMemo,useRef,useState} from 'react'
 import {Box,FileBox,FolderOpen,Upload,Trash2,Grid2x2,Scan,RotateCcw,TriangleAlert,Cuboid,SlidersHorizontal,X} from 'lucide-react'
 import {IconBtn,PanelTitle} from '../ui.tsx'
-import {builtin,parseEntry,listEntries,storeEntry,removeEntry,type Entry} from './catalog.ts'
+import {bus} from '../engine.ts'
+import {stepProperties} from '../tool.ts'
+import {componentModel,builtin,parseEntry,listEntries,storeEntry,removeEntry,type Entry} from './catalog.ts'
 import {describe,preview} from './preview.ts'
 import type {LibraryModel,LibraryJoint} from './types.ts'
 import './library.css'
@@ -36,6 +38,8 @@ export function Library(){
   const api=useRef<ReturnType<typeof preview>>(null)
   const loaded=useRef(false)
   const locked=useRef(false)
+  const config=bus.loadStudy.settings
+  const attributes=useMemo(()=>(id==='assembly'||id==='payload')?stepProperties(config):null,[config,id])
   const input=entries.find(e=>e.id===id)
   useEffect(()=>{
     if(loaded.current)return
@@ -100,14 +104,22 @@ export function Library(){
     onDragLeave={e=>{if(!e.currentTarget.contains(e.relatedTarget as Node|null))setDrag(false)}}
     onDrop={e=>{e.preventDefault();setDrag(false);void load([...e.dataTransfer.files])}}>
     <section className="panel lib-list">
-      <PanelTitle icon={FolderOpen} count={entries.length+1}>模型库</PanelTitle>
+      <PanelTitle icon={FolderOpen} count={entries.length+3}>模型库</PanelTitle>
       <input type="file" multiple ref={file} hidden accept=".urdf,.step,.stp,.stl" aria-label="选择模型文件"
         onChange={e=>{const files=Array.from(e.target.files??[]);e.target.value='';void load(files)}}/>
       <button className="primary lib-add" disabled={!!busy} onClick={choose}><Upload size={15}/>导入模型</button>
       <div className="lib-rows">
         <button className="lib-row" data-id="builtin" aria-pressed={id==='builtin'} disabled={!!busy}
           onClick={()=>{confirm(null);notify('');if(id!=='builtin')select(example())}}>
-          <Box size={19}/><span><strong>六轴机械臂</strong><small>内置示例 · URDF</small></span>
+          <Box size={19}/><span><strong>六轴机械臂</strong><small>内置原臂 · URDF</small></span>
+        </button>
+        <button className="lib-row" data-id="assembly" aria-pressed={id==='assembly'} disabled={!!busy}
+          onClick={()=>{confirm(null);notify('');if(id!=='assembly')select(prepare(builtin(config.tool),'assembly'))}}>
+          <Box size={19}/><span><strong>已挂载 5.0</strong><small>六轴机械臂 · 上部接口</small></span>
+        </button>
+        <button className="lib-row" data-id="payload" aria-pressed={id==='payload'} disabled={!!busy}
+          onClick={()=>{confirm(null);notify('');if(id!=='payload')select(prepare(componentModel(),'payload'))}}>
+          <FileBox size={18}/><span><strong>发射机构 5.0</strong><small>内置 STEP · 静态组件</small></span>
         </button>
         {entries.map(item=><div key={item.id} className="lib-item">
           <button className="lib-row" data-id={item.id} title={item.name} aria-pressed={item.id===id} disabled={!!busy}
@@ -153,6 +165,12 @@ export function Library(){
       <div className="lib-facts">
         <small>初始包围盒 · X / Y / Z</small>
         <div className="lib-size">{sizes.join(' × ')} mm</div>
+        {attributes&&<>
+          <small>组件估算 · {fmt(attributes.grams)} g</small>
+          <small>装配质心 · J5 局部坐标</small>
+          <div>{attributes.centre.map(fmt).join(' / ')} mm</div>
+          <small>{id==='assembly'?'沿用负载页的装配朝向，关节调整仅用于预览。':'切换俯视，可查看两轮上方的打印接口。'}</small>
+        </>}
         {input&&<small title={input.name}>{input.name}</small>}
       </div>
       {model.warnings.length>0&&<details className="lib-warnings" open>

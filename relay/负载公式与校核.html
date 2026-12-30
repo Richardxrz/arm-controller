@@ -1,0 +1,127 @@
+<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="referrer" content="no-referrer"><title>六轴负载公式与校核 · Relay 0.18.0</title><style>
+*{box-sizing:border-box}
+:root{color-scheme:light;--line:#e8dee3;--base:#2b2630;--muted:#665e6a;--rose:#972959;--pink:#f9e8ef;--bg:#fbf9fb}
+body{margin:0;color:var(--base);font:16px/1.78 -apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif;font-variant-numeric:tabular-nums;background:radial-gradient(ellipse 90vw 59vh at 86% -19%,#fae2ec,transparent),var(--bg);overflow-wrap:anywhere}
+a{color:var(--rose);text-decoration:underline;text-decoration-color:#dcb8c9;text-underline-offset:4px}
+a:hover{text-decoration-color:currentColor}
+:focus-visible{outline:3px solid #b84178;outline-offset:4px}
+header{display:flex;align-items:center;justify-content:space-between;gap:14px;border-bottom:1px solid var(--line);padding:19px 0;flex-wrap:wrap}
+header a{text-decoration:none;color:inherit}header strong{font:italic 800 27px Arial;letter-spacing:-1.3px;margin-right:12px}
+small,footer,figcaption{color:var(--muted);font-size:14px}
+nav{display:flex;align-items:center;gap:23px;flex-wrap:wrap}
+nav a{font-weight:550;color:#524955;font-size:15px;text-decoration:none}
+nav a:hover{color:var(--rose);text-decoration:underline}
+nav a.cta,a.cta{display:inline-block;text-decoration:none;background:#2c2630;border-radius:28px;padding:10px 21px;font-weight:600;color:white;font-size:15px}
+a.cta:hover{background:#85234e}
+main,footer,header{width:min(1192px,90%);margin:auto}
+article{max-width:980px;margin:40px auto 80px}
+p,li{color:#514853}
+b,strong{color:var(--base)}
+h1,h2,h3{line-height:1.32;letter-spacing:-.035em;text-wrap:balance}
+h1{font-size:clamp(30px,3.1vw,44px);margin:18px 0}
+h2{font-size:25px;margin:41px 0 14px;border-top:1px solid var(--line);padding-top:25px}
+h3{font-size:19px;margin:25px 0 12px}
+li{margin:8px 0}ul,ol{padding-left:24px}
+.scroll{margin:23px 0;border-radius:16px;overflow-x:auto;border:1px solid var(--line)}
+table{border-collapse:collapse;width:100%;text-align:left;font-size:15px;line-height:1.62;background:#ffffffcc}
+thead{background:#f3edf1}
+th,td{padding:12px 15px;vertical-align:top;min-width:95px}
+th{white-space:nowrap;font-size:14px}
+td{border-top:1px solid #efe7eb}td:first-child{min-width:137px}
+td.num{white-space:nowrap;text-align:right}
+pre,code{font-family:ui-monospace,"Cascadia Code",Consolas,monospace;font-size:15px}
+code{background:#f3ecf0;border-radius:5px;padding:2px 5px}
+pre{line-height:1.88;overflow:auto;background:#302938;color:#fcf6fb;padding:22px 26px;margin:18px 0;border-radius:17px}
+footer{padding:23px 0 50px;margin-top:45px;border-top:1px solid var(--line);display:flex;gap:22px;flex-wrap:wrap;justify-content:space-between}
+.lead{display:grid;grid-template-columns:minmax(240px, .74fr) minmax(0,1.26fr);align-items:center;gap:42px;margin:42px 0 10px}
+.lead h1{margin:10px 0;font-size:clamp(31px,3.25vw,45px);letter-spacing:-.045em}
+.lead p{margin:1em 0 1.5em}
+.kicker{color:var(--rose);font-size:14px;font-weight:650;letter-spacing:.075em}
+figure{min-width:0;margin:0}
+#viewer{border-radius:23px;overflow:hidden;box-shadow:0 10px 32px #61273f12;background:#f1e9ee;display:block;aspect-ratio:5/3}
+#viewer img{display:block;width:100%;height:100%;object-fit:contain}
+.tabs{display:flex;gap:4px;flex-wrap:wrap;margin:14px 0 0;justify-content:center}
+button{color:#584e59;font:inherit;font-size:14px;font-weight:600;border:1px solid transparent;background:transparent;padding:6px 15px;border-radius:22px;cursor:pointer}
+button[aria-pressed=true]{color:#85214b;background:var(--pink);border-color:#edd2df}
+button:hover{border-color:#d6bac9}
+.buttons{display:flex;align-items:center;gap:19px;flex-wrap:wrap}
+.shelf{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:30px;padding:28px 0;border-top:1px solid var(--line);margin-top:38px}
+.shelf h2{font-size:21px;border:0;padding:0;margin:0 0 15px}
+.shelf p{font-size:15px;margin:8px 0 13px}
+.shelf a{font-weight:600;font-size:15px}
+.subnav{display:flex;gap:12px 23px;flex-wrap:wrap;margin-top:8px;padding:20px 0;border-top:1px solid var(--line)}
+.subnav a{font-size:15px}
+.note{font-size:14px;margin:5px 0;color:var(--muted)}
+@media(max-width:865px){.lead{grid-template-columns:1fr;gap:22px;margin-top:26px}.shelf{grid-template-columns:1fr;gap:20px;margin-top:22px}nav{gap:13px}header small{display:none}header a.cta{padding:7px 14px}header{padding:14px 0}.lead h1{margin:7px 0}.lead p{margin:10px 0 16px}}
+@media(max-width:500px){body{font-size:15px}header,main,footer{width:92%}nav{gap:12px}nav a{font-size:13px}header strong{font-size:23px;margin-right:0}header .cta{display:none!important}button{padding:6px 8px;font-size:13px}pre{font-size:13px;padding:16px}h2{font-size:22px}.shelf{gap:20px}td{font-size:14px}th,td{padding:10px}.tabs{gap:1px}article{margin-top:26px}}
+@media print{header,footer,nav,.tabs,.buttons,.subnav{display:none}main{width:100%}body,td{font-size:10pt;background:white;color:black}article{margin:0}table,pre{font-size:9pt}tr,pre{break-inside:avoid}h1,h2,h3{break-after:avoid}a{color:inherit;text-decoration:none}pre{color:black;background:#fafafa;border:1px solid #ccc;white-space:pre-wrap}th,td{padding:6px;min-width:0!important}.scroll{border-radius:0;overflow:visible}h2{font-size:16pt}}
+</style></head>
+<body><header><a href="先读我.html"><strong>Relay</strong><small>0.18.0　/　机械臂工作台</small></a>
+<nav><a href="使用说明.html">使用说明</a><a href="负载公式与校核.html">计算公式</a><a href="验证/复核结果.html">验证记录</a><a class="cta" href="Relay.html">打开工作台 ↗</a></nav></header>
+<main><article>
+<h1>六轴负载公式与校核</h1>
+<p><a href="使用说明.html">返回使用说明</a>　<a href="电机负载说明.html">查看参数来源</a>　<a href="负载示例/六轴负载对照.html">对照两种挂载</a></p>
+<h2>先读一行结果</h2>
+<p><b>输出扭矩是模型按当前姿态和运动所需的有符号力矩，单位为 N·m。</b> 正负号依局部转轴的右手方向。界面用绝对值计算百分比。重力贡献与运动贡献相加就得到总输出。外载贡献已经包含在其中，独立列出是为了回答“拿掉这件负载后会差多少”。</p>
+<div class="scroll"><table><thead><tr><th scope="col">工况</th><th scope="col">J0</th><th scope="col">J1</th><th scope="col">J2</th><th scope="col">J3</th><th scope="col">J4</th><th scope="col">J5</th></tr></thead><tbody><tr><td>六轴归零，挂载后</td><td class="num">0</td><td class="num">−2.461986</td><td class="num">−5.990095</td><td class="num">−2.788416</td><td class="num">−0.010370</td><td class="num">−0.027524</td></tr><tr><td>其中仅外载</td><td class="num">0</td><td class="num">−1.875586</td><td class="num">−3.030188</td><td class="num">−1.616058</td><td class="num">0.027319</td><td class="num">0.000263</td></tr><tr><td>静态示例，挂载后</td><td class="num">0</td><td class="num">−7.739713</td><td class="num">−7.319203</td><td class="num">−1.777623</td><td class="num">−0.208159</td><td class="num">0.657845</td></tr><tr><td>其中仅外载</td><td class="num">0</td><td class="num">−3.376104</td><td class="num">−3.221870</td><td class="num">−0.784002</td><td class="num">−0.165288</td><td class="num">0.644382</td></tr><tr><td>内置回放 1.500 s，挂载后</td><td class="num">−0.006716</td><td class="num">−9.568795</td><td class="num">−7.401922</td><td class="num">−1.547253</td><td class="num">−0.400083</td><td class="num">0.829485</td></tr></tbody></table></div>
+<p>静态示例的 J0 至 J5 依次为 −12°、22°、14°、−24°、−10°、15°。同一件外载在零位给 J5 带来的重力矩很小，原因是质心接近穿过该轴的竖直平面。俯仰后力臂变长，重力矩明显变化。J0 轴竖直，平行重力，因此重力对 J0 的投影恒为零，运动中的惯性力矩仍可非零。</p>
+<p><a href="动力学校核/关节扭矩分项.csv">逐轴输出与分项</a>含上述三个工况以及<a href="负载示例/01-姿态与转速.csv">示例动作</a>第 5 秒。可在<a href="动力学校核/零件力矩明细.csv">逐组明细</a>中按工况、关节和层级筛选。同一轴只合计一个层级。全臂表的「末端外载」等于末端明细的 18 组之和。</p>
+<h2>1　质量、质心与惯量</h2>
+<p>内部统一采用 kg、m、s、rad。图纸位置用 mm，密度用 g/cm³。质量从 g 到 kg 乘 10⁻³，长度从 mm 到 m 乘 10⁻³，惯量从 g·mm² 到 kg·m² 乘 10⁻⁹。所有惯量的参考点都是各自的质心。</p>
+<pre>V_cm³ = V_mm³ / 1000
+m_g   = ρ V_cm³
+m板   = ρ V原图 (t选用 / t原图)
+m打印 = ρ线材 V f                       f 为等效实心率
+M     = Σᵢ mᵢ
+C     = Σᵢ mᵢ cᵢ / M
+dᵢ    = cᵢ − C
+I_C   = Σᵢ [Rᵢ Iᵢ Rᵢᵀ + mᵢ ((dᵢ·dᵢ) E − dᵢ dᵢᵀ)]</pre>
+<p>E 是三阶单位阵，Rᵢ 把局部坐标旋转到统一参考系。cᵢ 为变换后的质心。STEP 的每个计重实例都有一份单位质量惯量。改变整组质量时按原质量比例分给组内实例。若填写总称重值，同一比例缩放各组的质量与惯量，质心保持原值。覆盖材料或改变板厚不会重切显示网格。</p>
+<p>接口基准取自黑色顶部打印件。若 p 是 STEP 局部点，b 是该件基准，R 是选定朝向的旋转矩阵，t 是 J5 局部参考点，则 p₅ = R(p − b) + t。显示、质心和惯量共享同一变换。切换朝向时惯量也按 R I Rᵀ 更新。可从<a href="动力学校核/装配与动力学.json">装配与动力学数据</a>核查 interface、rotation、translation_mm、variations 及 payload 字段。所有 XYZ 都是右手坐标。</p>
+<p>默认前侧预览下，STEP 估算质量为 1.23091012 kg。质心在 J5 局部坐标中约为 (−0.02181, 2.52315, −116.94313) mm。该质心处的惯量张量用 J5 轴表示，单位 kg·m²。</p>
+<pre>[  0.0027067535  −0.0004563630  −0.0001820694 ]
+[ −0.0004563630   0.0032375534  −0.0001043510 ]
+[ −0.0001820694  −0.0001043510   0.0047084257 ]</pre>
+<p>CSV 和 JSON 中的六个惯量分量依次为 xx、xy、xz、yy、yz、zz。非对角项已经带符号。向量 u 为单位向量时，过质心沿 u 的转动惯量为 uᵀ I_C u。若轴心偏离质心，先用平行轴定理移到轴上，再做投影。</p>
+<h3>缺少完整内部几何时</h3>
+<div class="scroll"><table><thead><tr><th scope="col">近似</th><th scope="col">转动惯量</th></tr></thead><tbody><tr><td>长方体，边长 a、b、c</td><td>Ixx = m(b² + c²)/12，y 和 z 轮换</td></tr><tr><td>均质实心圆柱，半径 r、长度 h</td><td>轴向 mr²/2，横向 m(3r² + h²)/12</td></tr><tr><td>自定义外载，均质实心球</td><td>各主轴均为 2mr²/5，半径为零时作为质点</td></tr><tr><td>电机内部转子，等效圆环</td><td>Jᵣ = mᵣ(r内² + r外²)/2，mᵣ = fᵣ m电机</td></tr></tbody></table></div>
+<p>随动的两台去箱电机均为估计值。每台约 161.99 g，锁止本体轴向惯量约 3.3914 × 10⁻⁵ kg·m²。在默认转子质量占比 35% 的假设下，转子部分约 2.0502 × 10⁻⁵ kg·m²。它是本体的一部分，修改转子占比只改变这个子项的估计。组件内所有零件按相对静止处理，无内部转速、驱动或其他外部作用力。</p>
+<h2>2　从关节轨迹到各质心加速度</h2>
+<p>固定基座，世界 +Z 向上，g = (0, 0, −9.80665) m/s²。对关节 j，oⱼ 为原点，uⱼ 为世界中的单位轴，r 为父原点到该原点的向量。J0 沿 Z，J1、J2、J3 沿各自父系 Y，J4 沿前臂纵向，J5 沿腕座局部 Y。uⱼ 随上游关节转动。父段以下标 p 表示，固定基座的初值为零。</p>
+<pre>ωⱼ  = ωₚ + uⱼ q̇ⱼ
+αⱼ  = αₚ + uⱼ q̈ⱼ + ωₚ × (uⱼ q̇ⱼ)
+aₒⱼ = aₒₚ + αₚ × r + ωₚ × (ωₚ × r)
+sᵢ  = cᵢ − oⱼ                    i 为固定在第 j 段的一个刚体
+aᵢ  = aₒⱼ + αⱼ × sᵢ + ωⱼ × (ωⱼ × sᵢ)
+Iᵢʷ = Rᵢ Iᵢ Rᵢᵀ</pre>
+<p>aᵢ 为世界系中的质心运动加速度，不含重力。基座质量计入整机称重，不参与随动递推。电机壳体归属上游段，因此随上游转动。例如 J5 的横向 4340 壳体随 J4，M2006 和载荷随 J5。</p>
+<h2>3　逐项求关节输出</h2>
+<p>对每个关节 j，只累加由它带动的刚体 i。令 dⱼᵢ = cᵢ − oⱼ。nⱼ 是电机输出轴角速度与模型关节角速度的比值，默认均为 1，当前仅允许修改 J5 的理想外传动比。电机手册的减速比已包含在电机输出侧参数中。</p>
+<pre>重力      τgⱼ    = Σᵢ uⱼ · [dⱼᵢ × (−mᵢ g)] / nⱼ
+质心平动  τlinⱼ  = Σᵢ uⱼ · [dⱼᵢ × (mᵢ aᵢ)] / nⱼ
+角加速    τangⱼ  = Σᵢ uⱼ · (Iᵢʷ αᵢ) / nⱼ
+陀螺项    τgyroⱼ = Σᵢ uⱼ · [ωᵢ × (Iᵢʷ ωᵢ)] / nⱼ
+电机附加  τmⱼ    = J_eq q̈₂     仅 J2 的有效动态帧，其余为零
+运动      τdynⱼ  = τlinⱼ + τangⱼ + τgyroⱼ + τmⱼ
+总输出    τoutⱼ  = τgⱼ + τdynⱼ
+外载贡献  Δτⱼ    = τoutⱼ(挂载) − τoutⱼ(空载)  同轨迹、同一套其余参数</pre>
+<p>ωᵢ、αᵢ 是该刚体所属段的角速度和角加速度。界面的有符号重力力臂为 ℓⱼᵢ = τgⱼᵢ nⱼ / (mᵢ × 9.80665)，显示为 mm。运动项按单个实例拆开后，部分平动和转动贡献会重新分配，重力与总扭矩保持不变。C++ 对各段的等效刚体递推，界面按原组逐项投影，残差为两者的绝对差。</p>
+<p>J5 输出速度为 n₅ q̇₅，加速度为 n₅ q̈₅。CSV 的角度列始终是模型关节角。未加入摩擦、效率损失、间隙、线束拉力、碰撞、冲击或热过程。</p>
+<h3>J2 惯量的三个互斥选项</h3>
+<div class="scroll"><table><thead><tr><th scope="col">选项</th><th scope="col">附加等效惯量 J_eq，kg·m²</th></tr></thead><tbody><tr><td>截图所列输出惯量，默认假设</td><td class="num">0.025392063</td></tr><tr><td>按转子和减速比折算</td><td class="num">0.000024796937 × (38 / 3)² ≈ 0.003978530781</td></tr><tr><td>仅刚体</td><td class="num">0</td></tr></tbody></table></div>
+<p>三项不相加。截图中两种惯量的测量范围没有进一步说明。若输出惯量已包含其他被模型单独计入的部件，它可能高估动态项，建议同时看「仅刚体」的对照值。</p>
+<p>例如内置回放 1.500 s 的 J2，角加速度约 −0.04863372 rad/s²。默认附加项约为 0.025392063 × (−0.04863372) = −0.00123491 N·m。各项合计为 −7.37445434 − 0.02585320 − 0.00036247 − 0.00001745 − 0.00123491 ≈ <b>−7.401922 N·m</b>。同一帧空载为 −4.221244 N·m，差值约 −3.180678 N·m。</p>
+<h2>4　动态拟合、比值和曲线</h2>
+<p>从当前帧向前最多取 64 个历史间隔，窗口不超过 160 ms。至少需要 5 帧且跨度 T ≥ 60 ms。令 x = (t − t当前) / T，最小二乘拟合 q(t) − q当前 ≈ b₀ + b₁x + b₂x² + b₃x³。至少 9 帧且 T ≥ 120 ms 时使用三次，否则用二次。输入为度，q̇ = b₁π/(180T)，q̈ = 2b₂π/(180T²)。拟合仅用原始时间，回放倍速不进入公式。</p>
+<div class="scroll"><table><thead><tr><th scope="col">CSV mode</th><th scope="col">含义</th></tr></thead><tbody><tr><td>0</td><td>选定仅重力</td></tr><tr><td>1</td><td>动态估算有效</td></tr><tr><td>2</td><td>样本数量或时间跨度不足</td></tr><tr><td>3</td><td>时间中断或相邻间隔超出 0.5–50 ms</td></tr><tr><td>4</td><td>已标记跳变、相邻速度幅值超过 720°/s 或邻接斜率差超过 120°/s</td></tr><tr><td>5</td><td>拟合病态或角度残差超过 0.08°</td></tr></tbody></table></div>
+<p>上述阈值用于数值质量检查。mode 不为 1 时，CSV 的速度、加速度和运动扭矩留空，输出只含重力。动作 RMS 也会纳入这些重力帧，使用前请核对动态覆盖率。</p>
+<ul>
+<li>峰值占比 = 100% × |τout| / τ峰值。J2 在有效动态帧、|ω| &gt; 0.001 rad/s 且 τout ω &lt; 0 时用 34.4 N·m，其他情况用 31.7 N·m。这两项均为<a href="https://www.unitree.com/cn/IM6014/">宇树公布的峰值</a>。</li>
+<li>额定占比 = 100% × |τout| / τ额定。J2 缺少可核验的持续额定值时，该列留空。表中 0% 与留空含义不同。</li>
+<li>最大绝对扭矩取 |τout| 最大帧，保留符号。最大峰值占比独立逐帧查找。若参考峰值随方向改变，二者可能落在不同帧。</li>
+<li>RMS = √[Σₖ ½(τₖ² + τₖ₋₁²)(tₖ − tₖ₋₁) / (t末 − t首)]。只有一帧时取该帧绝对值。这里是时间加权扭矩统计，无法直接推导温升或持续承载能力。</li>
+</ul>
+<p><a href="验证/复核结果.html">查看验证摘要</a>　<a href="负载示例/08-已挂载六轴负载.csv">下载同轨迹的完整参考结果</a></p>
+</article></main>
+<footer><span>Relay 0.18.0　·　离线模型预览与估算　·　未连接实机</span><a href="先读我.html">返回图文入口 ↑</a></footer></body></html>

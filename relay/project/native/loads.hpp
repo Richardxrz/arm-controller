@@ -1,5 +1,6 @@
 // 离线六轴逆动力学。无设备、文件或系统接口。可原生编译，也可编译到 wasm32。
 #pragma once
+#include "axis_data.hpp"
 #if defined(__wasm__)
 extern "C" __attribute__((import_module("env"),import_name("sin"))) double arm_sin(double);
 extern "C" __attribute__((import_module("env"),import_name("cos"))) double arm_cos(double);
@@ -25,10 +26,11 @@ struct R {
     V x,y,z; // columns in world coordinates
     V operator*(V q) const {return x*q.x+y*q.y+z*q.z;}
     V local(V q) const {return {x.dot(q),y.dot(q),z.dot(q)};}
-    R turn(bool yaw,double angle) const {
+    // Rodrigues local rotation expressed as world columns. The forearm roll is oblique.
+    R turn(V axis,double angle) const {
         const double s=arm_sin(angle), c=arm_cos(angle);
-        if(yaw)return {x*c+y*s,y*c-x*s,z};
-        return {x*c-z*s,y,z*c+x*s};
+        const auto rotate=[&](V v){return v*c+axis.cross(v)*s+axis*(axis.dot(v)*(1-c));};
+        return {rotate(x),rotate(y),rotate(z)};
     }
 };
 struct Link {
@@ -53,7 +55,7 @@ struct Wrench {
     Wrench at(V toChild) const {return {f,m+toChild.cross(f)};}
     Wrench operator+(Wrench b) const {return {f+b.f,m+b.m};}
 };
-// Right-handed Z up, local Z,Y,Y,Y,Y,Z. The transport from a parent
+// Right-handed Z up, local Z,Y,Y,Y,forearm,Y. The transport from a parent
 // joint to its child precedes the child's rotation, exactly as in the URDF.
 inline void inverse(const Link *model,const double *q,Result &out) {
     V dr[N],axis[N],w{},alpha{},a{};
@@ -61,14 +63,14 @@ inline void inverse(const Link *model,const double *q,Result &out) {
     Wrench stat[N],motion[N];
     for(int i=0;i<N;i++){
         const auto &body=model[i];
-        const bool yaw=i==0 || i==5;
+        const auto &local=relay::jointAxis[i];
         dr[i]=r*body.offset;
-        axis[i]=yaw?r.z:r.y;
+        axis[i]=r*V{local[0],local[1],local[2]};
         a=a+alpha.cross(dr[i])+w.cross(w.cross(dr[i]));
         const auto spin=axis[i]*out.speed[i];
         alpha=alpha+axis[i]*out.acc[i]+w.cross(spin);
         w=w+spin;
-        r=r.turn(yaw,q[i]*rad);
+        r=r.turn(axis[i],q[i]*rad);
         const auto c=r*body.com;
         const V support{0,0,body.kg*gravity};
         const V force=(a+alpha.cross(c)+w.cross(w.cross(c)))*body.kg;
@@ -148,10 +150,12 @@ inline Mode derivatives(const Frame *samples,int i,Result &out) {
     }
     return Motion;
 }
-inline Result estimate(const Link *model,const Frame *x,int i,bool dynamic) {
+inline Result estimate(const Link *model,const Frame *x,int i,bool dynamic,double imOutputInertia=0) {
     Result out{};
     out.mode=dynamic?derivatives(x,i,out):Static;
     inverse(model,x[i].q,out);
+    // Alternative motor-side estimates are mutually exclusive. Rigid housing mass is already included.
+    if(out.mode==static_cast<double>(Motion))out.extra[2]+=imOutputInertia*out.acc[2];
     return out;
 }
 }

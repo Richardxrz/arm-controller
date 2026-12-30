@@ -5,8 +5,8 @@ import modelUri from './robot.bin?inline'
 import {home,rad} from './signal.ts'
 
 import {unzlibSync} from 'fflate'
-import {offsets} from './geometry.ts'
-export {offsets}
+import {offsets,axisVectors} from './geometry.ts'
+export {offsets,axisVectors}
 
 // Milled aluminium, graphite, slate-blue hard anodising and stainless steel.
 export const colorway=[0xb9bec4,0x414853,0x516b82,0x8e9ba9]
@@ -181,10 +181,10 @@ export function model(includeCosmetic=false){
     frame.updateMatrixWorld(true)
   }
   if(includeCosmetic)ensureShell()
+  const axes=axisVectors.map(a=>new T.Vector3().fromArray(a))
   const pose=(v:number[])=>{
     pivots.forEach((p,i)=>{
-      if(i===0||i===5)p.rotation.z=v[i]*rad
-      else p.rotation.y=v[i]*rad
+      p.quaternion.setFromAxisAngle(axes[i],v[i]*rad)
     })
     frame.updateMatrixWorld(true)
   }

@@ -1,7 +1,8 @@
 // Offline illustrative data only. Nothing is sent to a device.
 import {writeFileSync,readFileSync,mkdirSync} from 'node:fs'
 import {resolve,join} from 'node:path'
-import {defaults,exportProfile,massOf,materials,compileRig,bodies,categorySums} from '../app/src/loadRig.ts'
+import {defaults,initialSetup,exportProfile,massOf,materials,compileRig,bodies,categorySums} from '../app/src/loadRig.ts'
+import {mountChoices} from '../app/src/tool.ts'
 import {axes,motorNames,mounts} from '../app/src/motors.ts'
 import {partData} from '../app/src/partData.ts'
 import {LoadStudy,summary,loadCSV} from '../app/src/loads.ts'
@@ -32,6 +33,11 @@ put('02-偏心载荷250g.json',exportProfile(offset))
 put('03-默认空载.json',exportProfile(s))
 const expected=loadCSV(frames,new LoadStudy(offset))
 put('04-负载参考结果.csv',expected)
+const attached=initialSetup()
+put('07-上部打印接口.json',exportProfile(attached))
+put('08-已挂载六轴负载.csv',loadCSV(frames,new LoadStudy(attached)))
+for(const {yaw,name} of mountChoices.slice(1))
+  put('预览-'+name+'.json',exportProfile({...attached,tool:{...attached.tool,yaw}}))
 const checkpoints=cfg=>{
   const rows=new LoadStudy(cfg).series(frames)
   const read=t=>rows[t*100].v
@@ -87,10 +93,10 @@ aside{background:#fff6fa;padding:14px 19px;border-radius:19px;margin:20px 0;bord
 @media print{article{break-inside:avoid}nav,header a{display:none}}
 </style><main><em>RELAY　/　ARM 2</em>
 <header><h1>机械臂质量估算</h1><a href="05-默认质量清单.csv" download>下载质量清单</a></header>
-<p>117 个原装配实体，按随动部位合成 38 组。卡片为默认值，每组只展示一件代表零件。要修改数值，请在工作台进入「负载 → 负载分析 → 零件质量」。</p>
-<ul><li>默认总质量<strong>${rig.total.toFixed(3)} kg</strong></li><li>固定部分<strong>${rig.fixed.toFixed(3)} kg</strong></li>
+<p>117 个原装配实体，空载时按随动部位合成 ${partData.length} 组。卡片为默认值，每组只展示一件代表零件。要修改数值，请在工作台进入「负载 → 负载分析 → 零件质量」。</p>
+<ul><li>空载总质量<strong>${rig.total.toFixed(3)} kg</strong></li><li>固定部分<strong>${rig.fixed.toFixed(3)} kg</strong></li>
 <li>随动部分<strong>${rig.moving.toFixed(3)} kg</strong></li><li>外载<strong>0 g</strong></li></ul>
-<aside>总数已包含另外五台驱动，共 2.878 kg。J0 的 8009 固定，J1 的 8009 随 J0，J3 和 J4 的 4340 各随上一级，J5 的 4340 随 J3。卡片中的 IM6014 和 M2006 已按整机计重。</aside>
+<aside>总数已包含另外五台驱动，共 2.878 kg。J0 的 8009 固定，J1 的 8009 随 J0，J3 和 J4 的 4340 各随上一级，J5 的 4340 随 J4。卡片中的 IM6014 和 M2006 已按整机计重。末端组件见 07 和 08 号文件，未计入此图册的空载数据。</aside>
 <h2>分组核对</h2>
 <nav><select id="link" aria-label="随动部位"><option value="">全部部位</option>${order.map((n,i)=>'<option value="'+(i-1)+'">'+n+'</option>').join('')}</select>
 <select id="kind" aria-label="材料与类型"><option value="">全部类型</option>${Object.entries(materials).map(([k,n])=>'<option value="'+k+'">'+n+'</option>').join('')}</select>

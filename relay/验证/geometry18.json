@@ -1,0 +1,29 @@
+{
+  "ok": true,
+  "scope": "Static viewer meshes only. Excludes coplanar and boundary contact, tolerances and motion.",
+  "interface": 35,
+  "instances": 35,
+  "faces": 173831,
+  "urdf_faces": 18984,
+  "mesh_max_delta_mm": 7.4434280463719915e-06,
+  "presets": [
+    {
+      "preview": "前侧",
+      "tested_pairs": 18026,
+      "proper_intersections": 0,
+      "com_max_delta_mm": 3.718591417428696e-08
+    },
+    {
+      "preview": "侧向",
+      "tested_pairs": 10662,
+      "proper_intersections": 0,
+      "com_max_delta_mm": 4.294036148877467e-08
+    },
+    {
+      "preview": "后侧",
+      "tested_pairs": 17743,
+      "proper_intersections": 0,
+      "com_max_delta_mm": 3.718897118552833e-08
+    }
+  ]
+}

@@ -57,6 +57,14 @@ export function Viewer({loads=false,angles,selected,pick}:ViewerProps){
       }
     }
   },[])
+  const toolPose=[loadStudy.settings.tool.enabled,...loadStudy.settings.tool.shift,loadStudy.settings.tool.yaw].join('|')
+  const lastTool=useRef(toolPose)
+  useLayoutEffect(()=>{
+    if(toolPose!==lastTool.current){
+      lastTool.current=toolPose
+      api.current?.view(view,view!=='斜视',true)
+    }
+  },[toolPose,view])
   const toggleFull=(next:boolean)=>{
     rect.current=panel.current?.getBoundingClientRect()??null
     setFull(next)
@@ -105,15 +113,15 @@ export function Viewer({loads=false,angles,selected,pick}:ViewerProps){
   return <article ref={panel} className={'panel scene'+(full?' full':'')} aria-label="姿态预览">
     <div className="viewport" ref={viewport} onDoubleClick={()=>api.current?.view(view,true)}/>
     {failed&&<div className="fail">当前环境不支持三维显示</div>}
-    <svg className="payload-mark" ref={loadPoint} aria-label={'外载重心 '+loadStudy.settings.payload+' 克'} style={{display:'none'}}>
+    <svg className="payload-mark" ref={loadPoint} aria-label={'外载重心 '+Number(loadStudy.rig.tool.grams.toFixed(1))+' 克'} style={{display:'none'}}>
       <line stroke="var(--control)" strokeWidth={3}/>
       <line stroke="currentColor" strokeWidth={1.4} strokeDasharray="4 3"/>
       <g>
         <circle className="payload-radius" strokeDasharray="3 3"/>
         <circle r={7.5} fill="var(--control)" stroke="currentColor" strokeWidth="1.5"/>
         <path d="M0 -6A6 6 0 0 1 6 0H0V6A6 6 0 0 1 -6 0H0Z" fill="currentColor"/>
-        <g className="payload-label"><rect width="82" height="22" x="-41" y="-11" rx="11"/>
-          <text y="4" textAnchor="middle">重心 {loadStudy.settings.payload} g</text></g>
+        <g className="payload-label"><rect width="100" height="22" x="-50" y="-11" rx="11"/>
+          <text y="4" textAnchor="middle">重心 {Number(loadStudy.rig.tool.grams.toFixed(1))} g</text></g>
       </g>
     </svg>
     <div className="target" style={tint(palette[active])} ref={tag} hidden><Tag i={active} angles={angles}/></div>

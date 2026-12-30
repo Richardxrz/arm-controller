@@ -1,0 +1,14 @@
+{
+  "renderer": "edge",
+  "raw": {
+    "seconds": 12.235522900009528,
+    "triangles": "169,922",
+    "parts": "116",
+    "size": "157.993 \u00d7 97 \u00d7 200.414 mm"
+  },
+  "urdfFiles": 19,
+  "poses": 2351,
+  "delta": 0.0,
+  "zeroMatches": true,
+  "errors": []
+}

@@ -42,7 +42,7 @@ def add_relay_link(html: str) -> str:
         raise ValueError("未找到原版演示标题")
     link = ('<a href="../relay/" style="display:inline-block;color:#ffbad7;'
             'font-size:12px;white-space:nowrap;margin-left:5px;'
-            'text-underline-offset:3px">新版 Relay 0.17.0 ↗</a>')
+            'text-underline-offset:3px">新版 Relay 0.18.0 ↗</a>')
     return html.replace(title, title.replace("</h1>", f" {link}</h1>"))
 
 
@@ -50,6 +50,7 @@ def build_site() -> None:
     # 只打包演示需要的资源。缺失或多余的文件需先核对，避免把本机文件一并发布。
     assets = {
         "index.html": PAGES / "index.html",
+        "asset/relay-0.18.0.jpg": PAGES / "asset" / "relay-0.18.0.jpg",
         "asset/relay-0.17.0.jpg": PAGES / "asset" / "relay-0.17.0.jpg",
         "relay/index.html": DIST / "index.html",
         "relay/Relay-CAD.js": DIST / "Relay-CAD.js",

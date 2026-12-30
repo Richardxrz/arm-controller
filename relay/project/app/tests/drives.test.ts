@@ -23,7 +23,7 @@ test('整机外形质心的轴向和横向惯量为正，按 SI 单位复算',()
   }
 })
 
-test('直驱和双板间的传动电机都遵从各自安装坐标和圆柱包络',()=>{
+test('双板间 J4 沿梁向，横向 J5 沿 Y，壳体与法兰保持各自轴心',()=>{
   const parents=Array.from({length:6},()=>new T.Group())
   const pivots=parents.map((p,i)=>{
     const joint=new T.Group()
@@ -36,13 +36,10 @@ test('直驱和双板间的传动电机都遵从各自安装坐标和圆柱包�
   for(const m of mounts){
     const s=catalogue[m.sku],pivot=pivots[m.joint],parent=parents[m.joint]
     const [body,flange]=pieces.filter(p=>p.userData.drive===m.joint)
-    const remote=m.joint===5
-    assert.equal(body.parent,remote?pivots[3]:parent)
-    assert.equal(flange.parent,remote?pivots[3]:pivot)
-    const u=remote?new T.Vector3().fromArray(bracket.direction):m.axis==='Z'?new T.Vector3(0,0,1):new T.Vector3(0,1,0)
-    if(remote){pivots[3].rotation.set(0,0,0);parents[3].updateMatrixWorld(true)}
-    const center=remote?pivots[3].position.clone().add(new T.Vector3().fromArray(bracket.center)):
-      pivot.position.clone().addScaledVector(u,m.offset)
+    assert.equal(body.parent,parent)
+    assert.equal(flange.parent,pivot)
+    const u=m.joint===4?new T.Vector3().fromArray(bracket.direction):m.axis==='Z'?new T.Vector3(0,0,1):new T.Vector3(0,1,0)
+    const center=pivot.position.clone().addScaledVector(u,m.offset)
     const v=new T.Vector3()
     for(const angle of [-1.57,-.15,0,.3,1.57]){
       pivot.setRotationFromAxisAngle(u,angle)

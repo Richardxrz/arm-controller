@@ -1,6 +1,7 @@
 import {useState,useLayoutEffect} from 'react'
 import {Activity,Check,CheckCircle2,ChevronRight,CircleAlert,CircleDot,ClipboardList,Info,Keyboard,Network,PanelLeftClose,PanelLeftOpen,Plus,RotateCcw,SlidersHorizontal,Trash2} from 'lucide-react'
 import {AnimatePresence,motion} from 'motion/react'
+import {supported} from './loads.ts'
 import {LoadDialog,LoadValue,LoadFoot,LoadTabs,type View} from './LoadPanel.tsx'
 import {Chart} from './Chart.tsx'
 import {SourceBadge} from './Controls.tsx'
@@ -147,7 +148,10 @@ export function JointMonitor({focus=-1,inspect,pin,select,angles,loads,showLoad,
       </div>
     })}
     </div>
-    {row?<LoadFoot row={row} settings={study.settings} open={open}/>:<div className="limits" aria-label="预览范围"><span>−90°</span><span>0°</span><span>+90°</span></div>}
+    {row?<LoadFoot row={row} grams={study.rig.tool.grams} open={open}/>:<div className="limits" aria-label="预览范围"><span>−90°</span>
+        <button className="payload-link" aria-label="末端装配与质量" onClick={()=>{if(!supported()){bus.toast('当前浏览器无法加载离线计算模块',true);return}showLoad(true);open('model')}}>
+          {study.settings.tool.enabled?'发射机构 5.0':'末端外载'} · {study.rig.tool.grams?(study.rig.tool.grams/1000).toFixed(3)+' kg':'空载'}<ChevronRight size={12}/>
+        </button><span>+90°</span></div>}
     {view&&row&&<LoadDialog start={view} axis={detail} row={row} study={study} close={()=>open(null)}
       seek={seek} clip={clip} select={setDetail}/>}
   </article>

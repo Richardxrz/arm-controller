@@ -1,6 +1,22 @@
 {
-  "model": "relay-arm2-load-v1",
+  "model": "relay-arm2-load-v2",
+  "step": "d5fa7feefc7a54e820d2827ce4d75686bb32ad497b25df2cd8c4311390f60430",
   "settings": {
+    "tool": {
+      "enabled": false,
+      "shift": [
+        0,
+        0,
+        0
+      ],
+      "yaw": 30,
+      "weighed": 0,
+      "rotorFraction": 35,
+      "mass": {},
+      "stock": {}
+    },
+    "imRated": 0,
+    "imMode": "table",
     "payload": 0,
     "centre": [
       0,

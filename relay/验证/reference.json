@@ -1,0 +1,386 @@
+{
+  "ok": true,
+  "poses": 3072,
+  "integrator": "independent Lagrange, per-body Jacobians, complex step",
+  "cases": [
+    {
+      "config": {},
+      "poses": 384,
+      "min_inertia_eigenvalue": 0.0003119408755800989,
+      "max_absolute_error": {
+        "hold": 5.329070518200751e-15,
+        "extra": 3.0677682616442326e-12,
+        "v": 3.0673241724343825e-12,
+        "speed": 2.1926904736346842e-13,
+        "acc": 6.855627177060342e-12
+      }
+    },
+    {
+      "config": {
+        "payload": 250,
+        "centre": [
+          40,
+          0,
+          -80
+        ],
+        "radius": 25
+      },
+      "poses": 384,
+      "min_inertia_eigenvalue": 0.0005600390179880635,
+      "max_absolute_error": {
+        "hold": 7.105427357601002e-15,
+        "extra": 3.5786096308498827e-12,
+        "v": 3.575806317712704e-12,
+        "speed": 2.368105711525459e-13,
+        "acc": 7.056022433005182e-12
+      }
+    },
+    {
+      "config": {
+        "payload": 730,
+        "centre": [
+          -79.53,
+          15.4,
+          58.2
+        ],
+        "radius": 50,
+        "ratio": 3.75,
+        "plate": 3.92,
+        "aluminium": 2.68,
+        "polymer": 1.32,
+        "fill": 75,
+        "glass": 1.77
+      },
+      "poses": 384,
+      "min_inertia_eigenvalue": 0.0013422131645447943,
+      "max_absolute_error": {
+        "hold": 7.105427357601002e-15,
+        "extra": 4.723471613843344e-12,
+        "v": 4.723471613843344e-12,
+        "speed": 7.858158568296858e-13,
+        "acc": 2.4312996060871228e-11
+      }
+    },
+    {
+      "config": {
+        "payload": 1170,
+        "centre": [
+          0,
+          77,
+          108.5
+        ],
+        "radius": 30,
+        "ratio": 0.5,
+        "kind": {
+          "3": "al",
+          "7": "print",
+          "8": "al"
+        },
+        "grams": {
+          "19": 48.123,
+          "30": 92
+        }
+      },
+      "poses": 384,
+      "min_inertia_eigenvalue": 0.0008640005483928673,
+      "max_absolute_error": {
+        "hold": 1.1830814106161824e-14,
+        "extra": 4.255651386841919e-12,
+        "v": 4.259703700881801e-12,
+        "speed": 2.4658053376924727e-13,
+        "acc": 7.58415552581937e-12
+      }
+    },
+    {
+      "config": {
+        "tool": {
+          "enabled": true,
+          "shift": [
+            0,
+            0,
+            0
+          ],
+          "yaw": 30,
+          "mass": {},
+          "stock": {},
+          "weighed": 0,
+          "rotorFraction": 35
+        }
+      },
+      "poses": 384,
+      "min_inertia_eigenvalue": 0.0015949439971300204,
+      "max_absolute_error": {
+        "hold": 4.135074505029479e-10,
+        "extra": 6.079403647163417e-11,
+        "v": 4.261266894900473e-10,
+        "speed": 2.6711965972481266e-13,
+        "acc": 8.079203972499727e-12
+      }
+    },
+    {
+      "config": {
+        "tool": {
+          "enabled": true,
+          "shift": [
+            0,
+            0,
+            0
+          ],
+          "yaw": -90,
+          "mass": {},
+          "stock": {},
+          "weighed": 0,
+          "rotorFraction": 35
+        },
+        "imMode": "reflected",
+        "ratio": 2.5
+      },
+      "poses": 384,
+      "min_inertia_eigenvalue": 0.0017578399242985105,
+      "max_absolute_error": {
+        "hold": 4.3285197648401663e-10,
+        "extra": 5.7615689996737274e-11,
+        "v": 4.4649794972428936e-10,
+        "speed": 4.11448652926083e-13,
+        "acc": 1.2700951401711791e-11
+      }
+    },
+    {
+      "config": {
+        "tool": {
+          "enabled": true,
+          "shift": [
+            0,
+            0,
+            0
+          ],
+          "yaw": 150,
+          "mass": {},
+          "stock": {},
+          "weighed": 0,
+          "rotorFraction": 35
+        },
+        "imMode": "off"
+      },
+      "poses": 384,
+      "min_inertia_eigenvalue": 0.0014778673294683533,
+      "max_absolute_error": {
+        "hold": 4.3500847368704854e-10,
+        "extra": 5.394973356942501e-11,
+        "v": 4.377298523650097e-10,
+        "speed": 2.6190161150907443e-13,
+        "acc": 7.965850201685498e-12
+      }
+    },
+    {
+      "config": {
+        "tool": {
+          "enabled": true,
+          "shift": [
+            -8.5,
+            4,
+            3
+          ],
+          "yaw": -11,
+          "mass": {},
+          "stock": {},
+          "weighed": 1472,
+          "rotorFraction": 35
+        },
+        "imMode": "table",
+        "ratio": 0.4
+      },
+      "poses": 384,
+      "min_inertia_eigenvalue": 0.0018781026207654124,
+      "max_absolute_error": {
+        "hold": 7.005773738910648e-11,
+        "extra": 1.3133050202895902e-11,
+        "v": 7.416289804496046e-11,
+        "speed": 2.615685446016869e-13,
+        "acc": 7.884359831678012e-12
+      }
+    }
+  ],
+  "native": [
+    {
+      "args": [],
+      "shape": [
+        1601,
+        59
+      ],
+      "max_delta": 0.0
+    },
+    {
+      "args": [
+        "--payload",
+        "250",
+        "40",
+        "0",
+        "-80",
+        "25"
+      ],
+      "shape": [
+        1601,
+        59
+      ],
+      "max_delta": 0.0
+    },
+    {
+      "args": [
+        "--static"
+      ],
+      "shape": [
+        1601,
+        59
+      ],
+      "max_delta": 0.0
+    },
+    {
+      "args": [
+        "--payload",
+        "250",
+        "40",
+        "0",
+        "-80",
+        "25",
+        "--j5-ratio",
+        "2.5"
+      ],
+      "shape": [
+        1601,
+        59
+      ],
+      "max_delta": 0.0
+    },
+    {
+      "args": [
+        "--step"
+      ],
+      "shape": [
+        1601,
+        59
+      ],
+      "max_delta": 0.0
+    },
+    {
+      "args": [
+        "--step",
+        "--static"
+      ],
+      "shape": [
+        1601,
+        59
+      ],
+      "max_delta": 0.0
+    },
+    {
+      "args": [
+        "--step",
+        "--im-inertia",
+        "off",
+        "--im-rated",
+        "9.9"
+      ],
+      "shape": [
+        1601,
+        59
+      ],
+      "max_delta": 0.0
+    },
+    {
+      "args": [
+        "--step",
+        "--j5-ratio",
+        "1.7",
+        "--im-inertia",
+        "reflected"
+      ],
+      "shape": [
+        1601,
+        59
+      ],
+      "max_delta": 0.0
+    }
+  ],
+  "demos": [
+    {
+      "dynamic": 1195,
+      "peaks": [
+        {
+          "t": 0.8,
+          "nm": -0.06293515683160983,
+          "rms": 0.03171304974074713
+        },
+        {
+          "t": 1.5,
+          "nm": -5.650394246007542,
+          "rms": 4.783668650916662
+        },
+        {
+          "t": 5.59,
+          "nm": -4.250928478038484,
+          "rms": 4.082835313909709
+        },
+        {
+          "t": 10.16,
+          "nm": -1.1552044883429395,
+          "rms": 0.9472398462036669
+        },
+        {
+          "t": 2.09,
+          "nm": -0.05682950872441196,
+          "rms": 0.04051229706436627
+        },
+        {
+          "t": 6.75,
+          "nm": 0.039287716771877215,
+          "rms": 0.020343173477786913
+        }
+      ]
+    },
+    {
+      "dynamic": 1195,
+      "peaks": [
+        {
+          "t": 0.79,
+          "nm": -0.07461168964954969,
+          "rms": 0.037800182906608
+        },
+        {
+          "t": 1.56,
+          "nm": -6.580804459897543,
+          "rms": 5.639966534122815
+        },
+        {
+          "t": 9.91,
+          "nm": -5.095730082488593,
+          "rms": 4.867852456740804
+        },
+        {
+          "t": 10.12,
+          "nm": -1.5333192770166844,
+          "rms": 1.2374627395193514
+        },
+        {
+          "t": 1.97,
+          "nm": -0.11284213944739646,
+          "rms": 0.06696407989607579
+        },
+        {
+          "t": 6.75,
+          "nm": 0.11004083880006504,
+          "rms": 0.0646249807994651
+        }
+      ]
+    }
+  ],
+  "sha256": {
+    "app\\src\\loadModule.ts": "10eead433305d9218c75f37da7b1b1c8ca8db0fab5b6bb9f84c6446347b4c344",
+    "app\\src\\loadRig.ts": "9dac60996e0e1e69a57a657d5bdd65b271244903055893cdfe653352c9e2cb3a",
+    "native\\loads.hpp": "7b3d11dd21c9b13c27b96519d5312776af915c40a7c014395a3b98f6feaa1f7d",
+    "assets\\mass-groups.json": "055c72876b31137514513f177e8c205c64ea61001f1c560b21ed807b4e703be9",
+    "app\\src\\tool.ts": "1a9f77daa585bc2f887e6647c7c81c24319376ee81ff04d05821342ce5b73f1c",
+    "assets\\tool-audit.json": "e16da0a8ffa9d2696e40a9d16a039dae8eff0778c852dd46819b4a4bfb928c9b",
+    "app\\src\\geometry.ts": "70f2a3a3409d1e5b943ba55ef69551b5e3dd69ad05b937f3d3948b2072f6b778"
+  }
+}

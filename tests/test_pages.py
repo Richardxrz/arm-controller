@@ -53,3 +53,17 @@ class PagesTest(unittest.TestCase):
             pages.build_site()
         self.assertFalse((self.out / "index.html").exists())
         self.assertEqual(unexpected.read_bytes(), b"local")
+
+    def test_installers_and_release(self) -> None:
+        pages.build_site()
+        home = (self.out / "index.html").read_text(encoding="utf-8")
+        root = "https://github.com/Richardxrz/arm-controller/releases/latest"
+        self.assertIn(f'href="{root}"', home)
+        for asset in ("Relay-Setup-x64.exe", "Relay-Mac.zip", "Relay-Windows-x64.zip",
+                      "Relay-Offline.html", "SHA256SUMS.txt"):
+            self.assertIn(f'href="{root}/download/{asset}"', home)
+        self.assertNotIn("archive/refs/heads", home)
+        photo = "asset/relay-0.18.0.jpg"
+        self.assertIn(f'src="{photo}"', home)
+        self.assertTrue((self.out / photo).is_file())
+        self.assertIn("新版 Relay 0.18.0", (self.out / "demo/index.html").read_text(encoding="utf-8"))

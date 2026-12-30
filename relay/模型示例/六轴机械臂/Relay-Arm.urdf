@@ -1,12 +1,17 @@
 <?xml version='1.0' encoding='utf-8'?>
-<robot name="relay-preview-with-motors">
-  <!-- Offline preview only. Approximate motor masses. Missing link inertias. No collision geometry. -->
+<robot name="Relay-arm2-empty">
+  <!-- Estimated rigid body parameters. Visuals only. No controller, contacts or actuator model. -->
   <link name="base">
     <visual>
       <geometry>
         <mesh filename="base.stl" />
       </geometry>
     </visual>
+    <inertial>
+      <origin xyz="0 0.0397 -0.061" rpy="0 0 0" />
+      <mass value="0.0406863" />
+      <inertia ixx="1.5921188778636e-05" ixy="0" ixz="0" iyy="1.0156691137734e-05" iyz="0" izz="2.562721811442e-05" />
+    </inertial>
   </link>
   <link name="J0">
     <visual>
@@ -23,6 +28,11 @@
         <color rgba="0.59 0.65 0.72 1" />
       </material>
     </visual>
+    <inertial>
+      <origin xyz="-0.0042325642726854 0.019843073157131 0.057841483513408" rpy="0 0 0" />
+      <mass value="0.33663756" />
+      <inertia ixx="0.00039234801174242" ixy="1.2662577658175e-06" ixz="4.486670538255e-06" iyy="0.00051284457491936" iyz="-2.0995473160428e-05" izz="0.0002962505158463" />
+    </inertial>
   </link>
   <joint name="joint0" type="continuous">
     <parent link="base" />
@@ -45,6 +55,11 @@
         <color rgba="0.59 0.65 0.72 1" />
       </material>
     </visual>
+    <inertial>
+      <origin xyz="-0.083340077243611 -0.0079887761790741 0.22219069493509" rpy="0 0 0" />
+      <mass value="1.00153202" />
+      <inertia ixx="0.0076487463238092" ixy="-6.3464456889181e-05" ixz="0.0018571789874586" iyy="0.0079787737787299" iyz="0.0002095148598284" izz="0.0013977104481834" />
+    </inertial>
   </link>
   <joint name="joint1" type="continuous">
     <parent link="J0" />
@@ -58,6 +73,11 @@
         <mesh filename="J2.stl" />
       </geometry>
     </visual>
+    <inertial>
+      <origin xyz="0.03975 0.0408 0.08675" rpy="0 0 0" />
+      <mass value="0.1540674" />
+      <inertia ixx="0.0005767742263444" ixy="7.22576106e-10" ixz="-0.00036925363647076" iyy="0.00086786638790648" iyz="-3.05629664076e-07" izz="0.00029362198370558" />
+    </inertial>
   </link>
   <joint name="joint2" type="continuous">
     <parent link="J1" />
@@ -80,6 +100,11 @@
         <color rgba="0.59 0.65 0.72 1" />
       </material>
     </visual>
+    <inertial>
+      <origin xyz="0.026543083435862 -0.018216014851013 -0.017028414156293" rpy="0 0 0" />
+      <mass value="0.11592385333333" />
+      <inertia ixx="7.3527640928211e-05" ixy="6.3110313689399e-06" ixz="5.6060382003568e-05" iyy="0.00022815308946094" iyz="7.0645997488268e-06" izz="0.00020397283456611" />
+    </inertial>
   </link>
   <joint name="joint3" type="continuous">
     <parent link="J2" />
@@ -94,7 +119,7 @@
       </geometry>
     </visual>
     <visual name="DM_4340_J4-flange">
-      <origin xyz="0 -0.0025 0" rpy="0 0 0" />
+      <origin xyz="0 0 0" rpy="0 0 0" />
       <geometry>
         <mesh filename="J4-4340-flange.stl" />
       </geometry>
@@ -102,12 +127,17 @@
         <color rgba="0.59 0.65 0.72 1" />
       </material>
     </visual>
+    <inertial>
+      <origin xyz="0.039850365709243 -0.00013696349226495 -0.019606026356777" rpy="0 0 0" />
+      <mass value="0.048718716666667" />
+      <inertia ixx="2.8225147740536e-05" ixy="1.0567575676679e-06" ixz="3.8402344696742e-06" iyy="2.3560867144089e-05" iyz="-5.130384309307e-07" izz="3.4119933794329e-05" />
+    </inertial>
   </link>
   <joint name="joint4" type="continuous">
     <parent link="J3" />
     <child link="J4" />
-    <origin xyz="0.1339000000 0.0075000000 -0.0660000000" />
-    <axis xyz="0 1 0" />
+    <origin xyz="0.071442721782064 0.005 -0.035214485717821" />
+    <axis xyz="0.89695821446408 0 -0.44211532602412" />
   </joint>
   <link name="J5">
     <visual>
@@ -115,12 +145,26 @@
         <mesh filename="J5.stl" />
       </geometry>
     </visual>
+    <visual name="DM_4340_J5-flange">
+      <origin xyz="0 0 0" rpy="0 0 0" />
+      <geometry>
+        <mesh filename="J5-4340-flange.stl" />
+      </geometry>
+      <material name="DM_4340_J5-flange-finish">
+        <color rgba="0.59 0.65 0.72 1" />
+      </material>
+    </visual>
+    <inertial>
+      <origin xyz="0.011198387961684 -0.016907377134009 -0.03346865325898" rpy="0 0 0" />
+      <mass value="0.25302940333333" />
+      <inertia ixx="0.00036386326651165" ixy="7.8549847624847e-05" ixz="-3.8362911753548e-05" iyy="0.000196569102417" iyz="6.0595580076523e-05" izz="0.0003084413913382" />
+    </inertial>
   </link>
   <joint name="joint5" type="continuous">
     <parent link="J4" />
     <child link="J5" />
-    <origin xyz="0.0000000000 0.0000000000 -0.0565000000" />
-    <axis xyz="0 0 1" />
+    <origin xyz="0.062457278217936 0 -0.030785514282179" />
+    <axis xyz="0 1 0" />
   </joint>
   <link name="DM_8009_J0">
     <inertial>
@@ -189,7 +233,7 @@
     <inertial>
       <origin xyz="0 0 0" rpy="0 0 0" />
       <mass value="0.362" />
-      <inertia ixx="0.0001592088066667" iyy="0.00014701725" izz="0.0001592088066667" ixy="0" ixz="0" iyz="0" />
+      <inertia ixx="0.0001494002843461" iyy="0.0001592088066667" izz="0.0001568257723206" ixy="0" ixz="4.834671196098e-06" iyz="0" />
     </inertial>
     <visual name="DM_4340_J4-case">
       <origin xyz="0 0 0" rpy="0 0 0" />
@@ -204,13 +248,13 @@
   <joint name="DM_4340_J4_fixed" type="fixed">
     <parent link="J3" />
     <child link="DM_4340_J4" />
-    <origin xyz="0.1339 0.005 -0.066" rpy="0 0 0" />
+    <origin xyz="0.07144272178206 0.005 -0.03521448571782" rpy="0 0 0" />
   </joint>
   <link name="DM_4340_J5">
     <inertial>
       <origin xyz="0 0 0" rpy="0 0 0" />
       <mass value="0.362" />
-      <inertia ixx="0.0001494002843461" iyy="0.0001592088066667" izz="0.0001568257723206" ixy="0" ixz="4.834671196098e-06" iyz="0" />
+      <inertia ixx="0.0001592088066667" iyy="0.00014701725" izz="0.0001592088066667" ixy="0" ixz="0" iyz="0" />
     </inertial>
     <visual name="DM_4340_J5-case">
       <origin xyz="0 0 0" rpy="0 0 0" />
@@ -221,19 +265,10 @@
         <color rgba="0.22 0.25 0.29 1" />
       </material>
     </visual>
-    <visual name="DM_4340_J5-flange">
-      <origin xyz="0 0 0" rpy="0 0 0" />
-      <geometry>
-        <mesh filename="J5-4340-flange.stl" />
-      </geometry>
-      <material name="DM_4340_J5-flange-finish">
-        <color rgba="0.59 0.65 0.72 1" />
-      </material>
-    </visual>
   </link>
   <joint name="DM_4340_J5_fixed" type="fixed">
-    <parent link="J3" />
+    <parent link="J4" />
     <child link="DM_4340_J5" />
-    <origin xyz="0.07144272178206 0.005 -0.03521448571782" rpy="0 0 0" />
+    <origin xyz="0.06245727821794 0 -0.03078551428218" rpy="0 0 0" />
   </joint>
 </robot>

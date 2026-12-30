@@ -15,7 +15,7 @@ const require=createRequire(join(app,'package.json'))
 const result=await require('esbuild').build({
   platform:'node',format:'cjs',bundle:true,write:false,target:'node22',loader:{'.bin':'dataurl'},
   stdin:{resolveDir:src,loader:'ts',contents:[
-    'export {model, offsets} from "./model.ts"',
+    'export {model, offsets,axisVectors} from "./model.ts"',
     'export {finishes,sheetOpacity} from "./finish.ts"',
     'export {catalogue,mounts,properties,floorZ,bracket} from "./motors.ts"',
     'export {clipDemo,home} from "./signal.ts"',
@@ -25,7 +25,7 @@ const result=await require('esbuild').build({
 // Only the bundled, local project modules above are executed. No user data is code.
 const compiled={exports:{}}
 new Function('module','exports','require',result.outputFiles[0].text)(compiled,compiled.exports,require)
-const {model,offsets,finishes,sheetOpacity,catalogue,mounts,properties,floorZ,bracket,clipDemo,home,T}=compiled.exports
+const {model,offsets,axisVectors,finishes,sheetOpacity,catalogue,mounts,properties,floorZ,clipDemo,home,T}=compiled.exports
 const arm=model(),frames=clipDemo().filter((f,k)=>k%4===0)
 const sha=b=>createHash('sha256').update(b).digest('hex')
 const basename='Relay-Arm'
@@ -66,16 +66,15 @@ function stl(part){
 for(const m of mounts){
   const i=m.joint,{kg,axial,transverse}=properties(m)
   const [body,flange]=arm.parts.filter(part=>part.userData.drive===i)
-  const remote=i===5
-  const axisVector=remote?[...bracket.direction]:m.axis==='Z'?[0,0,1]:[0,1,0]
-  const center=remote?[0,0,0]:axisVector.map(x=>x*m.offset*.001)
+  const axisVector=axisVectors[i]
+  const center=axisVector.map(x=>x*m.offset*.001)
   const local=body.position.toArray().map(x=>x*.001)
   const diag=axisVector.map(q=>transverse+(axial-transverse)*q*q)
   const xz=axisVector[0]*axisVector[2]*(axial-transverse)
   metadata.mounts.push({
     id:'J'+i,sku:m.sku,axis:m.axis,longitudinalOffset_mm:m.offset,outputFace:m.face,
-    placement:m.note,provisional:true,statorParent:remote?'J3':i===0?'base':'J'+(i-1),
-    remote,axisInParent:axisVector,inertiaXZ_kg_m2:xz,flangeParent:remote?'DM_4340_J5':'J'+i,
+    placement:m.note,provisional:true,statorParent:i===0?'base':'J'+(i-1),
+    remote:false,axisInParent:axisVector,inertiaXZ_kg_m2:xz,flangeParent:'J'+i,
     bodyCenterInParent_m:local,flangeCenterInChild_m:center,bodyMesh:stl(body),flangeMesh:stl(flange),
     mass_kg:kg,axial_kg_m2:axial,transverse_kg_m2:transverse,inertiaAtCenter_kg_m2:diag
   })
@@ -150,7 +149,7 @@ const motion={name:'Relay · 六轴离线演示',samplers:[],channels:[]}
 for(const [i,pivot] of arm.pivots.entries()){
   const v=new Float32Array(4*frames.length)
   const q=new T.Quaternion(),axis=new T.Vector3(0,1,0)
-  if(i===0||i===5)axis.set(0,0,1)
+  axis.fromArray(axisVectors[i])
   frames.forEach((f,k)=>q.setFromAxisAngle(axis,f.v[i]*Math.PI/180).toArray(v,4*k))
   const index=motion.samplers.push({input:timeline,output:data(v,'VEC4',4),interpolation:'LINEAR'})-1
   motion.channels.push({sampler:index,target:{node:byObject.get(pivot),path:'rotation'}})

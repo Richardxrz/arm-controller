@@ -1,35 +1,40 @@
-# 机械臂客户端 · Relay 0.17.0
+# Relay 0.18.0 · 六轴机械臂工作台
 
-**[打开 Relay 工作台](https://richardxrz.github.io/arm-controller/relay/)** · [六轴负载对照](https://richardxrz.github.io/arm-controller/relay/compare/) · [原版在线演示](https://richardxrz.github.io/arm-controller/demo/) · [下载 main 源码和模型](https://github.com/Richardxrz/arm-controller/archive/refs/heads/main.zip)
+**[下载 Windows 安装包](https://github.com/Richardxrz/arm-controller/releases/latest/download/Relay-Setup-x64.exe)**　·　**[直接在线使用](https://richardxrz.github.io/arm-controller/relay/)**　·　[所有版本与下载](https://github.com/Richardxrz/arm-controller/releases)　·　[原版演示](https://richardxrz.github.io/arm-controller/demo/)
 
-在浏览器中用键鼠操作六轴机械臂，导入 URDF 或 STEP 模型，回放动作，比较各关节的重力矩和运动负载。在线演示只使用模拟或导入的数据，不连接实物。
+用键盘和鼠标操作六轴模型，导入 URDF、STL 或 STEP，回放动作并比较各关节的负载。普通用户只需选下表中的一个文件，无需下载源码或安装开发工具。
 
-[![打开 Relay 0.17.0，查看偏心载荷下的机械臂姿态与六轴扭矩曲线](pages/asset/relay-0.17.0.jpg)](https://richardxrz.github.io/arm-controller/relay/)
+| 适用场景 | 下载 | 使用方法 |
+| --- | --- | --- |
+| **Windows 10 / 11 x64** | **[下载安装程序](https://github.com/Richardxrz/arm-controller/releases/latest/download/Relay-Setup-x64.exe)** | 运行安装向导，选择安装目录。完成后从开始菜单打开「Relay 机械臂工作台」 |
+| Windows 免安装 | [便携 ZIP](https://github.com/Richardxrz/arm-controller/releases/latest/download/Relay-Windows-x64.zip) | 完整解压后双击 `Windows/Relay.exe`，保留同目录的运行库 |
+| macOS | [Mac 离线包](https://github.com/Richardxrz/arm-controller/releases/latest/download/Relay-Mac.zip) | 解压后双击 `Relay.html`，用浏览器打开。另附 Qt 本机构建文件 |
+| 只想下载一个小文件 | [单文件离线版](https://github.com/Richardxrz/arm-controller/releases/latest/download/Relay-Offline.html) | 保存到电脑后用浏览器打开，已内置 STEP 解析器，可断网使用 |
 
-## Relay 0.17.0 离线工作台
+本版安装程序仅为当前用户安装，可选择 D 盘。Windows 桌面文件未做代码签名，Mac 包采用浏览器入口，尚未在 Mac 实机验证原生窗口。可对照 [SHA-256 校验值](https://github.com/Richardxrz/arm-controller/releases/latest/download/SHA256SUMS.txt) 核验下载。浏览器或系统限制运行时，可使用[在线工作台](https://richardxrz.github.io/arm-controller/relay/)。
 
-Windows 和 Mac 都可以从 `main` 下载并完整解压 ZIP，双击 `relay/Relay.html`。保留整个 `relay` 文件夹，以便导入 STEP 和打开示例。桌面端使用 Qt 6 和 C++，见 [Relay 开发与复测](relay/README.md#开发与复测)。
+[![Relay 0.18.0 工作台中的六轴机械臂与末端模型](pages/asset/relay-0.18.0.jpg)](https://richardxrz.github.io/arm-controller/relay/)
 
-| 想试什么 | 怎么做 |
-| --- | --- |
-| [操作机械臂](relay/键鼠与模型库.md) | 依次选择「输入映射」→「六轴键盘」→「应用映射」。按住 D 让底座旋转，松开停住，按 A 反向。 |
-| [比较电机负载](relay/电机负载说明.md) | 打开[对照页](https://richardxrz.github.io/arm-controller/relay/compare/)，选 J1，在收臂和伸臂间切换，观察同一件 250 g 载荷对肩部扭矩的影响。 |
-| [导入模型](relay/模型示例) | 在模型库选择 STEP，或同时选择 URDF 和与它配套的网格文件。 |
-| [连接本机串口](#本机启动) | 启动原版客户端，确认模拟界面可以使用，再按设备说明选择端口。 |
+## 第一次使用
 
-负载为内置机械臂模型的估算结果。零件质量、重心和传动参数还需实测校准，不能据此确定实物承载上限。
+1. 在「模型库」选择「已挂载 5.0」。J4 为前臂双板间的纵向 4340，J5 为靠近 M2006 的横向 4340。可对照[腕部标记图](relay/检查图/腕部关节与打印接口.jpg)。
+2. 点工作台右侧关节面板底部的载荷质量，查看顶部打印件、材质、质心和惯量。预览保留三种朝向。
+3. 到「负载 → 负载分析 → 计算公式」逐轴查看扭矩，也可打开[空载与挂载对照](https://richardxrz.github.io/arm-controller/relay/compare/)。
+4. 「输入映射 → 六轴键盘 → 应用映射」可试用键盘操作。按住 A 或 D，观察 J0 与曲线。
+
+[使用说明](relay/使用说明.md) · [键鼠与模型库](relay/键鼠与模型库.md) · [负载公式](relay/负载公式与校核.md) · [校核结果](relay/验证/复核结果.md) · [源码与构建](relay/README.md#开发与复测)
+
+Relay 使用模拟或导入的数据。质量和力矩是离线估算，未对实机标定。连接串口请使用下面的原版客户端。
 
 ### 同步团队更新
 
-新版位于 [main 的 relay 目录](https://github.com/Richardxrz/arm-controller/tree/main/relay)。如果本机只看到旧版，先检查 `git status` 并保存本地改动，确认 `origin` 指向本仓库后运行以下命令。
+开发者可在 [main 的 relay 目录](https://github.com/Richardxrz/arm-controller/tree/main/relay)查看工程，或下载[本版固定源码](https://github.com/Richardxrz/arm-controller/archive/refs/tags/relay-v0.18.0.zip)。已有仓库副本时先检查 `git status` 并保存本地改动，确认 `origin` 指向本仓库后执行以下命令。
 
 ```sh
 git fetch origin
 git switch main
 git pull --ff-only origin main
 ```
-
-网页预览和源码下载无需登录。需要 Windows 桌面程序、Mac 包或演示视频的团队成员，请使用有仓库写入权限的账号登录 [Releases](https://github.com/Richardxrz/arm-controller/releases)，查看 Relay 0.17.0 草稿。
 
 ## 本机启动
 

@@ -1,0 +1,37 @@
+{
+  "model": "relay-arm2-load-v2",
+  "step": "d5fa7feefc7a54e820d2827ce4d75686bb32ad497b25df2cd8c4311390f60430",
+  "settings": {
+    "tool": {
+      "enabled": true,
+      "shift": [
+        0,
+        0,
+        0
+      ],
+      "yaw": -90,
+      "weighed": 0,
+      "rotorFraction": 35,
+      "mass": {},
+      "stock": {}
+    },
+    "imRated": 0,
+    "imMode": "table",
+    "payload": 0,
+    "centre": [
+      0,
+      0,
+      -60
+    ],
+    "radius": 0,
+    "ratio": 1,
+    "dynamic": true,
+    "plate": 4,
+    "glass": 1.85,
+    "aluminium": 2.7,
+    "polymer": 1.24,
+    "fill": 50,
+    "grams": {},
+    "kind": {}
+  }
+}

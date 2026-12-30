@@ -122,15 +122,15 @@ footer{padding-top:14px;line-height:1.7}
  <div class="controls">
   <div class="plan"><div class="row"><b class="a" id="name0"></b><button id="read0">导入 A 参数</button></div><p id="desc0"></p></div>
   <div class="plan"><div class="row"><b class="b" id="name1"></b><button id="read1">导入 B 参数</button></div><p id="desc1"></p></div>
-  <div class="mass"><div class="line"><label for="mass">试调 B 外载</label><output for="mass" id="massOut"></output></div><input type="range" id="mass" min="0" max="1000" step="1" value="250"></div>
+  <div class="mass"><div class="line"><label for="mass">试调 B 外载</label><output for="mass" id="massOut"></output></div><input type="range" id="mass" min="0" max="2500" step="0.01" value="1230.91"></div>
  </div>
  <p id="feedback" role="status" hidden></p>
 </section>
 <details id="differences"><summary>参数差异与估算范围</summary><div id="diff"></div>
-<p class="details">导入工作台的七列动作 CSV 和「末端载荷」导出的参数 JSON。两套参数都按本页上方选定的计算方式处理。重心坐标以 J5 为原点，单位 mm。试调只修改 B 的外载质量，重心与半径保持不变。文件只在当前页面读取，离开后恢复示例。对照 CSV 每轴有角度、A、B 和带符号的差值四列。要重新载入动作，请保留原始动作和参数。</p>
+<p class="details">导入工作台的七列动作 CSV 和「末端载荷」导出的参数 JSON。两套参数都按本页上方选定的计算方式处理。重心坐标以 J5 为原点，单位 mm。默认 A 为空载，B 为带上部打印接口的发射机构 5.0。试调 B 时保留质心，按质量同比缩放质心惯量。滑到 0 为临时空载。文件只在当前页面读取，离开后恢复示例。对照 CSV 每轴有角度、A、B 和带符号的差值四列。要重新载入动作，请保留原始动作和参数。</p>
 <p class="details">角度跳变或样本不足时只显示重力。整段峰值按每帧可估算的合计值取最大绝对值，缺失运动项可能漏掉峰值。J2 的 IM6014 按同向 31.7、反向 34.4 N·m 参考，静止或方向未知时取 31.7。J5 按 4340 输出端计算，M2006 只计随动质量。</p></details>
 </main>
-<footer>读数为电机减速器输出端所需的扭矩。差值按未舍入数值计算。正负号表示方向，占比以参考峰值为基准。未计摩擦、线束、转子惯量及接触力，不能据此判定实机承载能力。</footer>
+<footer>读数为电机减速器输出端所需的扭矩。差值按未舍入数值计算。正负号表示方向，占比以参考峰值为基准。仅 J2 可单列电机等效惯量。未计摩擦、线束和接触力，不能据此判定实机承载能力。</footer>
 <noscript>需在浏览器中启用 JavaScript 才能查看动态对照。</noscript>
 <input type="file" hidden id="picker" aria-label="选择对照文件">
 </div>

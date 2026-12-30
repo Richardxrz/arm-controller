@@ -1,17 +1,21 @@
 import {useLayoutEffect,useMemo,useRef,useState,type CSSProperties} from 'react'
-import {ArrowUpRight,ChartNoAxesCombined,Check,Download,Gauge,Layers3,RotateCcw,Scale,SlidersHorizontal,Weight,X} from 'lucide-react'
+import {ArrowUpRight,ChartNoAxesCombined,Check,Calculator,Download,Gauge,Layers3,RotateCcw,Scale,SlidersHorizontal,Weight,X} from 'lucide-react'
 import {bus} from './engine.ts'
 import {saveCSV,saveProfile} from './bridge.ts'
 import {IconBtn,tint} from './ui.tsx'
 import {joints,palette,type Frame} from './signal.ts'
 import {partData} from './partData.ts'
 import {axes,im6014,motorNames} from './motors.ts'
-import {importProfile,exportProfile,categorySums,defaults,keys,massOf,materials,schema,valid,type Material,type Settings} from './loadRig.ts'
+import {importProfile,exportProfile,categorySums,initialSetup,keys,massOf,materials,type Material,type Settings} from './loadRig.ts'
 import {type LoadRow,LoadStudy,loadCSV,percentages,reasons,summary,supported} from './loads.ts'
 import plates from './plates.webp?inline'
+import {withoutPayload} from './tool.ts'
+import {Field,ToolPane,IMSettings} from './ToolPane.tsx'
+import {Formula} from './Formula.tsx'
+import './tool.css'
 
-export type View='compare'|'detail'|'moments'|'model'|'mass'
-const tabs=[['detail','扭矩分解',Gauge],['compare','姿态对比',SlidersHorizontal],['moments','动作峰值',ChartNoAxesCombined],['model','末端载荷',Weight],['mass','零件质量',Layers3]] as const
+export type View='compare'|'detail'|'moments'|'model'|'mass'|'formula'
+const tabs=[['detail','扭矩分解',Gauge],['formula','计算公式',Calculator],['compare','姿态对比',SlidersHorizontal],['moments','动作峰值',ChartNoAxesCombined],['model','末端载荷',Weight],['mass','零件质量',Layers3]] as const
 const seconds=(t:number)=>t.toFixed(3)+' s'
 function fmt(x:number,n=3){
   if(Math.abs(x)<.0000005)return '0'
@@ -46,32 +50,16 @@ export function LoadValue({row,i,onClick}:{row:LoadRow;i:number;onClick:()=>void
       <span className="load-pct">{pct(peakPct)}<i><b style={{width:Math.min(100,peakPct)+'%'}}/></i></span>
   </button>
 }
-export function LoadFoot({row,settings,open}:{row:LoadRow;settings:Settings;open:(v:View)=>void}){
+export function LoadFoot({row,grams,open}:{row:LoadRow;grams:number;open:(v:View)=>void}){
   return <div className="load-foot">
     <button onClick={()=>open('detail')} title={status(row)+'。百分比为参考峰值占比，非持续能力。'}>
       <i className={'dot '+(row.mode===1?'live':'')}/>{row.mode>1?'仅重力':reasons[row.mode]}估算 · 峰值占比</button>
-    <button onClick={()=>open('model')} aria-label="设置末端载荷"><Weight size={12}/>{settings.payload} g</button>
+    <button onClick={()=>open('model')} aria-label="设置末端载荷"><Weight size={12}/>{+grams.toFixed(1)} g</button>
   </div>
 }
 
-interface FieldProps{
-  label:string; value:number; unit:string; prop:keyof typeof schema; change:(v:number)=>void
-}
-function Field({label,value,unit,prop,change}:FieldProps){
-  const ref=useRef<HTMLInputElement>(null)
-  useLayoutEffect(()=>{
-    const el=ref.current!
-    if(document.activeElement!==el || el.valueAsNumber!==value)el.value=String(value)
-  },[value])
-  return <label className="mass-input">{label}<span><input ref={ref} aria-label={label} type="number" inputMode="decimal" required
-    min={schema[prop][0]} max={schema[prop][1]} step="any" defaultValue={value}
-    onChange={e=>{const x=e.target.valueAsNumber;if(valid(x,prop))change(x)}}
-    onBlur={e=>{if(!valid(e.target.valueAsNumber,prop))e.target.value=String(value)}}
-    onKeyDown={e=>{if(e.key==='Enter')e.currentTarget.blur()}}/><small>{unit}</small></span></label>
-}
-
 type SettingsPane={s:Settings;update:(v:Partial<Settings>)=>void}
-function Payload({s,update}:SettingsPane){
+function Payload({s,update,valid}:SettingsPane & {valid:boolean}){
   const file=useRef<HTMLInputElement>(null)
   const [message,report]=useState('')
   const load=async(f:File)=>{
@@ -81,7 +69,16 @@ function Payload({s,update}:SettingsPane){
       report('已读入参数，点击「应用参数」后生效。')
     }catch(e){report(e instanceof Error?e.message:'读取失败，原参数已保留。')}
   }
-  return <><div className="load-layout">
+  const manual=(v:Partial<Settings>)=>update({...v,tool:{...s.tool,enabled:false}})
+  return <>
+    <div className="load-chips tool-modes">
+      <button aria-pressed={s.tool.enabled} onClick={()=>update({tool:{...s.tool,enabled:true}})}>发射机构 5.0</button>
+      <button aria-pressed={!s.tool.enabled} onClick={()=>manual({})}>自定义外载</button>
+      <button onClick={()=>manual({payload:0,radius:0,centre:[0,0,-60]})}>清空外载</button>
+      <button onClick={()=>manual({payload:250,centre:[40,0,-80],radius:25})}>试算 250 g 偏心件</button>
+      <small>{s.tool.enabled?'STEP · 刚性随动':s.payload?'手动质量与重心':'空载'}</small>
+    </div>
+    {s.tool.enabled?<ToolPane s={s} update={update}/>:<>
     <section className="load-sheet">
       <h3>外载与重心</h3>
       <p>用 J5 轴心作原点，填写工具和物体的合并质量及重心。坐标随末端一起旋转。</p>
@@ -91,19 +88,18 @@ function Payload({s,update}:SettingsPane){
       </div>
       <div className="mass-trio">{['X','Y','Z'].map((axis,i)=><Field key={axis} label={'重心 '+axis} prop="coordinate" unit="mm"
         value={s.centre[i]} change={n=>update({centre:s.centre.map((v,j)=>i===j?n:v)})}/>)}</div>
-      <div className="load-chips">
-        <button onClick={()=>update({payload:0,centre:[0,0,-60],radius:0})}>清空外载</button>
-        <button onClick={()=>update({payload:250,centre:[40,0,-80],radius:25})}>试算 250 g 偏心件</button>
-      </div>
       <p>半径为 0 时按质点计算。偏心件有助于观察 J5 随角度改变的重力矩。</p>
     </section>
+    </>}
+    <div className="load-layout tool-options">
+    <IMSettings s={s} update={update}/>
     <section className="load-sheet">
       <h3>计算方式</h3>
       <div className="load-chips">{[true,false].map(v=><button key={String(v)} aria-pressed={s.dynamic===v} onClick={()=>update({dynamic:v})}>{v?'重力 + 运动':'只看重力'}</button>)}</div>
       <p>按原始时间拟合速度和加速度，回放倍速不改变扭矩。遇到跳变或采样不足，暂时只显示重力项。</p>
       <Field label="J5 外部传动比" value={s.ratio} prop="ratio" change={ratio=>update({ratio})} unit="∶ 1"/>
       <p>填电机输出转速与关节转速之比。暂按理想传动，不含摩擦与传动损耗。电机内置减速比已体现在输出端参数中。</p>
-      <p>J5 的 4340 随前臂 J3 运动。M2006 只在 J4 上计重。</p>
+      <p>J4 绕前臂纵轴转动，J5 横向俯仰。M2006 随 J5 计重。</p>
     </section>
   </div>
     <div className="compare-tools profile-actions">
@@ -111,7 +107,7 @@ function Payload({s,update}:SettingsPane){
       <input ref={file} type="file" aria-label="选择负载参数文件" accept=".json,application/json" hidden
         onChange={e=>{const f=e.currentTarget.files?.[0];e.currentTarget.value='';if(f)void load(f)}}/>
       <button onClick={()=>file.current?.click()}>导入参数</button>
-      <button onClick={()=>saveProfile(exportProfile(s))}>导出参数</button>
+      <button disabled={!valid} onClick={()=>saveProfile(exportProfile(s))}>导出参数</button>
     </div>
   </>
 }
@@ -176,7 +172,7 @@ function Mass({s,update}:SettingsPane){
     <p>等效实心率包含外壳、顶底层和内部填充。分组按随动关系划分，另计两台 8009、三台 4340。隐藏电机外形不改变质量。</p>
   </>
 }
-function Detail({row,axis,select,baseline}:{row:LoadRow;axis:number;select:(k:number)=>void;baseline:LoadRow}){
+function Detail({row,axis,select,baseline,open}:{open:(view:View)=>void;row:LoadRow;axis:number;select:(k:number)=>void;baseline:LoadRow}){
   const i=axis,ref=percentages(row,i)
   return <>
     <div className="load-table" aria-label="六轴扭矩分解">
@@ -188,7 +184,7 @@ function Detail({row,axis,select,baseline}:{row:LoadRow;axis:number;select:(k:nu
           <span>{fmt(row.hold[j])}</span>
           <span>{row.mode===1?fmt(row.extra[j]):'—'}</span>
           <strong>{fmt(row.v[j])}</strong>
-          <span className={(p.ratedPct??0)>=100?'above':''}>{p.ratedPct==null?'未列出':pct(p.ratedPct)}</span>
+          <span className={(p.ratedPct??0)>=100?'above':''}>{p.ratedPct==null?'待标定':(j===2?'自填 ':'')+pct(p.ratedPct)}</span>
           <span className={p.peakPct>=100?'above':''}>{pct(p.peakPct)}</span>
         </button>
       })}
@@ -200,11 +196,16 @@ function Detail({row,axis,select,baseline}:{row:LoadRow;axis:number;select:(k:nu
       <div><small>峰值参考</small><strong>{ref.peak} N·m</strong></div>
     </div>
     <p>{i===2?
-      '宇树 IM6014 官方表未列持续额定扭矩。同向峰值 31.7、反向 34.4 N·m。'+(ref.peak===im6014.opposite?'本帧反向。':Math.abs(row.speed[i])<=.001?'近静止或方向未知，用较小值参考。':'本帧同向。'):
-      i===5?'J5 的 4340 位于双板之间，按设定的外部传动比折算。轴线上没有偏心负载时，重力矩可接近 0。':
+      (ref.rated?'J2 使用自填额定扭矩 '+ref.rated+' N·m。':'宇树 IM6014 官方表未列持续额定扭矩。')+'同向峰值 31.7、反向 34.4 N·m。'+(ref.peak===im6014.opposite?'本帧反向。':Math.abs(row.speed[i])<=.001?'近静止或方向未知，用较小值参考。':'本帧同向。'):
+      i===4?'J4 是双板之间的纵向 4340，驱动腕座和整个 J5 组件滚转。':
+      i===5?'J5 是靠近 M2006 的横向 4340，负载按外部传动比折算。M2006 只计随动质量与惯量。':
       i===0?'底座旋转轴与重力平行，静止时重力矩为 0。加速或制动时仍会产生扭矩。':
       '达妙系列采用 2EC 手册值，实际版本待核。额定 '+ref.rated+' N·m。'}
       正负号按预览轴向。外载贡献已包含在合计中。</p>
+    <div className="load-chips">
+      <button onClick={()=>open('formula')}>查看 J{i} 公式与代入值</button>
+      <button onClick={()=>{open('model');if(i===2)requestAnimationFrame(()=>document.querySelector('.im-settings')?.scrollIntoView({block:'center'}))}}>{i===2?'设置 J2 额定值与惯量':'查看载荷与惯量'}</button>
+    </div>
   </>
 }
 // A reference stores only angles. Re-evaluate both poses against identical mass assumptions.
@@ -279,9 +280,11 @@ export function LoadDialog({start,axis,row,study,clip,close,select,seek}:{
   const update=(change:Partial<Settings>)=>{confirm(false);edit(old=>({...old,...change}))}
   const preview=useMemo(()=>new LoadStudy(draft),[draft])
   const sample=preview.row(frames,index)
-  const base=useMemo(()=>draft.payload?new LoadStudy({...draft,payload:0}):preview,[draft,preview])
+  const base=useMemo(()=>preview.rig.tool.grams?new LoadStudy(withoutPayload(draft)):preview,[draft,preview])
   const dirty=study.settings!==draft
   const total=preview.rig.total
+  const grams=preview.rig.tool.grams
+  const valid=!draft.tool.enabled||(grams>0&&grams<=50000)
   const save=()=>{
     if(dirty&&!bus.configureLoad(draft))bus.toast('已在本次会话应用，当前环境不支持保存设置',true)
     if(pending!==null)seek?.(pending)
@@ -310,28 +313,30 @@ export function LoadDialog({start,axis,row,study,clip,close,select,seek}:{
         <IconBtn label="关闭负载分析" icon={X} onClick={close}/>
       </header>
       <div className="load-views" role="group" aria-label="负载分析视图">
-        {tabs.map(([key,label,Icon])=><button key={key} aria-pressed={view===key}
+        {tabs.map(([key,label,Icon])=><button key={key} data-view={key} aria-pressed={view===key}
           onClick={()=>{open(key);confirm(false)}}><Icon size={15}/>{label}</button>)}
       </div>
       <div className="load-content">
         <div className="load-stats">
           <div><small>总质量估算</small><strong>{total.toFixed(3)} kg</strong></div>
           <div><small>随动质量</small><strong>{preview.rig.moving.toFixed(3)} kg</strong></div>
-          <button onClick={()=>open('model')}><small>已含外载</small><strong>{draft.payload} g</strong></button>
+          <button onClick={()=>open('model')}><small>{draft.tool.enabled?"发射机构 5.0":"已含外载"}</small><strong>{+grams.toFixed(1)} g</strong></button>
           <div><small>J{axis} {view==='compare'?'重力矩':'输出扭矩'}</small><strong>{fmt(view==='compare'?sample.hold[axis]:sample.v[axis])} N·m</strong></div>
         </div>
-        {view==='detail'&&<Detail row={sample} axis={axis} select={select} baseline={base.row(frames,index)}/>}
+        {!valid&&<p role="alert" className="tool-invalid">装配总质量需大于 0 且不超过 50 kg。请修正参数或清空外载。</p>}
+        {view==='formula'&&<Formula s={draft} frame={frames[index]} row={sample} i={axis} select={select}/>}
+        {view==='detail'&&<Detail row={sample} open={open} axis={axis} select={select} baseline={base.row(frames,index)}/>}
         {view==='compare'&&<Compare frame={frames[index]} settings={draft} axis={axis} select={select}/>}
         {view==='moments'&&<Peaks rows={preview.series(frames)} clip={!!clip} pick={pick}/>}
-        {view==='model'&&<Payload s={draft} update={update}/>}
+        {view==='model'&&<Payload s={draft} update={update} valid={valid}/>}
         {view==='mass'&&<Mass s={draft} update={update}/>}
-        <p className="load-warning">离线模型估算 · 未计转子惯量、线缆、摩擦、接触力与传动间隙。不可作为实机承载限值。</p>
+        <p className="load-warning">离线估算 · {draft.dynamic&&draft.imMode!=='off'?'仅 J2 单列电机惯量。 ':'未加电机转子项。 '}未计线缆、摩擦、接触力与传动间隙。不可作为实机承载限值。</p>
       </div>
       <footer>
-        <button className="load-reset" onClick={()=>{if(!restore){confirm(true);return}edit(defaults());confirm(false)}}><RotateCcw size={14}/>{restore?'确认重置全部参数':'重置参数'}</button>
-        <button className="secondary" title={dirty?'按当前试算参数导出':'导出当前片段的扭矩估算'}
+        <button className="load-reset" onClick={()=>{if(!restore){confirm(true);return}edit(initialSetup());confirm(false)}}><RotateCcw size={14}/>{restore?'确认重置全部参数':'重置参数'}</button>
+        <button className="secondary" disabled={!valid} title={dirty?'按当前试算参数导出':'导出当前片段的扭矩估算'}
           onClick={()=>saveCSV(loadCSV(frames,preview),true)}><Download size={14}/>导出负载 CSV</button>
-        <button className="primary" onClick={save}><Check size={15}/>{dirty?(pending==null?'应用参数':'应用并跳转'):'完成'}</button>
+        <button className="primary" disabled={!valid} onClick={save}><Check size={15}/>{dirty?(pending==null?'应用参数':'应用并跳转'):'完成'}</button>
       </footer>
     </div>
   </dialog>

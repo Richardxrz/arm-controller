@@ -274,7 +274,7 @@ export function addShell(frame:T.Group,pivots:T.Group[],parts:T.Mesh[],materials
       pivot(b,[0,53,44,32][i],[0,51,39,31][i],i===1?'flower':i===2?'band':'lens',i!==1)
     })
   }
-  add('Sakura_J4',4,pivots[4],b=>{
+  add('Sakura_J5',5,pivots[5],b=>{
     b.place(rotX(pi/2),()=>{
       b.disc(plum,26,-56,-23)
       b.disc(pearl,30,-50,-36,30)
@@ -283,6 +283,6 @@ export function addShell(frame:T.Group,pivots:T.Group[],parts:T.Mesh[],materials
     })
     pivot(b,30,26,'flower',false)
   })
-  add('Sakura_J5',5,pivots[5],terminal)
+  add('Sakura_Port',5,pivots[5],terminal).position.set(0,2.5,-56.5)
   for(const p of parts)if(p.userData.shell!==undefined)p.visible=false
 }

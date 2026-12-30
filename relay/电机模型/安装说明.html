@@ -1,0 +1,84 @@
+<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="referrer" content="no-referrer"><title>机械臂电机装配与估算 · Relay 0.18.0</title><style>
+*{box-sizing:border-box}
+:root{color-scheme:light;--line:#e8dee3;--base:#2b2630;--muted:#665e6a;--rose:#972959;--pink:#f9e8ef;--bg:#fbf9fb}
+body{margin:0;color:var(--base);font:16px/1.78 -apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif;font-variant-numeric:tabular-nums;background:radial-gradient(ellipse 90vw 59vh at 86% -19%,#fae2ec,transparent),var(--bg);overflow-wrap:anywhere}
+a{color:var(--rose);text-decoration:underline;text-decoration-color:#dcb8c9;text-underline-offset:4px}
+a:hover{text-decoration-color:currentColor}
+:focus-visible{outline:3px solid #b84178;outline-offset:4px}
+header{display:flex;align-items:center;justify-content:space-between;gap:14px;border-bottom:1px solid var(--line);padding:19px 0;flex-wrap:wrap}
+header a{text-decoration:none;color:inherit}header strong{font:italic 800 27px Arial;letter-spacing:-1.3px;margin-right:12px}
+small,footer,figcaption{color:var(--muted);font-size:14px}
+nav{display:flex;align-items:center;gap:23px;flex-wrap:wrap}
+nav a{font-weight:550;color:#524955;font-size:15px;text-decoration:none}
+nav a:hover{color:var(--rose);text-decoration:underline}
+nav a.cta,a.cta{display:inline-block;text-decoration:none;background:#2c2630;border-radius:28px;padding:10px 21px;font-weight:600;color:white;font-size:15px}
+a.cta:hover{background:#85234e}
+main,footer,header{width:min(1192px,90%);margin:auto}
+article{max-width:980px;margin:40px auto 80px}
+p,li{color:#514853}
+b,strong{color:var(--base)}
+h1,h2,h3{line-height:1.32;letter-spacing:-.035em;text-wrap:balance}
+h1{font-size:clamp(30px,3.1vw,44px);margin:18px 0}
+h2{font-size:25px;margin:41px 0 14px;border-top:1px solid var(--line);padding-top:25px}
+h3{font-size:19px;margin:25px 0 12px}
+li{margin:8px 0}ul,ol{padding-left:24px}
+.scroll{margin:23px 0;border-radius:16px;overflow-x:auto;border:1px solid var(--line)}
+table{border-collapse:collapse;width:100%;text-align:left;font-size:15px;line-height:1.62;background:#ffffffcc}
+thead{background:#f3edf1}
+th,td{padding:12px 15px;vertical-align:top;min-width:95px}
+th{white-space:nowrap;font-size:14px}
+td{border-top:1px solid #efe7eb}td:first-child{min-width:137px}
+td.num{white-space:nowrap;text-align:right}
+pre,code{font-family:ui-monospace,"Cascadia Code",Consolas,monospace;font-size:15px}
+code{background:#f3ecf0;border-radius:5px;padding:2px 5px}
+pre{line-height:1.88;overflow:auto;background:#302938;color:#fcf6fb;padding:22px 26px;margin:18px 0;border-radius:17px}
+footer{padding:23px 0 50px;margin-top:45px;border-top:1px solid var(--line);display:flex;gap:22px;flex-wrap:wrap;justify-content:space-between}
+.lead{display:grid;grid-template-columns:minmax(240px, .74fr) minmax(0,1.26fr);align-items:center;gap:42px;margin:42px 0 10px}
+.lead h1{margin:10px 0;font-size:clamp(31px,3.25vw,45px);letter-spacing:-.045em}
+.lead p{margin:1em 0 1.5em}
+.kicker{color:var(--rose);font-size:14px;font-weight:650;letter-spacing:.075em}
+figure{min-width:0;margin:0}
+#viewer{border-radius:23px;overflow:hidden;box-shadow:0 10px 32px #61273f12;background:#f1e9ee;display:block;aspect-ratio:5/3}
+#viewer img{display:block;width:100%;height:100%;object-fit:contain}
+.tabs{display:flex;gap:4px;flex-wrap:wrap;margin:14px 0 0;justify-content:center}
+button{color:#584e59;font:inherit;font-size:14px;font-weight:600;border:1px solid transparent;background:transparent;padding:6px 15px;border-radius:22px;cursor:pointer}
+button[aria-pressed=true]{color:#85214b;background:var(--pink);border-color:#edd2df}
+button:hover{border-color:#d6bac9}
+.buttons{display:flex;align-items:center;gap:19px;flex-wrap:wrap}
+.shelf{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:30px;padding:28px 0;border-top:1px solid var(--line);margin-top:38px}
+.shelf h2{font-size:21px;border:0;padding:0;margin:0 0 15px}
+.shelf p{font-size:15px;margin:8px 0 13px}
+.shelf a{font-weight:600;font-size:15px}
+.subnav{display:flex;gap:12px 23px;flex-wrap:wrap;margin-top:8px;padding:20px 0;border-top:1px solid var(--line)}
+.subnav a{font-size:15px}
+.note{font-size:14px;margin:5px 0;color:var(--muted)}
+@media(max-width:865px){.lead{grid-template-columns:1fr;gap:22px;margin-top:26px}.shelf{grid-template-columns:1fr;gap:20px;margin-top:22px}nav{gap:13px}header small{display:none}header a.cta{padding:7px 14px}header{padding:14px 0}.lead h1{margin:7px 0}.lead p{margin:10px 0 16px}}
+@media(max-width:500px){body{font-size:15px}header,main,footer{width:92%}nav{gap:12px}nav a{font-size:13px}header strong{font-size:23px;margin-right:0}header .cta{display:none!important}button{padding:6px 8px;font-size:13px}pre{font-size:13px;padding:16px}h2{font-size:22px}.shelf{gap:20px}td{font-size:14px}th,td{padding:10px}.tabs{gap:1px}article{margin-top:26px}}
+@media print{header,footer,nav,.tabs,.buttons,.subnav{display:none}main{width:100%}body,td{font-size:10pt;background:white;color:black}article{margin:0}table,pre{font-size:9pt}tr,pre{break-inside:avoid}h1,h2,h3{break-after:avoid}a{color:inherit;text-decoration:none}pre{color:black;background:#fafafa;border:1px solid #ccc;white-space:pre-wrap}th,td{padding:6px;min-width:0!important}.scroll{border-radius:0;overflow:visible}h2{font-size:16pt}}
+</style></head>
+<body><header><a href="../先读我.html"><strong>Relay</strong><small>0.18.0　/　机械臂工作台</small></a>
+<nav><a href="../使用说明.html">使用说明</a><a href="../负载公式与校核.html">计算公式</a><a href="../验证/复核结果.html">验证记录</a><a class="cta" href="../Relay.html">打开工作台 ↗</a></nav></header>
+<main><article>
+<h1>机械臂电机装配与估算</h1>
+<p>本页说明<a href="装配检视.html">独立装配检视</a>与电机包络文件。工作台另有<a href="../电机负载说明.html">六轴电机负载分析</a>，计入 117 个原实体、五台附加驱动及可调末端载荷。对照<a href="../负载示例/05-默认质量清单.csv">质量清单</a>可以查到每组随动部位。</p>
+<h2>核对前臂的三台 4340</h2>
+<p>选 J4 并点「查看局部」，可看到双板之间沿前臂纵向的电机。J4 的壳体在 J3 上。再选 J5，查看靠近 M2006 的横向 4340。其壳体在 J4 腕座上。原来的端盘和 <a href="https://www.robomaster.com/zh-CN/products/components/general/M2006">M2006</a> 跟随 J5 俯仰。M2006 作为 90 g 随动件计入负载。六列角度保持原有顺序。</p>
+<p>预览网格沿用原外形，重新拆分腕部各件的刚体归属并更新局部坐标。独立检视只展示机械臂和电机，带外载的示例请打开工作台或「模型库 → 已挂载 5.0」。<a href="../模型示例/已挂载-5.0/Relay-Arm-Loaded.urdf">带载 URDF</a>引用同层 18 个 STL 文件。</p>
+<h2>电机清单</h2>
+<div class="scroll"><table><thead><tr><th scope="col">部位</th><th scope="col">采用的模型</th><th scope="col">对应依据</th></tr></thead><tbody><tr><td>J0 底部转台</td><td>8009</td><td>用户补充</td></tr><tr><td>J1 肩部</td><td>8009，装配页可切换，六轴估算计入</td><td>交接记录 71，单列以便复核</td></tr><tr><td>J2 肘部</td><td><a href="https://www.unitree.com/cn/IM6014/">宇树 IM6014</a>，535 g</td><td>交接记录 81，沿用原电机网格，只计一次</td></tr><tr><td>J3 前臂</td><td>4340</td><td>前臂俯仰</td></tr><tr><td>J4 腕部</td><td>4340</td><td>双板之间，纵向滚转</td></tr><tr><td>J5 末端</td><td>4340</td><td>靠近 M2006，横向俯仰</td></tr></tbody></table></div>
+<div class="scroll"><table><thead><tr><th scope="col">参考型号和手册</th><th scope="col">包络直径 × 长度</th><th scope="col">质量</th><th scope="col">减速比</th><th scope="col">标称 / 峰值扭矩</th><th scope="col">标称 / 空载转速</th></tr></thead><tbody><tr><td><a href="https://docs.openarm.dev/assets/files/dm8009-90ee7f15d06666e15afd49e5d5417150.pdf#page=8">DM-J8009-2EC，2023.10.15，第 8 页</a></td><td>98 × 61.7 mm</td><td>896 g</td><td>9∶1</td><td>20 / 40 N·m</td><td>100 / 160 rpm</td></tr><tr><td><a href="https://doc.switch-science.com/media/files/60198374-4f15-47e7-87ff-dbc539d61d72.pdf#page=8">DM-J4340-2EC，2024.03.14，第 8 页</a></td><td>57 × 53.3 mm</td><td>362 g</td><td>40∶1</td><td>9 / 27 N·m</td><td>36 / 52 rpm</td></tr></tbody></table></div>
+<p>用户确认到系列，2EC 后缀为计算时选用的手册版本，实际铭牌未核实。四台合计 1.982 kg。含 J1 的五台合计 2.878 kg。两者都只统计新增的电机包络，不含连杆、支架、线束、原有部件、末端工具或负载。</p>
+<h2>文件含义</h2>
+<ul>
+<li>Relay-Arm-four.urdf 为用户指定的四台方案。Relay-Arm.urdf 额外包含 J1。读取时请保留同目录下的 meshes 子目录，重新分组后的七个网格和新增的十个壳体与法兰网格都在内。</li>
+<li>Relay-Arm.glb 和 Relay-Arm-Glass.glb 为含 J1 的装配演示。前者实色，后者半透明，两者的二进制网格及动画数据一致，内嵌 12 秒合成六轴动作。樱铠展示外壳没有进入工程模型。</li>
+<li>drives.json 与 drives.csv 记录手册值、安装信息和估算参数。原 URDF 的单位换算及挂点另有独立测试。装配检视可以导入六轴动作并导出电机群质量表。</li>
+<li>Windows 命令行工具 RelayMass.exe 接收动作 CSV，输出质量、质心、惯量张量。进入 Windows 目录，在 PowerShell 中执行下面的命令可生成四台方案的示例。去掉 --four 即为五台方案。</li>
+</ul>
+<pre>Get-Content -LiteralPath .\Relay-demo.csv | .\RelayMass.exe --four | Set-Content -Encoding utf8 -LiteralPath .\mass-four.csv</pre>
+<h2>模型边界</h2>
+<p>按均匀实心圆柱估计质量分布。轴向惯量为 mr²/2，横向为 m(3r²+h²)/12。先按安装方向旋转，再通过平行轴定理移至电机群质心。斜装电机保留非对角项。网格只表示包络和示意法兰。合成动作、减速比和额定参数均没有接入执行器控制。</p>
+<p>独立装配页和 RelayMass 只核对电机包络的质量属性。工作台及 RelayLoad 另行计算整臂重力和运动扭矩，未实测校准，不能作为实机控制、加工或允许负载的依据。</p>
+</article></main>
+<footer><span>Relay 0.18.0　·　离线模型预览与估算　·　未连接实机</span><a href="../先读我.html">返回图文入口 ↑</a></footer></body></html>

@@ -18,6 +18,11 @@ motor_type=['8009','8009','IM6014','4340','4340','4340']
 def decode(matrix):
     a,b,c,d,e,f=matrix
     return np.array([[a,b,c],[b,d,e],[c,e,f]])
+def sample_tool(yaw=30,weighed=0,shift=(0,0,0)):
+    return dict(enabled=True,shift=list(shift),yaw=yaw,mass={},stock={},weighed=weighed,rotorFraction=35)
+tools=json.loads((src/'assets/tool-audit.json').read_text('utf8'))
+assert tools['interface']==35 and tools['datum']==[0,-89,3.5]
+assert len(tools['occurrences'])==36
 def bodies(s):
     mass_per_mm3={'plate':s.get('glass',1.85),'al':s.get('aluminium',2.70),'print':s.get('polymer',1.24)*s.get('fill',50)*.01,
       'bearing':5.5,'steel':7.85,'belt':1.2}
@@ -34,13 +39,33 @@ def bodies(s):
     for j in [1,3,4,5]:
         m,d,h=(.896,.098,.0617) if j==1 else (.362,.057,.0533)
         direction=axis[j]
-        if j==5:
-            direction=np.array([133.9,0,-66])/np.hypot(133.9,66)
-            centre=direction*.07965+[0,.005,0]
-        else:centre=offset[j]+direction*{1:-.0045,3:.0112,4:-.0025}[j]
+        centre=offset[j]+direction*{1:-.0045,3:.0112,4:0,5:0}[j]
         axial=m*d*d/8
         side=m*(3*d*d/4+h*h)/12
-        yield 3 if j==5 else j-1,m,centre,side*np.eye(3)+(axial-side)*np.outer(direction,direction)
+        yield j-1,m,centre,side*np.eye(3)+(axial-side)*np.outer(direction,direction)
+    if s.get('tool',{}).get('enabled'):
+        # 按原装配实例逐件积分。独立使用登记中心、STEP 轴向及各实例的原质心张量。
+        tool=s['tool']
+        theta=np.deg2rad(tool['yaw'])
+        co,si=np.cos(theta),np.sin(theta)
+        R=np.array([[si,0,co],[-co,0,si],[0,-1,0]])
+        assert np.allclose(np.linalg.det(R),1)
+        active=[p for p in tools['occurrences'] if p['included']]
+        assert len(active)==35 and all(p['instance']!=34 for p in active)
+        def grams(p):
+            if p['group'] in ['plates','escPlates','support','posts','adapters','socket','corners','cap','spacers','cone','shell','nut']:
+                density=1.85 if p['group'] in ['plates','escPlates'] else .62 if p['group'] in ['spacers','cone','shell','nut'] else 2.70
+                return p['raw_mm3']*p['adjustment']*density/1000
+            if p['group']=='sensor':return 383.
+            if p['group']=='esc':return 35.
+            return p['grams']
+        scale=(tool['weighed']/sum(map(grams,active))) if tool['weighed'] else 1.
+        for p in active:
+            m=grams(p)*scale*1e-3
+            c=(R@(np.array(p['step_com_mm'])-[0,-89,3.5])+[0,2.5,-60.96]+tool['shift'])*.001
+            local=decode(p['unit_I_mm2'])*m*1e-6
+            yield 5,m,c,R@local@R.T
+        return
     m=s.get('payload',0)/1e3
     yield 5,m,np.asarray(s.get('centre',[0,0,0]))/1000,np.eye(3)*.4*m*(s.get('radius',0)/1000)**2
 
@@ -88,6 +113,8 @@ def reference(q,w,acc,s):
         dp=(m.imag/h@w[...,None])[...,0]
         D+=w[:,i:i+1]*dp
         D[:,i]-=.5*(w*dp).sum(axis=1)
+    eq={'table':.025392063,'reflected':.000024796937*(38/3)**2,'off':0}
+    D[:,2]+=acc[:,2]*eq[s.get('imMode','table')]
     G[:,5]/=s.get('ratio',1)
     D[:,5]/=s.get('ratio',1)
     return G,D,float(np.min(np.linalg.eigvalsh(M)))
@@ -96,6 +123,8 @@ def run(jobs):
 cfg=[{},dict(payload=250,centre=[40,0,-80],radius=25),
     dict(payload=730,centre=[-79.53,15.4,58.2],radius=50,ratio=3.75,plate=3.92,aluminium=2.68,polymer=1.32,fill=75,glass=1.77),
     dict(payload=1170,centre=[0,77,108.5],radius=30,ratio=.5,kind={'3':'al','7':'print','8':'al'},grams={'19':48.123,'30':92})]
+cfg+=[dict(tool=sample_tool()),dict(tool=sample_tool(-90),imMode='reflected',ratio=2.5),
+      dict(tool=sample_tool(150),imMode='off'),dict(tool=sample_tool(-11,1472,(-8.5,4,3)),imMode='table',ratio=.4)]
 rng=np.random.default_rng(43406014)
 # Random cubic trajectories, ending at a random configuration with known velocities.
 poses=384
@@ -121,11 +150,16 @@ for config in cfg:
     stats.append(dict(config=config,poses=poses,min_inertia_eigenvalue=eigen,max_absolute_error=diffs))
     print('复算',len(stats),poses,'姿态 最大差',diffs['v'],flush=True)
 csv_text=(src/'Relay-demo.csv').read_text(encoding='utf-8-sig')
-jobs=[{'settings':c,'csv':csv_text} for c in [cfg[0],cfg[1],{'dynamic':False},{**cfg[1],'ratio':2.5}]]
+drivers=[(cfg[0],[]),(cfg[1],['--payload','250','40','0','-80','25']),({'dynamic':False},['--static']),
+  ({**cfg[1],'ratio':2.5},['--payload','250','40','0','-80','25','--j5-ratio','2.5']),
+  (cfg[4],['--step']),({**cfg[4],'dynamic':False},['--step','--static']),
+  ({**cfg[4],'imMode':'off','imRated':9.9},['--step','--im-inertia','off','--im-rated','9.9']),
+  ({**cfg[4],'imMode':'reflected','ratio':1.7},['--step','--j5-ratio','1.7','--im-inertia','reflected'])]
+jobs=[{'settings':c,'csv':csv_text} for c,args in drivers]
 res=run([*jobs,dict(settings={},demo=True),dict(settings=cfg[1],demo=True)])
 native=[]
 if exe:
-    for j,extra in enumerate([[],['--payload','250','40','0','-80','25'],['--static'],['--payload','250','40','0','-80','25','--j5-ratio','2.5']]):
+    for j,(_,extra) in enumerate(drivers):
         got=subprocess.run([str(exe),*extra],input=csv_text.encode(),stdout=subprocess.PIPE,check=True).stdout.decode()
         assert got.splitlines()[0]==res[j].splitlines()[0]
         def parse(text):
@@ -138,12 +172,13 @@ if exe:
     for malformed in [b'',b'foo',csv_text.replace('0.000,','0.112,',1).encode(), (csv_text+'9.000,0,0,0,0,0,0\n').encode(),csv_text.replace('0.000,','1e0,',1).encode()]:
         p=subprocess.run([str(exe)],input=malformed,capture_output=True)
         assert p.returncode!=0 and not p.stdout
-    p=subprocess.run([str(exe),'--j5-ratio','0'],input=csv_text.encode(),capture_output=True)
-    assert p.returncode!=0 and not p.stdout
+    for bad in [['--j5-ratio','0'],['--im-rated','inf'],['--im-inertia','add'],['--step','--payload','5','1','2','3','4']]:
+        p=subprocess.run([str(exe),*bad],input=csv_text.encode(),capture_output=True)
+        assert p.returncode!=0 and not p.stdout
 for key,r in zip(['demo','offset'],res[-2:]):
     (out/(key+'-load.csv')).write_bytes(r.pop('csv').encode('utf8'))
 print('原生一致性',native)
 sha=lambda file:hashlib.sha256(file.read_bytes()).hexdigest()
 evidence=dict(ok=True,poses=poses*len(stats),integrator='independent Lagrange, per-body Jacobians, complex step',cases=stats,native=native,demos=res[-2:],
-              sha256={str(p.relative_to(src)):sha(p) for p in [src/'app/src/loadModule.ts',src/'app/src/loadRig.ts',src/'native/loads.hpp',src/'assets/mass-groups.json']})
+              sha256={str(p.relative_to(src)):sha(p) for p in [src/'app/src/loadModule.ts',src/'app/src/loadRig.ts',src/'native/loads.hpp',src/'assets/mass-groups.json',src/'app/src/tool.ts',src/'assets/tool-audit.json',src/'app/src/geometry.ts']})
 (out/'reference.json').write_text(json.dumps(evidence,indent=2,ensure_ascii=False),encoding='utf8')

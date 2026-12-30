@@ -1,5 +1,6 @@
 import {LoadStudy,summary,percentages,reasons,supported} from '../../app/src/loads.ts'
-import {importProfile,defaults,massOf,materials} from '../../app/src/loadRig.ts'
+import {payloadOf,withoutPayload,stepProperties} from '../../app/src/tool.ts'
+import {importProfile,defaults,initialSetup,massOf,materials} from '../../app/src/loadRig.ts'
 import {motorNames} from '../../app/src/motors.ts'
 import {partData} from '../../app/src/partData.ts'
 import {parseCSV,findFrame} from '../../app/src/signal.ts'
@@ -11,10 +12,11 @@ const fmt=(n,d=3)=>(Math.abs(n)<.5*10**-d?0:n).toFixed(d).replace('-','−')
 const sign=(n,d=3)=>(n>=.5*10**-d?'+':'')+fmt(n,d)
 const timeText=t=>t.toFixed(3).replace(/(\.\d\d)0$/,'$1')+' s'
 const show=msg=>{put('feedback',msg);$('feedback').hidden=!msg}
-const preset=()=>[defaults(),{...defaults(),payload:250,centre:[40,0,-80],radius:25}]
+const preset=()=>[defaults(),initialSetup()]
+let baseB
 let frames,plan,names,origin,dynamic,demo,axis,at,series,stats,peakIndex,scale,clock,raf=0
 let plotX=f=>0,plotY=n=>0,total
-const times=[['收臂',1,1],['伸臂',5,1],['慢转',6.11,0],['快转',13.82,0],['末端偏心',19,5]]
+const times=[['收臂',1,1],['伸臂',5,1],['慢转',6.11,0],['快转',13.82,0],['末端俯仰',19,5]]
 const columns=motorNames.map((name,i)=>{
   const btn=document.createElement('button')
   btn.className='data'
@@ -81,12 +83,23 @@ function compareParts(){
     const left=document.createElement('span'),right=document.createElement('span')
     left.textContent=label;right.textContent=values;div.append(left,right);node.append(div)
   }
-  const display=p=>p.payload+' g · ['+p.centre.join(', ')+'] mm · 半径 '+p.radius+' mm'
+  const display=p=>{
+    const load=payloadOf(p)
+    return fmt(load.grams,2)+' g · ['+load.centre.map(x=>fmt(x,2)).join(', ')+'] mm · '+(p.tool.enabled?'顶部打印接口 '+p.tool.yaw+'°':'手动半径 '+p.radius+' mm')
+  }
   line('外载 · A → B',display(A)+'　→　'+display(B))
+  const method=s=>({table:'截图输出惯量',reflected:'转子折算',off:'仅刚体'})[s.imMode]+(s.imRated?'，自填额定 '+s.imRated+' N·m':'，额定待标定')
+  line('J2 参数',method(A)+'　→　'+method(B))
+  const groups=s=>{
+    const x=stepProperties(s)
+    return x.rows.map(r=>({name:r.group.name,g:s.tool.enabled?r.grams*x.scale:0}))
+  }
+  const g0=groups(A),g1=groups(B)
+  g1.forEach(({name,g},i)=>{if(Math.abs(g0[i].g-g)>.00001)line('末端 · '+name,fmt(g0[i].g,2)+' g → '+fmt(g,2)+' g')})
   line('J5 外部速比',A.ratio+'　→　'+B.ratio)
   const parts=partData.map((p,i)=>({p,i,a:massOf(i,A),b:massOf(i,B)})).filter(x=>Math.abs(x.a-x.b)>.00001)
   parts.sort((l,r)=>Math.abs(r.b-r.a)-Math.abs(l.b-l.a))
-  if(!parts.length)line('原装配 38 组','两套方案各组质量相同')
+  if(!parts.length)line('机械臂 '+partData.length+' 组','两套方案各组质量相同')
   for(const {p,i,a,b} of parts){
     const kind=P=>P.grams[i]!=null?'指定质量':materials[P.kind[i]??p.kind]
     line((p.link<0?'固定座':'J'+p.link)+' · '+p.name,kind(A)+' '+fmt(a,2)+' g → '+kind(B)+' '+fmt(b,2)+' g')
@@ -100,25 +113,27 @@ function recalc(onlyB=false){
   $('waypoints').hidden=!demo
   put('source',origin+'　·　'+frames.length.toLocaleString('zh-CN')+' 帧　·　'+timeText(total))
   pressed($('dyn'),dynamic);pressed($('stat'),!dynamic)
-  if(!onlyB){series=[];$('mass').max=Math.max(1000,Math.ceil(plan[1].payload))}
+  if(!onlyB){series=[];$('mass').max=Math.max(2500,Math.ceil(payloadOf(plan[1]).grams))}
   plan.forEach((p,i)=>{
     if(!onlyB||i===1){
       const calc=new LoadStudy({...p,dynamic})
       series[i]=calc.series(frames)
       put('name'+i,(i?'B':'A')+'　'+names[i])
       $('name'+i).title=names[i]
-      put('desc'+i,'总质量 '+fmt(calc.rig.total)+' kg　·　外载 '+p.payload+' g')
+      put('desc'+i,'总质量 '+fmt(calc.rig.total)+' kg　·　外载 '+fmt(calc.rig.tool.grams,2)+' g')
     }
   })
-  $('mass').value=plan[1].payload
-  put('massOut',plan[1].payload+' g')
+  const grams=payloadOf(plan[1]).grams
+  $('mass').value=grams
+  put('massOut',+grams.toFixed(2)+' g')
   stats=summary(series[1])
   compareParts();draw();paint()
 }
 function loadDemo(){
   frames=parseCSV(DEMO_CSV)
   plan=preset()
-  names=['默认空载','偏心件'];origin='示例 · 姿态与转速'
+  baseB=plan[1]
+  names=['空载','发射机构 5.0'];origin='示例 · 姿态与转速'
   dynamic=true;demo=true;axis=1;at=500
   show('');recalc()
 }
@@ -203,9 +218,10 @@ function paint(){
   let note='点电机行可切换曲线，拖动图表定位。选中时间轴后，可用方向键逐帧查看。'
   if(b.mode>1)note='此帧'+reasons[b.mode]+'，两套方案均只显示重力项。'
   else if(i===0)note=dynamic?'底座转轴竖直，重力矩为零。转动加减速和关节耦合会产生运动扭矩。':'底座转轴竖直，重力矩为零。切换到「重力 + 运动」可看加减速时的变化。'
+  else if(i===4)note='J4 为双板内的 4340，腕座随前臂纵轴滚转。'
   else if(i===5)note='末端重心偏离轴线后，J5 旋转会改变重力矩。M2006 只计随动重量。'
   else if(demo&&i===1)note='切换「收臂」和「伸臂」，观察重心相对肩轴的位置如何影响保持扭矩。'
-  else if(i===2)note='IM6014 未列持续额定扭矩。方案 B 本帧的参考峰值为 '+ref.peak+' N·m。'
+  else if(i===2)note=(ref.rated?'B 的自填持续额定值为 '+ref.rated+' N·m。':'IM6014 持续额定值待标定。')+'方案 B 本帧的参考峰值为 '+ref.peak+' N·m。'
   put('explain',note)
 }
 
@@ -228,7 +244,7 @@ picker.onchange=async()=>{
       frames=next;at=0;demo=false;origin=file.name
     }else{
       const next=importProfile(text)
-      plan[id]=next;names[id]=file.name
+      plan[id]=next;names[id]=file.name;if(id===1)baseB=next
     }
     show(id>=0&&plan[id].dynamic!==dynamic?'已读入质量与传动参数。页面两套方案共用当前计算方式，可在图表上方切换。':'');recalc()
   }catch(err){
@@ -240,18 +256,20 @@ $('read0').onclick=()=>choose(0)
 $('read1').onclick=()=>choose(1)
 $('reset').onclick=()=>{epoch++;loadDemo()}
 $('mass').oninput=e=>{
-  plan[1]={...plan[1],payload:+e.target.value}
+  const grams=+e.target.value
+  plan[1]=baseB.tool.enabled?(grams?{...baseB,tool:{...baseB.tool,weighed:grams}}:withoutPayload(baseB)):{...baseB,payload:grams}
   if(!names[1].endsWith(' · 试调'))names[1]+=' · 试调'
   show('');recalc(true)
 }
 $('stat').onclick=()=>{dynamic=false;recalc()}
 $('dyn').onclick=()=>{dynamic=true;recalc()}
 $('export').onclick=()=>{
+  const weights=plan.map(p=>+payloadOf(p).grams.toFixed(6))
   const fields=['time_s','mode','A_payload_g','B_payload_g','A_J5_ratio','B_J5_ratio',
     ...columns.flatMap((_,j)=>['deg','A_Nm','B_Nm','B_minus_A_Nm'].map(s=>'J'+j+'_'+s))]
   const rows=frames.map((f,k)=>{
     const a=series[0][k],b=series[1][k]
-    return [f.t.toFixed(3),a.mode,plan[0].payload,plan[1].payload,plan[0].ratio,plan[1].ratio,
+    return [f.t.toFixed(3),a.mode,...weights,plan[0].ratio,plan[1].ratio,
       ...f.v.flatMap((v,j)=>[v.toFixed(3),a.v[j].toFixed(6),b.v[j].toFixed(6),(b.v[j]-a.v[j]).toFixed(6)])].join(',')
   })
   const file=new Blob([[fields.join(','),...rows,''].join('\r\n')],{type:'text/csv;charset=utf-8'})

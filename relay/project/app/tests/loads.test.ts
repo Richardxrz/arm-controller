@@ -19,13 +19,15 @@ test('材料表覆盖全部 117 个实体，独立计算固定质量和随动质
   near(r.moving+r.fixed,r.total)
   near(r.total,4.828595253333334)
   const items=bodies(s)
-  assert.equal(items.at(-2)!.link,3)
-  items.at(-2)!.pos.forEach((n,i)=>near(n,bracket.center[i]/1000))
+  assert.equal(items.at(-2)!.link,4)
+  assert.equal(items.at(-3)!.link,3)
+  items.at(-2)!.pos.forEach((n,i)=>near(n*1000+bracket.center[i],[133.9,5,-66][i]))
+  items.at(-3)!.pos.forEach((n,i)=>near(n,bracket.center[i]/1000))
   const im=items[partData.findIndex(g=>g.kind==='im')]
   assert.equal(im.link,1)
   near(im.kg,.535)
   const small=items[partData.findIndex(g=>g.kind==='m2006')]
-  near(small.kg,.09);assert.equal(small.link,4)
+  near(small.kg,.09);assert.equal(small.link,5)
 })
 test('3 mm 图纸按 4 mm 实物修正，改重覆盖密度',()=>{
   const s=defaults(), i=partData.findIndex(g=>g.thickness===3)
@@ -45,10 +47,10 @@ test('按势能力臂核对竖直底座、肩肘和外载影响',()=>{
   near(p.hold[0],0)
   near(p.hold[1]-r.hold[1],-(.11715-.09565+.1339+.100)*9.80665)
   near(p.hold[2]-r.hold[2],-(.11715+.1339+.100)*9.80665)
-  near(p.hold[5]-r.hold[5],0)
+  near(p.hold[5]-r.hold[5],-.980665)
   assert.ok(r.extra.every(x=>x===0))
   const a=pose([0,90,0,0,0,0])
-  const tilted=new LoadStudy({...s,payload:1000,centre:[0,100,0]}).row(a,0)
+  const tilted=new LoadStudy({...s,payload:1000,centre:[0,0,-100]}).row(a,0)
   near(Math.abs(tilted.hold[5]-new LoadStudy(s).row(a,0).hold[5]),.980665)
 })
 test('J2 方向峰值不冒充额定。外部传动比只作用于 J5 输出',()=>{

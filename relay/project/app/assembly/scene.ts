@@ -30,7 +30,7 @@ export function createAssembly(root:HTMLElement,select:(i:number)=>void){
   const mountInfo=mounts.map((m,i)=>{
     const body=arm.parts.find(x=>x.name.startsWith('J'+m.joint+'-')&&x.name.endsWith('-case'))!
     const flange=arm.parts.find(x=>x.name.startsWith('J'+m.joint+'-')&&x.name.endsWith('-flange'))!
-    const shift=m.joint===5?new T.Vector3(0,117,0):
+    const shift=m.joint===4?new T.Vector3(0,117,0):
       new T.Vector3(0,m.axis==='Y'?1:0,m.axis==='Z'?1:0).multiplyScalar(-m.face*[0,151,117,109,83][i])
     const guide=root.parentElement!.querySelector<SVGLineElement>('[data-guide="'+m.joint+'"]')!
     return {m,body,flange,ref:body.position.clone(),shift,guide}

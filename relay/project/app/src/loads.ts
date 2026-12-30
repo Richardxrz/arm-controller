@@ -1,13 +1,13 @@
 import type {Frame} from './signal.ts'
-import {axes,im6014} from './motors.ts'
+import {axes,im6014,imEquivalent} from './motors.ts'
 import {compileRig,type Settings} from './loadRig.ts'
 import {wasmBytes} from './loadModule.ts'
 
 export const reasons=['仅重力','动态','样本不足','采样中断','角度跳变','轨迹不稳']
-export type LoadRow=Frame & {mode:number;hold:number[];extra:number[];speed:number[];acc:number[]}
+export type LoadRow=Frame & {mode:number;hold:number[];extra:number[];speed:number[];acc:number[];imRated?:number;imTorque?:number}
 type Kernel={
   memory:WebAssembly.Memory; rig:()=>number; samples:()=>number; rows:()=>number
-  run:(first:number,count:number,dynamic:number)=>number
+  run:(first:number,count:number,dynamic:number,imOutputInertia:number)=>number
 }
 let wasm:Kernel|undefined
 function kernel(){
@@ -44,7 +44,7 @@ export class LoadStudy{
       for(let j=0;j<6;j++)input[k+1+j]=f.v[j]
       input[k+7]=f.cut?1:0
     }
-    if(engine.run(start-prior,n,Number(this.settings.dynamic))!==count)throw Error('负载计算未完成')
+    if(engine.run(start-prior,n,Number(this.settings.dynamic),imEquivalent[this.settings.imMode])!==count)throw Error('负载计算未完成')
     const result=new Float64Array(mem,engine.rows(),count*25)
     const ratio=this.settings.ratio
     // 输出轴需求以电机自带减速器的输出端为准，J5 可另设外部传动比。
@@ -52,7 +52,8 @@ export class LoadStudy{
     for(let i=start,k=0;i<end;i++,k+=25){
       const hold=six(k+1,1/ratio),extra=six(k+7,1/ratio)
       this.cache.set(frames[i],{t:frames[i].t,v:hold.map((t,j)=>t+extra[j]),mode:result[k],
-        hold,extra,speed:six(k+13,ratio),acc:six(k+19,ratio)})
+        hold,extra,speed:six(k+13,ratio),acc:six(k+19,ratio),imRated:this.settings.imRated,
+        imTorque:result[k+21]*imEquivalent[this.settings.imMode]})
     }
   }
   row(frames:Frame[],i:number):LoadRow{
@@ -78,7 +79,7 @@ export function peakReference(row:LoadRow,i:number){
   return i===2 && row.mode===1 && Math.abs(velocity)>.001 && t*velocity<0 ? im6014.opposite:axes[i].peak
 }
 export function percentages(row:LoadRow,i:number){
-  const peak=peakReference(row,i), rated=axes[i].rated
+  const peak=peakReference(row,i), rated=i===2?(row.imRated||null):axes[i].rated
   const t=Math.abs(row.v[i])
   return {peak,rated,peakPct:100*t/peak,ratedPct:rated?100*t/rated:null}
 }
@@ -104,7 +105,7 @@ export function loadCSV(frames:Frame[],study:LoadStudy){
   const rows=study.series(frames)
   const f=(v:number)=>v.toFixed(6)
   return [loadHeader,...rows.map((row,k)=>{
-    const out=[row.t.toFixed(3),String(row.mode),f(study.settings.payload),f(study.settings.ratio),f(study.rig.total)]
+    const out=[row.t.toFixed(3),String(row.mode),f(study.rig.tool.grams),f(study.settings.ratio),f(study.rig.total)]
     for(let j=0;j<6;j++){
       const pct=percentages(row,j)
       out.push(f(frames[k].v[j]),row.mode===1?f(row.speed[j]):'',row.mode===1?f(row.acc[j]):'',

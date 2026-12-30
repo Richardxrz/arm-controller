@@ -1,6 +1,6 @@
-# Relay 0.17.0 · I/O 控制终端
+# Relay 0.18.0 · I/O 控制终端
 
-从源码包顶层阅读时，请先进入 `project` 目录。
+以下命令均从源码包的 `project` 目录执行。关于带载模型的构建与复测，请参阅[更新工程数据](tools/负载构建.md)与[复测步骤](../lab/复测.md)。
 
 这是一份单独开发的本地交互原型。可用工作台内的虚拟控制器、两种虚拟板卡和窗口键鼠验证输入、映射、关节显示与回放。程序没有连接机械臂、串口、网络板卡或摄像头的能力，没有向执行器发指令的路径。
 
@@ -12,7 +12,9 @@
 
 ## 本版变化
 
-0.17.0 增加内置 arm2 的六轴电机负载。右侧切到「负载」，可看每轴输出、重力和运动分量、峰值占比、动作峰值及姿态对比。J5 由前臂双板内的 4340 驱动，M2006 仅计入随 J4 移动的质量与惯量。用「零件质量」核对 38 个原装配组并替换整组称重值。Windows、Mac 预览和 Qt 窗口都使用内嵌 C++ WebAssembly，RelayLoad 使用同源原生内核。
+0.18.0 以 STEP 上部的三辐打印件为默认末端参考。腕部重新分组。J4 对应前臂双板内的纵向 4340，J5 对应末端横向 4340。原 M2006 仅作 J5 的随动件。工作台将 117 个原实体分为 41 组，另加 5 台电机与 18 组外载。桌面和浏览器加载同一份 C++ WebAssembly，命令行工具 RelayLoad 使用同源原生内核。
+
+[六轴公式](../负载公式与校核.md)逐项解释重力矩、平动、角加速、陀螺和可选的 J2 等效惯量。软件把两项 IM6014 峰值和未知的持续额定值分开。可在末端载荷页保存 v2 参数，支持迁移旧 v1 质心。
 
 源码包顶层的「负载示例/六轴负载对照.html」可直接比较两套参数与同一条动作。详见同层「电机负载说明.md」。重建路径、模型边界、独立核算和命令行接口见 project/tools/负载构建.md。
 
@@ -36,6 +38,9 @@
 | `native/trace_csv.hpp`、`rig.hpp` | 动作校验与默认六段刚体参数 |
 | `app/src/loadRig.ts`、`loads.ts`、`LoadPanel.tsx` | 质量合并、估算、导出、动作峰值与姿态对比 |
 | `assets/mass-groups.json`、`app/src/partData.ts` | 117 个实体的质量分组、局部重心与惯量 |
+| `app/src/tool.ts`、`toolParts.ts`、`geometry.ts` | 组件材料、质量张量、关节坐标与统一预览变换 |
+| `app/src/breakdown.ts`、`Formula.tsx`、`ToolPane.tsx`、`MountPreview.tsx` | 负载明细、接口三视图与参数编辑 |
+| `tools/export_loads.mjs`、`tools/loaded_urdf.py` | 可审计的六轴报告与 URDF 输出 |
 | `tools/compare`、`tools/compare_loads.mjs` | 共用计算模块的离线双方案对照工具 |
 | `native/signal.hpp` | 可移植的 C++ 模拟波形和采样时钟。十路板卡模拟量按 100 Hz 生成 |
 | `native/stream.h` | Qt 工作线程批量推送、界面桥接与 CSV 保存对话框 |
@@ -48,11 +53,15 @@
 | `app/src/Workbench.tsx`、`Pages.tsx` | 工作台、设备、映射、回放与设置 |
 | `app/src/model.ts`、`world.ts`、`software.ts` | 模型装配、三维交互与无 WebGL 2 时的 CPU 渲染 |
 | `app/src/Chart.tsx` | 波形、指定时间范围、读数和暂停 |
-| `assets/preview` | 原交接包中的 arm2 预览 URDF 和七个网格 |
+| `assets/preview` | arm2 预览 URDF 和已重分腕部归属的七个网格 |
 | `app/src/motors.ts`、`app/assembly/` | 电机目录、模型装配、单独的装配检视与质量计算 |
 | `native/drive_mass.hpp`、`drive_catalogue.hpp` | C++ 电机群质量、质心和惯量计算及生成的安装数据 |
 | `tools` | Windows 和 Mac 构建脚本、示例动作、模型与字体处理工具 |
 | `notices` | 第三方依赖、字体许可及 Qt 来源说明 |
+
+## 生成下载包
+
+完整构建后可从同一套预构建资源生成安装向导、免安装包、Mac 包和内置 STEP 解析器的独立网页。请参阅[发布说明](tools/发布说明.md)。
 
 ## 构建 Qt 桌面程序
 
@@ -115,7 +124,7 @@ ctest --test-dir build-core -C Release --output-on-failure
 
 ### 电机模型与离线质量估计
 
-从工程根目录执行以下命令。Node 依赖与前端相同。更换安装位置之后重新生成数据头并编译 C++，在上一级目录使用 lab/physics.py 与 URDF 对照。
+从工程根目录执行以下命令。Node 依赖与前端相同。更换安装位置之后重新生成数据头并编译 C++，在上一级目录按 lab/复测.md 核对预览 URDF 与负载报告。
 
 ```sh
 python tools/export_physics.py motor-export

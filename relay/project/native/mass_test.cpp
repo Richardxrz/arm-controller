@@ -13,13 +13,18 @@ int main() {
     CHECK(std::abs(base.kg-.896)<tol);
     CHECK(std::abs(base.centre[0])<tol && std::abs(base.centre[1]-.0397)<tol && std::abs(base.centre[2]+.09585)<tol);
     CHECK(std::abs(base.tensor[2][2]-.896*.049*.049/2)<tol);
-    const auto shaft=evaluate({},32);
+    const auto shaft=evaluate({},16);
     const double arm=std::hypot(.1339,.066);
     CHECK(std::abs(shaft.centre[0]-(.0215+.07965*.1339/arm))<tol);
     CHECK(std::abs(shaft.centre[1]-.035)<tol);
     CHECK(std::abs(shaft.centre[2]-(.4532-.07965*.066/arm))<tol);
-    const auto noMove=evaluate({0.,0.,0.,0.,48.,-75.},32);
+    const auto noMove=evaluate({0.,0.,0.,0.,48.,-75.},16);
     CHECK(noMove.centre==shaft.centre && noMove.tensor==shaft.tensor);
+    const auto distal=evaluate({},32);
+    CHECK(std::abs(distal.centre[0]-.1554)<tol && std::abs(distal.centre[1]-.035)<tol);
+    CHECK(std::abs(distal.centre[2]-.3872)<tol);
+    const auto twist=evaluate({0.,0.,0.,0.,65.,0.},32);
+    CHECK(std::abs(twist.tensor[0][1]-distal.tensor[0][1])>1e-8);
     const auto a=evaluate({8.,18.,-7.,24.,55.,0.});
     const auto b=evaluate({8.,18.,-7.,24.,55.,90.});
     for(int i=0;i<3;++i) {

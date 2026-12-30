@@ -1,6 +1,6 @@
 import {keyChannels,mouseChannels,keyboardValues,type Pair} from './bindings.ts'
 // Angles are degrees in the preview model. These limits are UI limits only.
-export const joints = ['肩部旋转','肩部俯仰','肘部俯仰','腕部旋转','腕部俯仰','末端旋转']
+export const joints = ['肩部旋转','肩部俯仰','肘部俯仰','前臂俯仰','腕部滚转','末端俯仰']
 export const lightInk = ['#1b61be','#087f72','#c26122','#744db0','#a13363','#617083']
 export const darkInk = ['#91b7ff','#60dec0','#efbb80','#c7acff','#ff95ad','#8ed8ed']
 export const palette = lightInk.map((_,i)=>'var(--channel-'+i+')')

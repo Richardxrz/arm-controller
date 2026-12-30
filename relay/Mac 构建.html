@@ -1,0 +1,78 @@
+<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="referrer" content="no-referrer"><title>在 Mac 上打开 Relay 0.18.0 · Relay 0.18.0</title><style>
+*{box-sizing:border-box}
+:root{color-scheme:light;--line:#e8dee3;--base:#2b2630;--muted:#665e6a;--rose:#972959;--pink:#f9e8ef;--bg:#fbf9fb}
+body{margin:0;color:var(--base);font:16px/1.78 -apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif;font-variant-numeric:tabular-nums;background:radial-gradient(ellipse 90vw 59vh at 86% -19%,#fae2ec,transparent),var(--bg);overflow-wrap:anywhere}
+a{color:var(--rose);text-decoration:underline;text-decoration-color:#dcb8c9;text-underline-offset:4px}
+a:hover{text-decoration-color:currentColor}
+:focus-visible{outline:3px solid #b84178;outline-offset:4px}
+header{display:flex;align-items:center;justify-content:space-between;gap:14px;border-bottom:1px solid var(--line);padding:19px 0;flex-wrap:wrap}
+header a{text-decoration:none;color:inherit}header strong{font:italic 800 27px Arial;letter-spacing:-1.3px;margin-right:12px}
+small,footer,figcaption{color:var(--muted);font-size:14px}
+nav{display:flex;align-items:center;gap:23px;flex-wrap:wrap}
+nav a{font-weight:550;color:#524955;font-size:15px;text-decoration:none}
+nav a:hover{color:var(--rose);text-decoration:underline}
+nav a.cta,a.cta{display:inline-block;text-decoration:none;background:#2c2630;border-radius:28px;padding:10px 21px;font-weight:600;color:white;font-size:15px}
+a.cta:hover{background:#85234e}
+main,footer,header{width:min(1192px,90%);margin:auto}
+article{max-width:980px;margin:40px auto 80px}
+p,li{color:#514853}
+b,strong{color:var(--base)}
+h1,h2,h3{line-height:1.32;letter-spacing:-.035em;text-wrap:balance}
+h1{font-size:clamp(30px,3.1vw,44px);margin:18px 0}
+h2{font-size:25px;margin:41px 0 14px;border-top:1px solid var(--line);padding-top:25px}
+h3{font-size:19px;margin:25px 0 12px}
+li{margin:8px 0}ul,ol{padding-left:24px}
+.scroll{margin:23px 0;border-radius:16px;overflow-x:auto;border:1px solid var(--line)}
+table{border-collapse:collapse;width:100%;text-align:left;font-size:15px;line-height:1.62;background:#ffffffcc}
+thead{background:#f3edf1}
+th,td{padding:12px 15px;vertical-align:top;min-width:95px}
+th{white-space:nowrap;font-size:14px}
+td{border-top:1px solid #efe7eb}td:first-child{min-width:137px}
+td.num{white-space:nowrap;text-align:right}
+pre,code{font-family:ui-monospace,"Cascadia Code",Consolas,monospace;font-size:15px}
+code{background:#f3ecf0;border-radius:5px;padding:2px 5px}
+pre{line-height:1.88;overflow:auto;background:#302938;color:#fcf6fb;padding:22px 26px;margin:18px 0;border-radius:17px}
+footer{padding:23px 0 50px;margin-top:45px;border-top:1px solid var(--line);display:flex;gap:22px;flex-wrap:wrap;justify-content:space-between}
+.lead{display:grid;grid-template-columns:minmax(240px, .74fr) minmax(0,1.26fr);align-items:center;gap:42px;margin:42px 0 10px}
+.lead h1{margin:10px 0;font-size:clamp(31px,3.25vw,45px);letter-spacing:-.045em}
+.lead p{margin:1em 0 1.5em}
+.kicker{color:var(--rose);font-size:14px;font-weight:650;letter-spacing:.075em}
+figure{min-width:0;margin:0}
+#viewer{border-radius:23px;overflow:hidden;box-shadow:0 10px 32px #61273f12;background:#f1e9ee;display:block;aspect-ratio:5/3}
+#viewer img{display:block;width:100%;height:100%;object-fit:contain}
+.tabs{display:flex;gap:4px;flex-wrap:wrap;margin:14px 0 0;justify-content:center}
+button{color:#584e59;font:inherit;font-size:14px;font-weight:600;border:1px solid transparent;background:transparent;padding:6px 15px;border-radius:22px;cursor:pointer}
+button[aria-pressed=true]{color:#85214b;background:var(--pink);border-color:#edd2df}
+button:hover{border-color:#d6bac9}
+.buttons{display:flex;align-items:center;gap:19px;flex-wrap:wrap}
+.shelf{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:30px;padding:28px 0;border-top:1px solid var(--line);margin-top:38px}
+.shelf h2{font-size:21px;border:0;padding:0;margin:0 0 15px}
+.shelf p{font-size:15px;margin:8px 0 13px}
+.shelf a{font-weight:600;font-size:15px}
+.subnav{display:flex;gap:12px 23px;flex-wrap:wrap;margin-top:8px;padding:20px 0;border-top:1px solid var(--line)}
+.subnav a{font-size:15px}
+.note{font-size:14px;margin:5px 0;color:var(--muted)}
+@media(max-width:865px){.lead{grid-template-columns:1fr;gap:22px;margin-top:26px}.shelf{grid-template-columns:1fr;gap:20px;margin-top:22px}nav{gap:13px}header small{display:none}header a.cta{padding:7px 14px}header{padding:14px 0}.lead h1{margin:7px 0}.lead p{margin:10px 0 16px}}
+@media(max-width:500px){body{font-size:15px}header,main,footer{width:92%}nav{gap:12px}nav a{font-size:13px}header strong{font-size:23px;margin-right:0}header .cta{display:none!important}button{padding:6px 8px;font-size:13px}pre{font-size:13px;padding:16px}h2{font-size:22px}.shelf{gap:20px}td{font-size:14px}th,td{padding:10px}.tabs{gap:1px}article{margin-top:26px}}
+@media print{header,footer,nav,.tabs,.buttons,.subnav{display:none}main{width:100%}body,td{font-size:10pt;background:white;color:black}article{margin:0}table,pre{font-size:9pt}tr,pre{break-inside:avoid}h1,h2,h3{break-after:avoid}a{color:inherit;text-decoration:none}pre{color:black;background:#fafafa;border:1px solid #ccc;white-space:pre-wrap}th,td{padding:6px;min-width:0!important}.scroll{border-radius:0;overflow:visible}h2{font-size:16pt}}
+</style></head>
+<body><header><a href="先读我.html"><strong>Relay</strong><small>0.18.0　/　机械臂工作台</small></a>
+<nav><a href="使用说明.html">使用说明</a><a href="负载公式与校核.html">计算公式</a><a href="验证/复核结果.html">验证记录</a><a class="cta" href="Relay.html">打开工作台 ↗</a></nav></header>
+<main><article>
+<h1>在 Mac 上打开 Relay 0.18.0</h1>
+<h2>直接查看</h2>
+<p>可直接用浏览器打开单文件 Relay-Offline.html。如需使用图文指南、示例或 Qt，先将 Relay-Mac.zip 完整解压，在 Finder 中进入 Relay-Mac-0.18.0，使用 Safari 或 Chrome 打开 <a href="Relay.html">Relay.html</a>。请让 Relay-CAD.js 与它保持在同一层。日常预览、示例回放、扭矩分析和模型库均可在本地使用，无需安装 Qt。浏览器需要允许 WebAssembly。文件副本的保留取决于浏览器本地存储设置。</p>
+<ol>
+<li>工作台第一次打开时已挂上 5.0 组件。点右侧关节面板底部的质量，切至「接口与朝向 → 对照照片」，查看顶部三辐打印件。可对照<a href="检查图/顶部打印接口.jpg">检查图</a>。</li>
+<li>在「数据回放」导入<a href="负载示例/01-姿态与转速.csv">示例动作</a>，将<a href="负载示例/07-上部打印接口.json">默认参数</a>导入「末端载荷」并应用。第 5 秒 J1 约 −15.791 N·m。也可直接打开<a href="负载示例/六轴负载对照.html">六轴负载对照</a>。</li>
+<li>打开「模型库 → 已挂载 5.0」，分别查看 J4 和 J5。试导入模型时可先使用「模型示例」中的 bracket.step。初始包围盒应为 80 × 45 × 12 mm。</li>
+</ol>
+<h2>在 Mac 上本机构建 Qt 窗口</h2>
+<p>包内已有编译后的前端。原生窗口需要 Xcode 命令行工具、CMake 3.22 以上、Qt 6.8 及以上的 macOS 套件，包含 WebEngineWidgets、Widgets、WebChannel 和对应依赖。建议使用与 Windows 一致的 Qt 6.10.3，套件架构需匹配本机。</p>
+<p>在终端中进入解压目录的 <code>project</code> 文件夹，按实际安装位置更改 Qt 目录。</p>
+<pre>sh tools/build-macos.sh &quot;$HOME/Qt/6.10.3/macos&quot;</pre>
+<p>脚本执行 CMake、CTest 和 macdeployqt，完成后打印本机应用位置。常见产物为 build-macos/Relay.app 或 build-macos/Release/Relay.app。脚本处理本机临时签名。此包没有预编译或经签名公证的 .app。</p>
+<p>本次在 Windows 的 Edge、WebKit 和 Qt 窗口上验证过页面。尚未在 Mac 实机编译或运行，触控板、浏览器文件权限和原生 WebEngine 子进程仍待复核。可查阅 <a href="https://doc.qt.io/qt-6/macos-deployment.html">Qt 的 macOS 部署文档</a> 和 <a href="https://doc.qt.io/qt-6/qtwebengine-deploying.html">WebEngine 部署说明</a>。</p>
+</article></main>
+<footer><span>Relay 0.18.0　·　离线模型预览与估算　·　未连接实机</span><a href="先读我.html">返回图文入口 ↑</a></footer></body></html>

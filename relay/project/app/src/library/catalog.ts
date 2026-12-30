@@ -1,19 +1,31 @@
 import * as T from 'three'
 import {STLLoader} from 'three/addons/loaders/STLLoader.js'
-import {model} from '../model.ts'
+import {axisVectors,model} from '../model.ts'
+import {attachDisplay,loadMesh} from '../toolMesh.ts'
+import {toolPlacement,attachment,type Attachment} from '../tool.ts'
 import {joints,rad} from '../signal.ts'
 import {readURDF} from './urdf.ts'
 import {readSTEP} from './step.ts'
 import type {LibraryModel} from './types.ts'
 
 export type Entry={id:string;name:string;format:LibraryModel['format'];files:File[]}
-export function builtin():LibraryModel{
+export function componentModel():LibraryModel{
+  const root=new T.Group()
+  const mesh=loadMesh(false)
+  const {rotation:[a,b,c]}=toolPlacement({...attachment(true),yaw:90})
+  mesh.quaternion.setFromRotationMatrix(new T.Matrix4().set(a[0],a[1],a[2],0,b[0],b[1],b[2],0,c[0],c[1],c[2],0,0,0,0,1))
+  root.add(mesh)
+  return {name:'发射机构 5.0 · 顶部打印接口',root,format:'STEP',parts:35,joints:[],warnings:[]}
+}
+export function builtin(payload?:Attachment):LibraryModel{
   const arm=model()
+  if(payload)attachDisplay(arm,false)({...payload,enabled:true})
   arm.frame.rotation.x=0
   arm.pose([0,0,0,0,0,0])
-  return {name:'Relay · 六轴机械臂',root:arm.frame,format:'URDF',parts:arm.parts.length,warnings:[],
+  const axes=axisVectors.map(v=>new T.Vector3().fromArray(v))
+  return {name:payload?'六轴机械臂 · 已挂载 5.0':'Relay · 六轴机械臂',root:arm.frame,format:'URDF',parts:arm.parts.length+(payload?34:0),warnings:[],
     joints:arm.pivots.map((p,i)=>({name:'J'+i+' '+joints[i],type:'revolute',min:-90,max:90,
-      set:(v:number)=>{p.rotation[i===0||i===5?'z':'y']=v*rad}}))}
+      set:(v:number)=>{p.quaternion.setFromAxisAngle(axes[i],v*rad)}}))}
 }
 
 async function readSTL(file:File):Promise<LibraryModel>{

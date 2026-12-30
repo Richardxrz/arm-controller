@@ -1,5 +1,6 @@
 import * as T from 'three'
-import {bracket,catalogue,mounts,type Drive} from './motors.ts'
+import {axisVectors} from './geometry.ts'
+import {catalogue,mounts,type Drive} from './motors.ts'
 
 // A revolved, chamfered casing, gasket, flange and socket caps. Each rigid
 // component uses one indexed mesh. Dimensions bound the complete assembly.
@@ -62,21 +63,15 @@ function shell(m:Drive,shaft:boolean){
 
 export function addDrives(pivots:T.Group[],parts:T.Mesh[],materials:T.Material[]){
   for(const m of mounts){
-    const p=pivots[m.joint],z=m.axis==='Z'
+    const p=pivots[m.joint]
+    const direction=new T.Vector3().fromArray(axisVectors[m.joint])
     for(const shaft of [false,true]){
       const piece=new T.Mesh(shell(m,shaft),materials)
       piece.userData.drive=m.joint
       piece.name='J'+m.joint+'-'+m.sku+(shaft?'-flange':'-case')
-      piece.rotation.x=(z?Math.PI/2:0)+(m.face<0?Math.PI:0)
-      if(z)piece.position.z=m.offset
-      else piece.position.y=m.offset
-      if(m.joint===5){
-        // Both surfaces follow the two support plates. Transmission ratio
-        // and direction are unconfirmed, so no fabricated shaft motion.
-        piece.position.fromArray(bracket.center)
-        piece.quaternion.setFromUnitVectors(new T.Vector3(0,1,0),new T.Vector3().fromArray(bracket.direction))
-        pivots[3].add(piece)
-      }else if(shaft)p.add(piece)
+      piece.quaternion.setFromUnitVectors(new T.Vector3(0,1,0),direction.clone().multiplyScalar(m.face))
+      piece.position.copy(direction).multiplyScalar(m.offset)
+      if(shaft)p.add(piece)
       else{
         piece.position.add(p.position)
         p.parent!.add(piece)

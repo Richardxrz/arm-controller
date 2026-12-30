@@ -1,28 +1,38 @@
-# Relay 0.17.0
+# Relay 0.18.0
 
-**[在线打开工作台](https://richardxrz.github.io/arm-controller/relay/)** · [六轴负载对照](https://richardxrz.github.io/arm-controller/relay/compare/) · [原版演示](https://richardxrz.github.io/arm-controller/demo/) · [使用说明](使用说明.md)
+**[Windows 安装程序](https://github.com/Richardxrz/arm-controller/releases/latest/download/Relay-Setup-x64.exe)** · [Mac 离线包](https://github.com/Richardxrz/arm-controller/releases/latest/download/Relay-Mac.zip) · [单文件版](https://github.com/Richardxrz/arm-controller/releases/latest/download/Relay-Offline.html) · [完整 Release](https://github.com/Richardxrz/arm-controller/releases/tag/relay-v0.18.0) · [在线预览](https://richardxrz.github.io/arm-controller/relay/)
 
-Relay 可在线预览，也可下载后离线运行，支持键鼠映射、模型导入、六轴数据回放和电机负载估算。网页使用 TypeScript 模拟输入，桌面版使用 Qt 6 和 C++ 采样。需要连接串口时，使用[仓库原客户端](../README.md#本机启动)。
+Relay 支持键鼠映射、模型导入、动作回放和六轴负载估算。桌面程序使用 Qt 6 和 C++ 采样。网页使用本地模拟输入，两种界面共用同一份计算模块。要连接串口，请查看[原版客户端](../README.md#本机启动)。
 
-## Windows 和 Mac 快速开始
+## 离线打开
 
-1. 在 GitHub 切换到 `main`，选择 **Code → Download ZIP** 并完整解压，或用 Git 克隆仓库。只想预览时，直接打开上方工作台即可。
-2. 打开 `relay` 文件夹，双击 `Relay.html`。也可直接用浏览器打开 `project/app/dist/index.html`。保留它旁边的 `Relay-CAD.js` 以导入 STEP。
-3. 点工作台右侧的「负载」，选择任意一轴查看重力矩和运动项。依次点「输入映射」→「六轴键盘」→「应用映射」，按住 D 或 A，观察 J0 和相应曲线。
+| 适用场景 | 下载 | 使用方法 |
+| --- | --- | --- |
+| **Windows 10 / 11 x64** | **[下载安装程序](https://github.com/Richardxrz/arm-controller/releases/download/relay-v0.18.0/Relay-Setup-x64.exe)** | 运行安装向导，选择安装目录。完成后从开始菜单打开「Relay 机械臂工作台」 |
+| Windows 免安装 | [便携 ZIP](https://github.com/Richardxrz/arm-controller/releases/download/relay-v0.18.0/Relay-Windows-x64.zip) | 完整解压后双击 `Windows/Relay.exe`，保留同目录的运行库 |
+| macOS | [Mac 离线包](https://github.com/Richardxrz/arm-controller/releases/download/relay-v0.18.0/Relay-Mac.zip) | 解压后双击 `Relay.html`，用浏览器打开。另附 Qt 本机构建文件 |
+| 只想下载一个小文件 | [单文件离线版](https://github.com/Richardxrz/arm-controller/releases/download/relay-v0.18.0/Relay-Offline.html) | 保存到电脑后用浏览器打开，已内置 STEP 解析器，可断网使用 |
 
-想快速比较两种载荷，可进入[在线对照页](https://richardxrz.github.io/arm-controller/relay/compare/) 或在本机打开 `负载示例/六轴负载对照.html`，选择 J1，在收臂与伸臂之间切换。示例中挂载 250 g 偏心件的保持扭矩约为 +0.61 和 −10.65 N·m。正负表示方向。加载动作和自定义质量的步骤见[电机负载说明](电机负载说明.md)。
+使用仓库源码时请保留 `relay` 整个文件夹。双击 `先读我.html` 查看图文索引，或打开 `Relay.html`。入口会转到 `project/app/dist/index.html`，请保留同层的 Relay-CAD.js。
+
+## 新版模型
+
+- J4 绑定双板间的纵向 4340，J5 绑定末端横向 4340。原 M2006 仅计随动质量和惯量。六列角度的顺序不变。
+- 已挂载的 5.0 组件按上部打印件确定参考点，35 个计重实例归为 18 组。前侧为预览初值，实物角度待核。[查看接口](检查图/顶部打印接口.jpg)与[三种朝向](检查图/三种朝向.jpg)。
+- 宇树 IM6014 的两种峰值按扭矩和速度方向区分。持续额定值未知时标记为待标定。组件内部按相对静止处理。
+- [六轴负载对照](https://richardxrz.github.io/arm-controller/relay/compare/)可以比较同一条轨迹的空载与带载输出。结果只供离线比较，未接入实物执行器，不能据此判断实物承载能力。
 
 ## 目录
 
 | 位置 | 内容 |
 | --- | --- |
-| [project](project/README.md) | React、TypeScript、Three.js 前端，Qt 6 桌面端，C++ 动力学模块、预构建页面与构建工具 |
-| [模型示例](模型示例) | 供模型库导入的 STEP、URDF 与 STL 示例。导入六轴机械臂时同时选中 URDF 及同目录 17 个 STL |
-| [电机模型](电机模型/安装说明.md) | 装配检视、四台和五台附加电机的 URDF、网格、GLB 与安装参数 |
-| [负载示例](负载示例) | 动作 CSV、两套参数、参考输出、质量图册和交互对照页 |
-| [lab](lab/复测.md) | 复测脚本、验收目标和离线校核 |
-| [评估](评估/负载估算复核.md) | 采样频率与质量误差对估算的影响 |
-| [第三方声明](project/notices/说明.md) | 模型来源、前端与桌面依赖许可 |
+| [使用说明](使用说明.md) · [键鼠与模型库](键鼠与模型库.md) | 输入、预览、导入、录制与回放 |
+| [电机负载说明](电机负载说明.md) · [计算公式](负载公式与校核.md) | 参数依据、假设、分项与算例 |
+| [电机模型](电机模型/安装说明.md) · [模型示例](模型示例) | URDF、STL、GLB 与简单 STEP。导入带载 URDF 时同时选择 18 个网格 |
+| [负载示例](负载示例) · [动力学校核](动力学校核) | 参考轨迹、参数 JSON、分组和逐轴结果 |
+| [验证](验证/复核结果.md) · [复测](lab/复测.md) | 本版数值、界面和性能回归，旧版评估单独保留 |
+| [project](project/README.md) · [发布说明](project/tools/发布说明.md) | 前端、Qt 后端、内核和可重复执行的打包工具 |
+| [第三方声明](project/notices/说明.md) | 模型来源与许可 |
 
 ## 开发与复测
 
@@ -46,8 +56,4 @@ ctest --test-dir relay/project/build-core -C Release --output-on-failure
 
 桌面版的 Qt 套件需包含 WebEngineWidgets 和 WebChannel。参阅 [Windows 构建](project/README.md#windows)、[Mac 构建](Mac%20构建.md)和[负载模块构建](project/tools/负载构建.md)。Mac 浏览器预览与原生构建分开验证，当前尚未在 macOS 实机检验原生应用。
 
-## 估算边界
-
-模型内 J2 使用宇树 IM6014，J5 由两块前臂板之间的 4340 驱动，M2006 只计随动质量和惯量。外部传动比暂按 1∶1。4 mm 玻纤板、CNC 铝合金和打印件的质量仍需实测校准。这里只用模拟或导入数据，没有发送执行器指令的路径。估算结果不能用来判断实物承载上限。
-
-[使用说明](使用说明.md) · [键鼠与模型库](键鼠与模型库.md) · [回到仓库首页](../README.md)
+[回到仓库首页](../README.md)

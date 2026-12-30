@@ -1,5 +1,6 @@
 #pragma once
 #include "signal.hpp"
+#include "rig.hpp"
 #include <QElapsedTimer>
 #include <QDateTime>
 #include <QTimer>
@@ -95,7 +96,9 @@ public slots:
         if(text.size()>16000){emit saved(tr("参数文件过大"));return;}
         const auto profile=QJsonDocument::fromJson(text.toUtf8());
         const auto o=profile.object();
-        if(o.size()!=2||o.value("model").toString()!="relay-arm2-load-v1"||!o.value("settings").isObject()){
+        if(o.size()!=3||o.value("model").toString()!="relay-arm2-load-v2"||
+           o.value("step").toString()!=QLatin1String(relay::load::stepSignature)||
+           !o.value("settings").toObject().value("tool").isObject()){
             emit saved(tr("负载参数格式错误"));return;
         }
         writeFile(QString::fromUtf8(profile.toJson(QJsonDocument::Compact)),false,true);
@@ -105,7 +108,7 @@ private:
         // QA exercises the entire bridge validation without displaying a file dialog.
         if(qApp->arguments().contains("--verify")){
             if(loads)qApp->setProperty("loadCsvChecked",csv.size()>100000);
-            if(profile)qApp->setProperty("loadProfileChecked",csv.contains("relay-arm2-load-v1"));
+            if(profile)qApp->setProperty("loadProfileChecked",csv.contains("relay-arm2-load-v2") && csv.contains(relay::load::stepSignature));
             return;
         }
         saving_=true;

@@ -4,7 +4,7 @@ import {finishes,sheetOpacity,storedFinish,isFinish} from '../src/finish.ts'
 import {evaluate,standard,withShoulder,exportMass} from '../assembly/physical.ts'
 import {clipDemo,parseCSV} from '../src/signal.ts'
 import {readFileSync} from 'node:fs'
-const origin=[[0,39.7,-61],[0,0,61],[-95.65,-8.3,270.85],[117.15,-1.4,182.35],[133.9,7.5,-66],[0,0,-56.5]]
+import {offsets as origin} from '../src/geometry.ts'
 
 test('八款显示预设不写入机械参数，电机和法兰始终为不透明金属',()=>{
   assert.equal(storedFinish(),'粉晶')
@@ -21,11 +21,12 @@ test('八款显示预设不写入机械参数，电机和法兰始终为不透�
   }
 })
 
-test('关节 J5 自转不改变前臂传动电机合成质心与惯量',()=>{
+test('J5 俯仰不改变定子合成质心与惯量，J4 滚转会改变 J5 的惯量方向',()=>{
   const a=[20,-15,53,42,-17,-88]
   for(const mask of [standard,withShoulder]){
     const x=evaluate(a,mask,origin)
     assert.deepEqual(x,evaluate([...a.slice(0,5),72],mask,origin))
+    assert.notDeepEqual(x.tensor,evaluate([...a.slice(0,4),60,a[5]],mask,origin).tensor)
     assert.ok(Math.abs(x.kg-(mask===standard?1.982:2.878))<1e-10)
     assert.ok(x.tensor.slice(0,3).every(i=>i>0))
   }

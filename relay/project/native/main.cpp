@@ -110,7 +110,14 @@ static void checkLoads(Workbench &window) {
           await pause(180)
           await choose('.tab .load-open')
           await choose('dialog.load-dialog footer .secondary')
-          await choose('.load-views button:nth-child(4)')
+          await choose('.load-views button[data-view="formula"]')
+          const residual=document.querySelector('.term-grid')?.dataset.residual
+          if(!(Number(residual)<1e-8))throw Error('formula')
+          await choose('.load-views button[data-view="model"]')
+          const grams=Number(document.querySelector('[data-tool-grams]')?.dataset.toolGrams)
+          if(!(Math.abs(grams-1230.91012)<1e-3))throw Error('payload')
+          document.body.dataset.loadGrams=grams
+          document.body.dataset.loadResidual=residual
           await choose('.profile-actions button:last-child')
           await choose('.load-views button:first-child')
         }
@@ -121,6 +128,8 @@ static void checkLoads(Workbench &window) {
         page->runJavaScript(QStringLiteral(R"JS(
            JSON.stringify({
              status:document.body.dataset.loads,
+             grams:document.body.dataset.loadGrams,
+             residual:document.body.dataset.loadResidual,
              columns:document.querySelectorAll('.load-dialog .load-hd span').length,
              nm:Array.from(document.querySelectorAll('.tab .load-value'),b=>Number(b.dataset.nm)),
              joint:document.querySelector('.tab .load-value[data-peak="34.4"],.tab .load-value[data-peak="31.7"] .load-sku')?.innerText,
@@ -133,7 +142,7 @@ static void checkLoads(Workbench &window) {
             const auto torque=result.value("nm").toArray();
             result["csv"]=qApp->property("loadCsvChecked").toBool();
             result["profile"]=qApp->property("loadProfileChecked").toBool();
-            const bool ok=torque.size()==6&&qAbs(torque.at(1).toDouble()+5.696963638)<1e-6&&
+            const bool ok=torque.size()==6&&qAbs(torque.at(1).toDouble()+9.568794807)<1e-6&&
                 result.value("columns").toInt()==6&&result.value("cells").toInt()==6&&
                 result.value("mode").toString()=="1"&&result.value("status").toString()=="ready"&&
                 result.value("csv").toBool()&&result.value("profile").toBool();
@@ -150,7 +159,7 @@ int main(int argc,char **argv){
     QApplication::setAttribute(Qt::AA_ShareOpenGLContexts);
     QApplication app(argc,argv);
     app.setApplicationName(QStringLiteral("Relay"));
-    app.setApplicationVersion(QStringLiteral("0.17.0"));
+    app.setApplicationVersion(QStringLiteral("0.18.0"));
     app.setWindowIcon(QIcon(QStringLiteral(":/brand/relay.png")));
     LocalResources resources;
     const bool verifying=app.arguments().contains("--verify");

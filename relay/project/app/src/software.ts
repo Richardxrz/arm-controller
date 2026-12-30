@@ -11,6 +11,8 @@ export function software(canvas:HTMLCanvasElement,camera:T.OrthographicCamera,ar
     const indexed=part.geometry
     part.geometry=indexed.toNonIndexed()
     indexed.dispose()
+    // 原 CAD 法线以归一化 int16 压缩，CPU 光照读取浮点法线，避免把亮度放大 32767 倍。
+    part.geometry.deleteAttribute('normal')
     part.geometry.computeVertexNormals()
   }
   const ctx=canvas.getContext('2d',{alpha:true})!
@@ -57,8 +59,8 @@ export function software(canvas:HTMLCanvasElement,camera:T.OrthographicCamera,ar
         const z0=a[2]*xa+a[6]*ya+a[10]*za+a[14],z1=a[2]*xb+a[6]*yb+a[10]*zb+a[14],z2=a[2]*xc+a[6]*yc+a[10]*zc+a[14]
         normal.fromArray(nrm,i).applyMatrix3(normalMatrix)
         if(normal.z<0)normal.negate()
-        const lum=(.5+Math.max(0,normal.dot(light))*.64+Math.max(0,-normal.x)*.13)*(k===4?1:.42+.58*(lightness[i]+lightness[i+3]+lightness[i+6])/765)
-        if(k===4){base[0]=linear[lightness[i]];base[1]=linear[lightness[i+1]];base[2]=linear[lightness[i+2]]}
+        const lum=(.5+Math.max(0,normal.dot(light))*.64+Math.max(0,-normal.x)*.13)*(k>=4?1:.42+.58*(lightness[i]+lightness[i+3]+lightness[i+6])/765)
+        if(k>=4){base[0]=linear[lightness[i]];base[1]=linear[lightness[i+1]];base[2]=linear[lightness[i+2]]}
         const glint=Math.pow(Math.max(0,normal.dot(spec)),24)*76+Math.pow(1-normal.z,4)*21
         const glass=transparent?Math.pow(Math.max(0,1-normal.z),1.9):0
         const alpha=transparent?Math.min(247,Math.round((mat.opacity+.18+glass*.48)*255)):255

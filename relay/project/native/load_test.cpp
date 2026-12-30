@@ -28,15 +28,20 @@ int main(){
         inverse(arm,p.q,out);
         near(out.hold[1],0,"vertical gravity");
         for(int j=2;j<6;j++)near(out.hold[j]+out.extra[j],0,"downstream");
-        // Centred body undergoing pure spin. Gravity should never load J0 or J5.
+        // J5 is the transverse pitch joint. Its pure spin reacts on J3, not base yaw.
         Link wrist[N]{};
-        wrist[5].kg=.3;wrist[5].zz=.008;
+        wrist[5].kg=.3;wrist[5].yy=.008;
         Result spin{};spin.acc[5]=4;
         p.q[1]=0;
         inverse(wrist,p.q,spin);
         near(spin.hold[5],0,"tool gravity");
         near(spin.extra[5],.032,"spin");
-        near(spin.extra[0],.032,"reaction");
+        near(spin.extra[0],0,"yaw orthogonal");
+        near(spin.extra[3],.032,"reaction");
+        wrist[5].com={.1,0,0};
+        inverse(wrist,p.q,spin);
+        near(spin.hold[5],-.03*gravity,"pitch load");
+        near(spin.extra[5],.044,"pitch parallel axis");
         Frame f[17]{};
         for(int i=0;i<17;i++){
             double t=i*.01;f[i].t=t;
@@ -44,6 +49,10 @@ int main(){
         }
         const auto r=estimate(defaults,f,16,true);
         near(r.mode,Motion,"fit");
+        auto table=estimate(defaults,f,16,true,tableInertia);
+        auto reflected=estimate(defaults,f,16,true,reflectedInertia);
+        near(table.extra[2]-r.extra[2],tableInertia*r.acc[2],"output inertia only");
+        near(reflected.extra[2]-r.extra[2],reflectedInertia*r.acc[2],"reflected inertia only");
         for(int j=0;j<N;j++){
             near(r.speed[j],(3+8*.16+15*.16*.16)*rad,"speed");
             near(r.acc[j],(8+30*.16)*rad,"acceleration");
@@ -64,7 +73,7 @@ int main(){
             for(int j=0;j<N;j++)q[j]=90*std::sin(.41*k+j*1.37);
             for(int j=0;j<N;j++){
                 Result e{};e.acc[j]=1;
-                inverse(defaults,q,e);
+                inverse(k%2?defaults:stepRig,q,e);
                 for(int l=0;l<N;l++)M[l][j]=e.extra[l];
             }
             double L[N][N]{};

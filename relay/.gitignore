@@ -22,3 +22,10 @@ Thumbs.db
 **/relay-qa.*
 **/loads-qa.*
 **/cad-qa.*
+# 仅保存已检查的离线回归结果。
+!/验证/relay-qa.json
+!/验证/cad-qa.json
+!/验证/loads-qa.json
+/shots/
+/bin/
+/temp/

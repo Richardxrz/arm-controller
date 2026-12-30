@@ -18,3 +18,9 @@ project/app/src/han.css linguist-generated=true
 project/app/assembly/han.css linguist-generated=true
 电机模型/装配检视.html linguist-generated=true -whitespace
 project/notices/**/*.txt linguist-vendored=true whitespace=-trailing-space,cr-at-eol
+*.jpg binary
+检查图/*.jpg linguist-generated=true
+动力学校核/** linguist-generated=true
+负载示例/*.csv linguist-generated=true
+project/app/src/toolParts.ts linguist-generated=true
+project/assets/tool-audit.json linguist-generated=true

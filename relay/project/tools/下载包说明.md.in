@@ -1,0 +1,18 @@
+# Relay 0.18.0 · 六轴机械臂工作台
+
+[打开图文指南](先读我.html)　[打开工作台](Relay.html)　[对比空载和挂载](负载示例/六轴负载对照.html)
+
+## 打开程序
+
+- **Windows 安装版**　从开始菜单打开「Relay 机械臂工作台」。软件安装在你选择的目录，支持当前用户安装。退出后可从 Windows 设置的「已安装的应用」中卸载。
+- **Windows 免安装版**　完整解压，双击 Windows 文件夹里的 `Relay.exe`。请保留其他文件。
+- **Mac 版**　完整解压，双击 `Relay.html`。如需本机构建 Qt 程序，请查看[Mac 构建步骤](Mac%20构建.html)。包内没有已签名的 .app。
+- **通用浏览器版**　双击本包的 `Relay.html`，请让 `Relay-CAD.js` 和它留在一起。还可单独下载[内置 STEP 解析器的单文件版](https://github.com/Richardxrz/arm-controller/releases/download/relay-v0.18.0/Relay-Offline.html)。
+
+## 首次体验
+
+在「模型库」选择「已挂载 5.0」，查看腕部关节。回到工作台，点击关节面板底部的质量可核对上部打印接口。打开「负载 → 负载分析 → 计算公式」可查看六轴力矩的各项贡献。计算使用模拟或导入数据。模型与重量均需实测校准。
+
+关闭程序或刷新网页前，请先导出需要保留的动作与参数。Windows 应用保存在 RelayData 中的个人模型和偏好会在常规卸载后保留。浏览器的数据由对应浏览器管理。
+
+[使用说明](使用说明.html) · [参数依据](电机负载说明.html) · [计算公式](负载公式与校核.html) · [第三方声明](notices/说明.md) · [项目与源码](https://github.com/Richardxrz/arm-controller/tree/relay-v0.18.0/relay)

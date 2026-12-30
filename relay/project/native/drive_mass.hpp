@@ -1,5 +1,6 @@
 #pragma once
 #include "drive_catalogue.hpp"
+#include "axis_data.hpp"
 #include <cmath>
 #include <numbers>
 #include <stdexcept>
@@ -30,25 +31,26 @@ inline Matrix product(const Matrix &a, const Matrix &b) {
             for (int k=0;k<3;++k) out[r][c]+=a[r][k]*b[k][c];
     return out;
 }
-inline Matrix joint(double angleDeg,bool z) {
+inline Matrix joint(double angleDeg,int i) {
     const double value=angleDeg*(std::numbers::pi/180.);
-    const double c=std::cos(value),s=std::sin(value);
-    if (z) return Matrix{{{c,-s,0},{s,c,0},{0,0,1}}};
-    return Matrix{{{c,0,s},{0,1,0},{-s,0,c}}};
+    const double c=std::cos(value),s=std::sin(value),d=1-c;
+    const auto &[x,y,z]=relay::jointAxis[i];
+    return Matrix{{{c+x*x*d,x*y*d-z*s,x*z*d+y*s},
+                   {y*x*d+z*s,c+y*y*d,y*z*d-x*s},
+                   {z*x*d-y*s,z*y*d+x*s,c+z*z*d}}};
 }
 inline Result evaluate(const Angles &deg, unsigned selected=all) {
     if (!selected || (selected & ~all))throw std::invalid_argument("unknown drive selection");
     Result result{};
-    Matrix rotation=joint(0,true);
+    Matrix rotation=joint(0,0);
     Vec jointPosition{};
     std::array<Vec,6> centre{},axis{};
     for (int i=0;i<6;i++){
         if (!std::isfinite(deg[i])||std::abs(deg[i])>90.)
             throw std::invalid_argument("angle outside the preview range");
-        const bool z=i==0||i==5;
         const Vec step=product(rotation,origin[i]);
         // Evaluate each mounting against its actual parent link, before the
-        // next revolute joint. The remote J5 motor and J4 share parent J3.
+        // next revolute joint. The J4 stator belongs to J3, the J5 stator to J4.
         for (const auto &m:motors) {
             if (m.stage!=i||!(selected & (1u<<m.id))) continue;
             axis[m.id]=product(rotation,m.axis);
@@ -60,7 +62,7 @@ inline Result evaluate(const Angles &deg, unsigned selected=all) {
             result.kg+=m.kg;
         }
         for (int k=0;k<3;++k) jointPosition[k]+=step[k];
-        rotation=product(rotation,joint(deg[i],z));
+        rotation=product(rotation,joint(deg[i],i));
     }
     for (auto &x:result.centre)x/=result.kg;
     for (const auto &m:motors) {

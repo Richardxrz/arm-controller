@@ -50,7 +50,7 @@ function Footer({inspect}:{inspect:()=>void}){
       <i className="divider"/><button className="inspect-rate" title="查看接收速率、样本连续性和到达间隔" aria-label="采样诊断" onClick={inspect}><Signal/>采样 <b>{rate?Math.max(1,rate)+' Hz':'—'}</b></button>
       {record&&<span className="status-rec"><Radio/>录制中</span>}
     </div>
-    <div className="status-right"><span><Box/>{backend}</span><i className="divider"/><span className="version">v0.17.0</span>
+    <div className="status-right"><span><Box/>{backend}</span><i className="divider"/><span className="version">v0.18.0</span>
       <i className="divider"/><span><Clock3/><b>{clockText(now)}</b></span>
     </div>
   </footer>

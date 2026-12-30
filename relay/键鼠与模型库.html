@@ -1,0 +1,91 @@
+<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="referrer" content="no-referrer"><title>从按键到关节 · Relay 0.18.0</title><style>
+*{box-sizing:border-box}
+:root{color-scheme:light;--line:#e8dee3;--base:#2b2630;--muted:#665e6a;--rose:#972959;--pink:#f9e8ef;--bg:#fbf9fb}
+body{margin:0;color:var(--base);font:16px/1.78 -apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif;font-variant-numeric:tabular-nums;background:radial-gradient(ellipse 90vw 59vh at 86% -19%,#fae2ec,transparent),var(--bg);overflow-wrap:anywhere}
+a{color:var(--rose);text-decoration:underline;text-decoration-color:#dcb8c9;text-underline-offset:4px}
+a:hover{text-decoration-color:currentColor}
+:focus-visible{outline:3px solid #b84178;outline-offset:4px}
+header{display:flex;align-items:center;justify-content:space-between;gap:14px;border-bottom:1px solid var(--line);padding:19px 0;flex-wrap:wrap}
+header a{text-decoration:none;color:inherit}header strong{font:italic 800 27px Arial;letter-spacing:-1.3px;margin-right:12px}
+small,footer,figcaption{color:var(--muted);font-size:14px}
+nav{display:flex;align-items:center;gap:23px;flex-wrap:wrap}
+nav a{font-weight:550;color:#524955;font-size:15px;text-decoration:none}
+nav a:hover{color:var(--rose);text-decoration:underline}
+nav a.cta,a.cta{display:inline-block;text-decoration:none;background:#2c2630;border-radius:28px;padding:10px 21px;font-weight:600;color:white;font-size:15px}
+a.cta:hover{background:#85234e}
+main,footer,header{width:min(1192px,90%);margin:auto}
+article{max-width:980px;margin:40px auto 80px}
+p,li{color:#514853}
+b,strong{color:var(--base)}
+h1,h2,h3{line-height:1.32;letter-spacing:-.035em;text-wrap:balance}
+h1{font-size:clamp(30px,3.1vw,44px);margin:18px 0}
+h2{font-size:25px;margin:41px 0 14px;border-top:1px solid var(--line);padding-top:25px}
+h3{font-size:19px;margin:25px 0 12px}
+li{margin:8px 0}ul,ol{padding-left:24px}
+.scroll{margin:23px 0;border-radius:16px;overflow-x:auto;border:1px solid var(--line)}
+table{border-collapse:collapse;width:100%;text-align:left;font-size:15px;line-height:1.62;background:#ffffffcc}
+thead{background:#f3edf1}
+th,td{padding:12px 15px;vertical-align:top;min-width:95px}
+th{white-space:nowrap;font-size:14px}
+td{border-top:1px solid #efe7eb}td:first-child{min-width:137px}
+td.num{white-space:nowrap;text-align:right}
+pre,code{font-family:ui-monospace,"Cascadia Code",Consolas,monospace;font-size:15px}
+code{background:#f3ecf0;border-radius:5px;padding:2px 5px}
+pre{line-height:1.88;overflow:auto;background:#302938;color:#fcf6fb;padding:22px 26px;margin:18px 0;border-radius:17px}
+footer{padding:23px 0 50px;margin-top:45px;border-top:1px solid var(--line);display:flex;gap:22px;flex-wrap:wrap;justify-content:space-between}
+.lead{display:grid;grid-template-columns:minmax(240px, .74fr) minmax(0,1.26fr);align-items:center;gap:42px;margin:42px 0 10px}
+.lead h1{margin:10px 0;font-size:clamp(31px,3.25vw,45px);letter-spacing:-.045em}
+.lead p{margin:1em 0 1.5em}
+.kicker{color:var(--rose);font-size:14px;font-weight:650;letter-spacing:.075em}
+figure{min-width:0;margin:0}
+#viewer{border-radius:23px;overflow:hidden;box-shadow:0 10px 32px #61273f12;background:#f1e9ee;display:block;aspect-ratio:5/3}
+#viewer img{display:block;width:100%;height:100%;object-fit:contain}
+.tabs{display:flex;gap:4px;flex-wrap:wrap;margin:14px 0 0;justify-content:center}
+button{color:#584e59;font:inherit;font-size:14px;font-weight:600;border:1px solid transparent;background:transparent;padding:6px 15px;border-radius:22px;cursor:pointer}
+button[aria-pressed=true]{color:#85214b;background:var(--pink);border-color:#edd2df}
+button:hover{border-color:#d6bac9}
+.buttons{display:flex;align-items:center;gap:19px;flex-wrap:wrap}
+.shelf{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:30px;padding:28px 0;border-top:1px solid var(--line);margin-top:38px}
+.shelf h2{font-size:21px;border:0;padding:0;margin:0 0 15px}
+.shelf p{font-size:15px;margin:8px 0 13px}
+.shelf a{font-weight:600;font-size:15px}
+.subnav{display:flex;gap:12px 23px;flex-wrap:wrap;margin-top:8px;padding:20px 0;border-top:1px solid var(--line)}
+.subnav a{font-size:15px}
+.note{font-size:14px;margin:5px 0;color:var(--muted)}
+@media(max-width:865px){.lead{grid-template-columns:1fr;gap:22px;margin-top:26px}.shelf{grid-template-columns:1fr;gap:20px;margin-top:22px}nav{gap:13px}header small{display:none}header a.cta{padding:7px 14px}header{padding:14px 0}.lead h1{margin:7px 0}.lead p{margin:10px 0 16px}}
+@media(max-width:500px){body{font-size:15px}header,main,footer{width:92%}nav{gap:12px}nav a{font-size:13px}header strong{font-size:23px;margin-right:0}header .cta{display:none!important}button{padding:6px 8px;font-size:13px}pre{font-size:13px;padding:16px}h2{font-size:22px}.shelf{gap:20px}td{font-size:14px}th,td{padding:10px}.tabs{gap:1px}article{margin-top:26px}}
+@media print{header,footer,nav,.tabs,.buttons,.subnav{display:none}main{width:100%}body,td{font-size:10pt;background:white;color:black}article{margin:0}table,pre{font-size:9pt}tr,pre{break-inside:avoid}h1,h2,h3{break-after:avoid}a{color:inherit;text-decoration:none}pre{color:black;background:#fafafa;border:1px solid #ccc;white-space:pre-wrap}th,td{padding:6px;min-width:0!important}.scroll{border-radius:0;overflow:visible}h2{font-size:16pt}}
+</style></head>
+<body><header><a href="先读我.html"><strong>Relay</strong><small>0.18.0　/　机械臂工作台</small></a>
+<nav><a href="使用说明.html">使用说明</a><a href="负载公式与校核.html">计算公式</a><a href="验证/复核结果.html">验证记录</a><a class="cta" href="Relay.html">打开工作台 ↗</a></nav></header>
+<main><article>
+<h1>从按键到关节</h1>
+<h2>试一次肩部旋转</h2>
+<ol>
+<li>打开「输入映射」，点「六轴键盘」和「应用映射」。</li>
+<li>按住 D 半秒，再松开。看右侧 J0 的 A / D 标签、角度读数和底部曲线。机械臂围绕底座旋转，松开后停住。A 控制相反方向。</li>
+<li>按住 E，看 J2 和后端连杆一起运动。点击关节名称可定位。若该行显示「手动」，点它恢复跟随。</li>
+</ol>
+<p>按键映射到模型中的关节角度。实物电机正反、减速比、零点和安全限位还没有校准，不能把这些方向或 ±90° 预览边界直接用于实机。</p>
+<div class="scroll"><table><thead><tr><th scope="col">关节</th><th scope="col">模型动作</th><th scope="col">减小</th><th scope="col">增大</th><th scope="col">键鼠联控</th></tr></thead><tbody><tr><td>J0</td><td>底座带动肩部旋转</td><td>A</td><td>D</td><td>A / D</td></tr><tr><td>J1</td><td>肩部俯仰</td><td>S</td><td>W</td><td>S / W</td></tr><tr><td>J2</td><td>肘部俯仰</td><td>Q</td><td>E</td><td>Q / E</td></tr><tr><td>J3</td><td>前臂俯仰</td><td>J</td><td>L</td><td>窗口内鼠标横向位置</td></tr><tr><td>J4</td><td>腕部滚转</td><td>K</td><td>I</td><td>窗口内鼠标纵向位置</td></tr><tr><td>J5</td><td>末端俯仰</td><td>U</td><td>O</td><td>滚轮向下 / 向上</td></tr></tbody></table></div>
+<h2>换键和保存</h2>
+<p>在「输入映射」选择「本机键盘」，点通道右侧的调节图标。从其他设备切到键盘时默认使用「直接映射」。如果要松键停住，请改选「连续调节」。分别点负向与正向按钮，然后按键。例如给 J2 录入 Z 和 X。可以清除其中一个方向。按 Esc 取消录入。多关节共用一个键时会提示。点「确定」后仍需「应用映射」。界面只读取当前窗口内的输入，不保存输入的文本。</p>
+<ul>
+<li>连续调节时，键盘按住每秒约改变 32° 乘以增益，松开或窗口失焦后停止。新方案会从应用时的关节位置开始。双向键同时按下时抵消。</li>
+<li>直接映射时，键盘按住给出 ±32° 乘以增益，松开回到 0°。可逐轴调增益或反向。手动接管优先。</li>
+<li>鼠标支持 X、Y、左、右、中键、滚轮、左右键对和侧键对。X、Y 以窗口中心为零，直接映射满量程 ±36°。滚轮按短脉冲响应，作为关节输入时可按住 Alt 滚动调整工作台镜头。系统可能保留部分功能键或鼠标侧键。</li>
+<li>点「保存方案」在当前环境保存一套配置，再保存会覆盖它。下次先点「载入方案」，再点「应用映射」。临时虚拟节点无法跨会话保存。「恢复默认 → 应用映射」可回到六路模拟信号。</li>
+</ul>
+<h2>模型库</h2>
+<p>库内有「六轴机械臂」「已挂载 5.0」「发射机构 5.0」三个内置项目。第二个可分别调整 J4 的滚转和 J5 的俯仰，第三个用于单看组件。模型库展示预设，工作台的临时参数只在工作台和回放中使用。自有文件的导入不会覆盖内置驱动、材料或质量。</p>
+<p>选择「已挂载 5.0」查看默认整臂，或用下表的同名文件夹复核导出的 URDF。独立 STEP 解析器报告的是网格数量，负载分析按原装配树统计 35 个计重实例。一个实例可能包含多个网格。</p>
+<p>在顶栏打开「模型库」，点击「导入模型」或把文件拖到页面。模型使用独立视口。带活动关节的模型提供关节滑杆和「恢复姿态」按钮。重新载入文件时从初始姿态开始。切到模型库会释放当前按住的键，直接映射的角度可能因此回零。正在进行的录制会继续采样工作台的六轴，库内滑杆不参与录制。</p>
+<div class="scroll"><table><thead><tr><th scope="col">测试文件</th><th scope="col">操作和预期</th></tr></thead><tbody><tr><td>模型示例/旋转与直线关节.urdf</td><td>直接打开，不需要外部网格。滑台范围 ±95 mm，摆臂范围 ±90°，可观察父关节如何带动子关节</td></tr><tr><td>模型示例/bracket.step</td><td>选中这一个文件。可看到两处通孔和一个倒角长槽，包围盒为 80 × 45 × 12 mm</td></tr><tr><td>模型示例/六轴机械臂</td><td>进入该目录，全选一个 URDF 和 17 个 STL，同时打开。可调六个活动关节</td></tr><tr><td>模型示例/已挂载-5.0</td><td>同时选中一个 URDF 和 18 个 STL，共 19 个文件。6 个活动关节，外载以固定关节附在 J5。文件包含 13 个刚体的估算质量、质心与惯量</td></tr><tr><td>单独导入同一 URDF</td><td>提示缺少的网格，仍可调节关节骨架</td></tr><tr><td>独立的 STL</td><td>文件不带单位，单独打开按毫米解释。URDF 引用的网格遵循 URDF 的米制与 scale</td></tr></tbody></table></div>
+<p>装配导出目录保留原来的 meshes 子目录。示例目录为方便一次选择，把同一套网格和 URDF 放在了一层，仅调整了引用路径。自有模型也可以先在新文件夹中集中 URDF 和引用所需的 STL。重名时请修正名称和引用。</p>
+<p>URDF 支持固定、旋转、连续、直线关节、常见基本体和本机 STL。缺件会给出警告。mimic 作为独立关节预览，平面和浮动关节固定显示，暂不加载贴图、在线资源或 Xacro 宏。STEP/STP 在本机转换为静态三角网格，保留可用零件颜色，无装配约束、参数特征或 CAD 编辑。无 WebGL 2 时模型库提供参数查看。</p>
+<p>每次导入一个主文件，最多选 160 个文件，合计不超过 48 MiB。URDF 正文最多 2 MiB，引用的单个 STL 最多 32 MiB，URDF 预览上限 60 万三角面。STEP 上限为 1200 个网格零件和 100 万三角面，工作线程解析超过 45 秒会停止。大型或复杂模型可能需要简化。点击移除并确认只会删除库内副本，原文件仍在。浏览器和桌面版各用各的存储，隐私模式或空间不足可能无法保留副本。请保留原始文件。</p>
+<h2>本机数据</h2>
+<p>Windows 版在安装或解压目录的 RelayData 下保存模型副本和偏好。常规卸载会保留此文件夹。浏览器版由当前浏览器和打开位置决定存储范围。请勿转发个人 RelayData 或浏览器资料。动作录制仍只在当前会话保留，刷新或退出前请导出 CSV。</p>
+</article></main>
+<footer><span>Relay 0.18.0　·　离线模型预览与估算　·　未连接实机</span><a href="先读我.html">返回图文入口 ↑</a></footer></body></html>

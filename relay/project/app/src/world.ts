@@ -7,6 +7,7 @@ import {orbitPath,progress} from './orbit.ts'
 import {oblique,projection} from './framing.ts'
 import {bus} from './engine.ts'
 import {home} from './signal.ts'
+import {attachDisplay} from './toolMesh.ts'
 import {software} from './software.ts'
 
 export type CameraView='斜视'|'正视'|'侧视'|'俯视'
@@ -33,10 +34,12 @@ function prepare(root:HTMLDivElement){
   scene.add(arm.frame)
   const camera=new T.OrthographicCamera(-300,300,240,-240,1,5000)
   const context=canvas.getContext('webgl2',{alpha:true,antialias:false,depth:false,powerPreference:'high-performance'})
-  // The CPU renderer flattens all buffers during setup. GPU skins can be lazy.
-  if(!context)arm.ensureShell()
+  // Reserve the shell material index before preparing the depth-buffered CPU path.
+  arm.ensureShell()
+  const syncTool=attachDisplay(arm,!context)
+  syncTool(bus.loadStudy.settings.tool)
   const engine=context?useGPU(canvas,context,scene,camera):software(canvas,camera,arm)
-  return {canvas,arm,camera,context,engine}
+  return {canvas,arm,camera,context,engine,syncTool}
 }
 
 let unused:ReturnType<typeof prepare>|null=null
@@ -145,16 +148,22 @@ export function createViewer(params:StageParams){
     })
     finish=bus.finish
   }
+  let lastStudy:typeof bus.loadStudy|undefined
   const layers=()=>{
-    if(lastMask===bus.hiddenMotors&&skin===bus.finish)return
+    if(lastMask===bus.hiddenMotors&&skin===bus.finish&&lastStudy===bus.loadStudy)return
+    lastStudy=bus.loadStudy
+    stage.syncTool(lastStudy.settings.tool)
+    root.dataset.payload=lastStudy.settings.tool.enabled?'step':'manual'
+    root.dataset.grams=String(lastStudy.rig.tool.grams)
     lastMask=bus.hiddenMotors
     skin=bus.finish
     const cosmetic=skin==='樱铠'
     if(cosmetic)arm.ensureShell()
     for(const part of arm.parts){
       const {drive,shell}=part.userData
+      if(part.userData.attachment)continue
       if(shell!==undefined)part.visible=cosmetic
-      else if(drive!==undefined)part.visible=!(lastMask&(1<<drive))&&(!cosmetic||drive===5)
+      else if(drive!==undefined)part.visible=!(lastMask&(1<<drive))&&(!cosmetic||drive===4)
       else part.visible=!cosmetic||['J3','J4','J5'].includes(part.name)
     }
   }
@@ -170,6 +179,11 @@ export function createViewer(params:StageParams){
     arm.pose(useCurrent?params.pose(performance.now()):home)
     layers()
     const box=bounds(arm,aim)
+    // 默认构图同时容纳工作姿态和 CAD 零位。主动点「居中适配」仍只对当前姿态取景。
+    if(!useCurrent){
+      arm.pose([0,0,0,0,0,0]);box.union(bounds(arm,aim))
+      arm.pose(params.pose(performance.now()));box.union(bounds(arm,aim))
+    }
     const center=box.getCenter(new T.Vector3()).applyMatrix4(aim.matrixWorld)
     arm.pose(params.pose(performance.now()))
     moveTo(center,direction,box.getSize(new T.Vector3()),1,animate?-1:0)
@@ -182,7 +196,7 @@ export function createViewer(params:StageParams){
   const leader=mark.querySelectorAll('line'),anchor=mark.querySelector('g')!
   const radius=anchor.querySelector('circle')!,caption=anchor.querySelector('g')!
   const drawMass=()=>{
-    const {payload,centre,radius:mm}=bus.loadStudy.settings
+    const {grams:payload,centre,radius:mm}=bus.loadStudy.rig.tool
     if(!params.showPayload()||!payload||!bus.prefs.marks){
       if(mark.style.display!=='none')mark.style.display='none'
       return
@@ -199,7 +213,7 @@ export function createViewer(params:StageParams){
     anchor.setAttribute('transform','translate('+x+','+y+')')
     const r=mm*h*camera.zoom/(camera.top-camera.bottom)
     radius.setAttribute('r',String(r))
-    const dx=x>w-122?-63:63
+    const dx=x>w-122?-69:69
     const dy=y>h-90?-22:22
     caption.setAttribute('transform','translate('+dx+','+dy+')')
   }
@@ -272,7 +286,7 @@ export function createViewer(params:StageParams){
     const rect=canvas.getBoundingClientRect()
     ray.setFromCamera(new T.Vector2((e.clientX-rect.left)/w*2-1,1-(e.clientY-rect.top)/h*2),camera)
     const hit=ray.intersectObjects(arm.parts,false).find(x=>x.object.visible)
-    const idx=hit?(hit.object.userData.drive??hit.object.userData.shell??Math.max(0,arm.parts.indexOf(hit.object as T.Mesh)-1)):-1
+    const idx=hit?(hit.object.userData.attachment?5:hit.object.userData.drive??hit.object.userData.shell??Math.max(0,arm.parts.indexOf(hit.object as T.Mesh)-1)):-1
     params.onPick(idx===params.selected()?-1:idx)
   }
   canvas.addEventListener('pointerdown',down);canvas.addEventListener('pointerup',up)

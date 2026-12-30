@@ -49,7 +49,7 @@ function Caption({id,mask}:{id:number;mask:number}){
     <dl>
       <div><dt>外径 × 轴长</dt><dd>{s.mm} × {s.depth} mm</dd></div>
       <div><dt>额定 / 峰值转矩</dt><dd>{s.rated} / {s.peak} N·m</dd></div>
-      <div><dt>{id===5?'沿梁距 J3 轴心':'沿 '+drive.axis+' 轴偏移'}</dt><dd>{drive.offset>0?'+':''}{drive.offset} mm</dd></div>
+      <div><dt>{id===4?'沿梁距 J3 轴心':'沿 '+drive.axis+' 轴偏移'}</dt><dd>{id===4?'79.65':drive.offset>0?'+'+drive.offset:drive.offset} mm</dd></div>
       <div><dt>轴向惯量估计</dt><dd>{axial.toFixed(7)} kg·m²</dd></div>
     </dl>
     <p>{drive.note}</p>

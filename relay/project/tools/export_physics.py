@@ -32,14 +32,13 @@ def assemble(output,params,include_shoulder):
             continue
         joint=robot.find("joint[@name='joint"+id[1:]+"']")
         axis=list(map(float,joint.find('axis').get('xyz').split()))
-        expected=[float(x==m['axis']) for x in 'XYZ']
-        remote=m['remote']
-        if remote and (id!='J5' or m['statorParent']!='J3' or m['flangeParent']!='DM_4340_J5'):raise ValueError('unexpected remote drive')
-        if not remote and (axis!=expected or joint.find('parent').get('link')!=m['statorParent'] or joint.find('child').get('link')!=id):
+        expected=m['axisInParent']
+        if (max(abs(a-b) for a,b in zip(axis,expected))>1e-10 or m['remote']
+            or joint.find('parent').get('link')!=m['statorParent'] or joint.find('child').get('link')!=id):
             raise ValueError(id+' preview joint or axis mismatch')
         origin=list(map(float,joint.find('origin').get('xyz').split()))
         center=m['bodyCenterInParent_m']
-        if not remote and max(abs(c-v-x) for c,v,x in zip(center,origin,m['flangeCenterInChild_m']))>1e-10:
+        if max(abs(c-v-x) for c,v,x in zip(center,origin,m['flangeCenterInChild_m']))>1e-10:
             raise ValueError(id+' invalid placement')
         name='DM_'+m['sku']+'_'+id
         body=XML.SubElement(robot,'link',name=name)
@@ -49,7 +48,7 @@ def assemble(output,params,include_shoulder):
         ixx,iyy,izz=(format(x,'.13g') for x in m['inertiaAtCenter_kg_m2'])
         XML.SubElement(inertial,'inertia',ixx=ixx,iyy=iyy,izz=izz,ixy='0',ixz=format(m['inertiaXZ_kg_m2'],'.13g'),iyz='0')
         visual(body,name+'-case',m['bodyMesh'],'0.22 0.25 0.29 1',[0,0,0])
-        visual(body if remote else links[id],name+'-flange',m['flangeMesh'],'0.59 0.65 0.72 1',m['flangeCenterInChild_m'])
+        visual(links[id],name+'-flange',m['flangeMesh'],'0.59 0.65 0.72 1',m['flangeCenterInChild_m'])
         attach=XML.SubElement(robot,'joint',name=name+'_fixed',type='fixed')
         XML.SubElement(attach,'parent',link=m['statorParent'])
         XML.SubElement(attach,'child',link=name)
@@ -70,7 +69,7 @@ def generate(dest):
     assemble(dest/'Relay-Arm-four.urdf',obj,False)
     with (dest/'drives.csv').open('w',encoding='utf-8-sig',newline='') as fp:
         rows=csv.writer(fp)
-        rows.writerow(['关节','型号参考','电压版本 V','外径 mm','总长 mm','质量约 g','减速比','额定转矩 N·m','峰值转矩 N·m','额定转速 rpm','空载转速 rpm','轴向质心惯量估计 kg·m²','横向质心惯量估计 kg·m²','电机轴向','轴向位置 mm（J5 从 J3 量起）','建模说明','手册页','规格来源'])
+        rows.writerow(['关节','型号参考','电压版本 V','外径 mm','总长 mm','质量约 g','减速比','额定转矩 N·m','峰值转矩 N·m','额定转速 rpm','空载转速 rpm','轴向质心惯量估计 kg·m²','横向质心惯量估计 kg·m²','电机轴向','距关节原点的轴向偏移 mm','建模说明','手册页','规格来源'])
         for m in obj['mounts']:
             s=obj['catalogue'][m['sku']]
             rows.writerow([m['id'],s['model'],obj['volts'],s['mm'],s['depth'],s['g'],str(s['ratio'])+'∶1',s['rated'],s['peak'],s['rpm'],s['free'],

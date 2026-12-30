@@ -1,6 +1,7 @@
-import {bracket,catalogue,im6014,mounts,properties} from './motors.ts'
+import {catalogue,im6014,mounts,properties,type RotorMode} from './motors.ts'
 import {partData} from './partData.ts'
-import {offsets} from './geometry.ts'
+import {axisVectors,offsets,toolPort} from './geometry.ts'
+import {attachment,parseAttachment,payloadOf,toolSignature,type Attachment} from './tool.ts'
 
 // 输入单位 g、mm、g/cm³。刚体一律在 URDF 的局部坐标系内合并。
 export const materials={
@@ -10,18 +11,21 @@ export const materials={
 export type Material=keyof typeof materials
 export type Group=typeof partData[number]
 export type Settings={
+  tool:Attachment; imRated:number; imMode:RotorMode
   payload:number; centre:number[]; radius:number; ratio:number; dynamic:boolean
   plate:number; glass:number; aluminium:number; polymer:number; fill:number
   grams:Record<number,number>; kind:Record<number,Material>
 }
 export const keys=Object.keys(materials) as Material[]
 export const schema={
+  imRated:[0,31.7],trim:[-500,500],yaw:[-180,180],fraction:[0,100],
   payload:[0,50000], coordinate:[-2000,2000],radius:[0,1000], ratio:[.01,1000],
   plate:[.1,40],glass:[.1,12],aluminium:[.1,12],polymer:[.1,12],fill:[1,100],mass:[0,20000]
 } as const
 export function defaults():Settings{
-  return {payload:0,centre:[0,0,-60],radius:0,ratio:1,dynamic:true,plate:4,glass:1.85,aluminium:2.70,polymer:1.24,fill:50,grams:{},kind:{}}
+  return {tool:attachment(),imRated:0,imMode:'table',payload:0,centre:[0,0,-60],radius:0,ratio:1,dynamic:true,plate:4,glass:1.85,aluminium:2.70,polymer:1.24,fill:50,grams:{},kind:{}}
 }
+export const initialSetup=():Settings=>({...defaults(),tool:attachment(true)})
 export const valid=(x:unknown,key:keyof typeof schema):x is number=>
   typeof x==='number'&&Number.isFinite(x)&&x>=schema[key][0]&&x<=schema[key][1]
 export function readModel(json:string):Settings{
@@ -35,8 +39,11 @@ export function readModel(json:string):Settings{
     out[k]=s[k]
   }
   out.dynamic=s.dynamic;out.centre=s.centre
+  if(s.tool!==undefined)out.tool=parseAttachment(s.tool)
+  if(s.imRated!==undefined){if(!valid(s.imRated,'imRated'))reject();out.imRated=s.imRated}
+  if(s.imMode!==undefined){if(!['table','reflected','off'].includes(s.imMode))reject();out.imMode=s.imMode}
   for(const key of ['grams','kind'] as const){
-    if(!s[key]||typeof s[key]!=='object'||Array.isArray(s[key]))reject()
+    if(!s[key]||Array.isArray(s[key])||typeof s[key]!=='object'||Array.isArray(s[key]))reject()
     for(const [id,val] of Object.entries(s[key])){
       const g=partData[+id]
       if(!g||String(+id)!==id)reject()
@@ -49,21 +56,35 @@ export function readModel(json:string):Settings{
       }
     }
   }
+  if(out.tool.enabled&&!(payloadOf(out).grams>0&&payloadOf(out).grams<=50000))throw Error('末端组件的合计质量须大于 0 且不超过 50 kg')
   return out
 }
 export function exportProfile(s:Settings){
-  return JSON.stringify({model:'relay-arm2-load-v1',settings:readModel(JSON.stringify(s))},null,2)+'\n'
+  return JSON.stringify({model:'relay-arm2-load-v2',step:toolSignature,settings:readModel(JSON.stringify(s))},null,2)+'\n'
 }
 export function importProfile(text:string){
   if(text.length>16000)throw Error('参数文件过大')
   let data
   try{data=JSON.parse(text.replace(/^\uFEFF/,''))}catch{throw Error('请选择 Relay 导出的负载参数 JSON')}
-  if(data?.model!=='relay-arm2-load-v1'||!data.settings)throw Error('此参数文件与 arm2 不匹配')
-  return readModel(JSON.stringify(data.settings))
+  if(data?.model==='relay-arm2-load-v2'&&data.step===toolSignature&&data.settings?.tool)
+    return readModel(JSON.stringify(data.settings))
+  if(data?.model!=='relay-arm2-load-v1'||!data.settings||data.settings.tool!==undefined)throw Error('此参数文件与当前 arm2 装配不匹配')
+  // v1 的重心从原末端盘量起。拆成两个随动组的指定质量按原 CAD 体积分摊。
+  const old=readModel(JSON.stringify(data.settings))
+  old.centre=old.centre.map((v,i)=>v+toolPort[i])
+  for(const [from,to] of [[18,38],[19,39],[22,40]]){
+    const g=old.grams[from],kind=old.kind[from]
+    if(kind!==undefined)old.kind[to]=kind
+    if(g!==undefined){
+      const f=partData[from].volume/(partData[from].volume+partData[to].volume)
+      old.grams[from]=g*f;old.grams[to]=g*(1-f)
+    }
+  }
+  return readModel(JSON.stringify(old))
 }
-export const modelKey='relay.load.arm2.v1'
+export const modelKey='relay.load.arm2.v2'
 export function restore(){
-  try{return readModel(localStorage.getItem(modelKey)??'')}catch{return defaults()}
+  try{return readModel(localStorage.getItem(modelKey)??'')}catch{return initialSetup()}
 }
 export function massOf(i:number,s:Settings){
   const g=partData[i],kind=s.kind[i]??g.kind
@@ -85,18 +106,17 @@ export function bodies(s:Settings){
     const kg=massOf(i,s)/1000
     return {link:g.link,kg,pos:length(g.com),tensor:g.unitI.map(v=>v*kg*1e-6)}
   })
-  // Stators belong to the parent. In particular J5's drive is carried by J3.
+  // 定子随上游刚体，J4 在 J3 的双板内，J5 壳体随 J4 的输出端。
   // J2 is already represented by the CAD motor group above.
   for(const m of mounts){
     const {kg,axial,transverse}=properties(m)
-    const dir=m.joint===5?bracket.direction:m.axis==='Z'?[0,0,1]:[0,1,0]
-    const pos=m.joint===5?bracket.center:plus(offsets[m.joint],dir.map(v=>v*m.offset))
+    const dir=axisVectors[m.joint]
+    const pos=plus(offsets[m.joint],dir.map(v=>v*m.offset))
     const tensor=ij.map(([i,j])=>(i===j?transverse:0)+(axial-transverse)*dir[i]*dir[j])
-    items.push({link:m.joint===5?3:m.joint-1,kg,pos:length(pos),tensor})
+    items.push({link:m.joint-1,kg,pos:length(pos),tensor})
   }
-  const kg=s.payload/1000
-  const inertia=.4*kg*(s.radius/1000)**2
-  items.push({link:5,kg,pos:length(s.centre),tensor:[inertia,0,0,inertia,0,inertia]})
+  const t=payloadOf(s)
+  items.push({link:5,kg:t.grams/1000,pos:length(t.centre),tensor:t.tensor})
   return items
 }
 // Parallel axis theorem. Tensor order xx, xy, xz, yy, yz, zz.
@@ -115,7 +135,7 @@ export function compileRig(s:Settings){
   const buffer=new Float64Array(links.flatMap(b=>[...b.offset,b.kg,...b.com,...b.I]))
   const total=items.reduce((a,b)=>a+b.kg,0)
   const fixed=items.filter(b=>b.link<0).reduce((a,b)=>a+b.kg,0)
-  return {links,buffer,total,fixed,moving:total-fixed}
+  return {links,buffer,total,fixed,moving:total-fixed,tool:payloadOf(s)}
 }
 
 export function categorySums(s:Settings){

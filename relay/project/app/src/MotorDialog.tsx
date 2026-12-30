@@ -1,7 +1,7 @@
 import {useState,useRef,useLayoutEffect} from 'react'
 import {Cog,X,LocateFixed} from 'lucide-react'
 import {IconBtn,Switch} from './ui.tsx'
-import {catalogue,im6014,mounts,properties,type Drive} from './motors.ts'
+import {bracket,catalogue,im6014,mounts,properties,type Drive} from './motors.ts'
 import {bus,useStateBus} from './engine.ts'
 import {joints} from './signal.ts'
 
@@ -31,7 +31,7 @@ function Spec({m}:{m:Drive}){
     ['额定 / 峰值转矩',s.rated+' / '+s.peak+' N·m'],
     ['额定 / 空载转速',s.rpm+' / '+s.free+' rpm'],
     ['轴向惯量估算',(1e4*p.axial).toFixed(3)+' × 10⁻⁴ kg·m²'],
-    [m.joint===5?'距 J3 轴心':'中心偏移',m.joint===5?'沿梁 '+m.offset+' mm':m.axis+' '+(m.offset>0?'+':'')+m.offset+' mm']
+    [m.joint===4?'距 J3 轴心':'中心偏移',m.joint===4?'沿梁 '+bracket.station+' mm':m.axis+' '+(m.offset>0?'+':'')+m.offset+' mm']
   ]
   return <>
     <div className="drive-overview">
@@ -77,8 +77,22 @@ export function MotorDialog({initial,close,locate}:{initial:number;close:()=>voi
           <div><dt>同向 / 反向峰值</dt><dd>31.7 / 34.4 N·m</dd></div>
           <div><dt>60 V 空载转速</dt><dd>54.2 rad/s</dd></div>
           <div><dt>最大线电流</dt><dd>40 A</dd></div>
-          <div><dt>持续额定扭矩</dt><dd>官网表未列</dd></div>
+          <div><dt>持续额定扭矩</dt><dd>{bus.loadStudy.settings.imRated?bus.loadStudy.settings.imRated+' N·m（自填）':'待标定'}</dd></div>
         </dl>
+        <details className="im-extra"><summary>查看惯量、编码器和电气规格</summary>
+          <dl className="drive-data">
+            <div><dt>转子惯量 · kg·m²</dt><dd>{im6014.rotor}</dd></div>
+            <div><dt>输出惯量 · kg·m²</dt><dd>{im6014.output}</dd></div>
+            <div><dt>总线</dt><dd>RS485 · 8N1</dd></div>
+            <div><dt>波特率</dt><dd>6 / 4 Mbps</dd></div>
+            <div><dt>最高轮询频率</dt><dd>10 000 Hz</dd></div>
+            <div><dt>双绝对编码器</dt><dd>15 bit</dd></div>
+            <div><dt>过压 / 欠压</dt><dd>85 / 16 V</dd></div>
+            <div><dt>最低工作温度</dt><dd>−20 °C</dd></div>
+            <div><dt>绕组 / 驱动过温</dt><dd>130 / 90 °C</dd></div>
+          </dl>
+          <p>惯量和保护阈值来自开发指南截图。转子折算与输出惯量不一致，仅选用一项。</p>
+        </details>
         <p className="drive-note">J2 沿用原模型，整机质量只计一次，定子随 J1 运动。速比折算约 12.67∶1。</p>
         <p>峰值方向按扭矩与转速的相对方向区分。来源为宇树 IM6014 参数页，链接见《电机负载说明》。外形仅作示意。</p>
       </>}
