@@ -10,3 +10,7 @@ docs/demo/*.html text eol=lf
 docs/demo/*.css text eol=lf
 docs/demo/*.js text eol=lf
 pages/demo-shim.js text eol=lf
+pages/index.html text eol=lf
+*.jpg binary
+# Relay 的发布页面须与预构建文件逐字节相同，包含内联脚本与模型。
+docs/relay/** -text -whitespace linguist-generated=true

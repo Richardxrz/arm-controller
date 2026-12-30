@@ -1,14 +1,16 @@
 # Relay 0.17.0
 
-Relay 是独立的离线机械臂工作台，支持键鼠映射、模型导入、六轴数据回放和电机负载估算。网页使用 TypeScript 模拟输入，桌面版使用 Qt 6 和 C++ 采样。需要连接串口时，使用[仓库原客户端](../README.md#本机启动)。
+**[在线打开工作台](https://richardxrz.github.io/arm-controller/relay/)** · [六轴负载对照](https://richardxrz.github.io/arm-controller/relay/compare/) · [原版演示](https://richardxrz.github.io/arm-controller/demo/) · [使用说明](使用说明.md)
+
+Relay 可在线预览，也可下载后离线运行，支持键鼠映射、模型导入、六轴数据回放和电机负载估算。网页使用 TypeScript 模拟输入，桌面版使用 Qt 6 和 C++ 采样。需要连接串口时，使用[仓库原客户端](../README.md#本机启动)。
 
 ## Windows 和 Mac 快速开始
 
-1. 在 GitHub 选择 **Code → Download ZIP** 并完整解压，或用 Git 克隆仓库。
+1. 在 GitHub 切换到 `main`，选择 **Code → Download ZIP** 并完整解压，或用 Git 克隆仓库。只想预览时，直接打开上方工作台即可。
 2. 打开 `relay` 文件夹，双击 `Relay.html`。也可直接用浏览器打开 `project/app/dist/index.html`。保留它旁边的 `Relay-CAD.js` 以导入 STEP。
-3. 点工作台右侧的「负载」，选择任意一轴查看重力矩和运动项。切换到「输入映射」应用六轴键盘方案，按住 D 或 A，观察 J0 和相应曲线。
+3. 点工作台右侧的「负载」，选择任意一轴查看重力矩和运动项。依次点「输入映射」→「六轴键盘」→「应用映射」，按住 D 或 A，观察 J0 和相应曲线。
 
-想快速比较两种载荷，可直接打开 `负载示例/六轴负载对照.html`，选择 J1，在收臂与伸臂之间切换。示例中挂载 250 g 偏心件的保持扭矩约为 +0.61 和 −10.65 N·m。正负表示方向。加载动作和自定义质量的步骤见[电机负载说明](电机负载说明.md)。
+想快速比较两种载荷，可进入[在线对照页](https://richardxrz.github.io/arm-controller/relay/compare/) 或在本机打开 `负载示例/六轴负载对照.html`，选择 J1，在收臂与伸臂之间切换。示例中挂载 250 g 偏心件的保持扭矩约为 +0.61 和 −10.65 N·m。正负表示方向。加载动作和自定义质量的步骤见[电机负载说明](电机负载说明.md)。
 
 ## 目录
 
