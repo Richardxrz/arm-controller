@@ -126,3 +126,9 @@
 .library .replay-links :is(.trace-launch,.coop-launch):hover,.dg-coop .coop-launch:hover{background:var(--active)}
 .dg-coop{display:flex;align-items:center;gap:10px;flex-wrap:wrap;color:var(--soft);font-size:11.5px;margin-top:12px}
 @media(max-width:1200px){.library .replay-links .trace-launch svg:last-child{display:none}}
+.library .clip-exports{display:grid;grid-template-columns:minmax(0,1.23fr) minmax(0,1fr);gap:5px;margin:0 var(--inner) var(--inner);flex:none}
+.library .clip-exports>.secondary{margin:0;gap:4px;padding-inline:3px;min-width:0;white-space:nowrap;font-size:12px}
+.library .clip-exports>[data-cmd=download-clip]{color:var(--accent);background:var(--active)}
+.library .clip-exports>.secondary:hover{background:var(--hover)}
+.library .clip-note{line-height:1.55;margin-bottom:8px}
+@media (max-width:1180px){.library .clip-exports>.secondary svg{display:none}}

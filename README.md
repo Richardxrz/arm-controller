@@ -1,12 +1,14 @@
-# Relay 0.27.0 · 六轴机械臂工作台
+# Relay 0.28.0 · 六轴机械臂工作台
 
-**[打开在线工作台](https://richardxrz.github.io/arm-controller/relay/)**　·　[定制数据卡片](https://richardxrz.github.io/arm-controller/relay/#extensions)　·　[试录合成画面](https://richardxrz.github.io/arm-controller/relay/#video)　·　[试用联合回放](https://richardxrz.github.io/arm-controller/relay/#sync)　·　[预览一份交接工程](https://richardxrz.github.io/arm-controller/relay/#handoff)　·　[核对双方版本](https://richardxrz.github.io/arm-controller/relay/#versions)　·　[Mac 原生试用构建](https://github.com/Richardxrz/arm-controller/actions/workflows/relay-desktop.yml)　·　[0.21.0 历史下载](https://github.com/Richardxrz/arm-controller/releases/tag/relay-v0.21.0)
+**[打开在线工作台](https://richardxrz.github.io/arm-controller/relay/)**　·　[试用分享检查](https://richardxrz.github.io/arm-controller/relay/#share)　·　[定制数据卡片](https://richardxrz.github.io/arm-controller/relay/#extensions)　·　[试录合成画面](https://richardxrz.github.io/arm-controller/relay/#video)　·　[试用联合回放](https://richardxrz.github.io/arm-controller/relay/#sync)　·　[预览一份交接工程](https://richardxrz.github.io/arm-controller/relay/#handoff)　·　[核对双方版本](https://richardxrz.github.io/arm-controller/relay/#versions)　·　[Mac 原生试用构建](https://github.com/Richardxrz/arm-controller/actions/workflows/relay-desktop.yml)　·　[0.21.0 历史下载](https://github.com/Richardxrz/arm-controller/releases/tag/relay-v0.21.0)
 
 Windows 和 Mac 可以用浏览器打开同一版工作台。查看只读输入，给六轴预览设置键鼠映射，录一段动作，再将工程交给队友。试用内置示例不需要连接任何设备。
 
-[![Relay 0.27.0 工作台、六轴预览与实时波形](pages/asset/relay-0.27.0.jpg)](https://richardxrz.github.io/arm-controller/relay/)
+[![Relay 0.28.0 工作台、六轴预览与实时波形](pages/asset/relay-0.28.0.jpg)](https://richardxrz.github.io/arm-controller/relay/)
 
 ## 从哪里开始
+
+**分享工程前，先看会带走什么。** 从[合成示例](https://richardxrz.github.io/arm-controller/relay/#share)开始。另存副本会替换虚拟来源名、片段名和显示日期，清空当前与历史依据说明。时间、节点编号、配置和数值仍然保留。可按组比较两份工程的参数来源。[分享说明](relay/使用说明.md#分享前检查) · [截图](relay/检查图/分享前检查.jpg) · [验证记录](relay/验证/工程分享0.28.md)
 
 **把观察方法交给队友。** 打开[扩展中心](https://richardxrz.github.io/arm-controller/relay/#extensions)，点「复制编辑」，选择温度最大值，预览会显示 25.44 °C。可导出 .relayext 供队友复用，不会带上本机读数。模板只保留在当前页面。[试用说明](relay/使用说明.md#扩展中心) · [卡片示例](relay/检查图/扩展中心.jpg) · [验证记录](relay/验证/扩展中心0.27.md)
 
@@ -22,6 +24,7 @@ Windows 和 Mac 可以用浏览器打开同一版工作台。查看只读输入�
 
 | 任务 | 操作 |
 | --- | --- |
+| [分享前检查](https://richardxrz.github.io/arm-controller/relay/#share) | 检查当前工程或预览中的保存点。先核对要隐藏的文字，再另存副本交给队友。 |
 | [扩展中心](https://richardxrz.github.io/arm-controller/relay/#extensions) | 用 1 到 6 张卡片观察温度、湿度和光照。可导入模板预览、停用、撤销与重做。只接受固定格式的显示配置。 |
 | [视频观察](https://richardxrz.github.io/arm-controller/relay/#video) | 预览合成画面，打开本地 WebM 或 MP4。在支持的浏览器中录制约一分钟以内的无声短片，最大 32 MiB。 |
 | [联合回放](https://richardxrz.github.io/arm-controller/relay/#sync) | 用共同事件对齐温度、湿度、光照。记录分段检查，最多 30 万条。分享前先预览，临时对时结果需另存 .relaycoop。 |
@@ -34,6 +37,8 @@ Windows 和 Mac 可以用浏览器打开同一版工作台。查看只读输入�
 | [导出工程](https://richardxrz.github.io/arm-controller/relay/#project) | Ctrl + S 或 ⌘ S 打开「项目与存档」。`.relay` v2 保留录制、配置、布局、视角和参数依据。旧版用户请选择「导出兼容版」 |
 | [管理外部模型](https://richardxrz.github.io/arm-controller/relay/#library) | 搜索与收藏，查看 URDF 依赖。STEP 支持取消，并按原文件内容复用本机显示网格 |
 
+在「数据回放」直接点「导出片段」可保留已有中断和历史。完整片段包含名称与说明。要隐藏这些文字，请另存分享工程。版本对照出现差异时可直接备份工程。
+
 **交接演练**　打开[合成工程预览](https://richardxrz.github.io/arm-controller/relay/#handoff)，可以先导出预览副本。确认切换后，点「完整片段」里的第 61 帧。切换两版配置观察依据变化，或导出片段给另一人复核。七列 CSV 不保存中断点，不能单靠 CSV 重现这次切换。
 
 工作台的模拟输入、外设观察和离线日志各自独立。真实手柄与串口要由用户主动开始读取。分享前请检查自定义名称和备注。外部模型、原始输入日志及本机方案库需单独保管。
@@ -42,7 +47,7 @@ Windows 和 Mac 可以用浏览器打开同一版工作台。查看只读输入�
 
 ## 下载与打开
 
-本次 0.27.0 首选网页版。仓库快照中也可直接打开 `relay/Relay.html`，请保留同目录的 `project` 文件夹。独立的 Windows 试用版没有替换 GitHub 上的正式安装包。
+本次 0.28.0 首选网页版。仓库快照中也可直接打开 `relay/Relay.html`，请保留同目录的 `project` 文件夹。独立的 Windows 试用版没有替换 GitHub 上的正式安装包。
 
 以下文件属于 **0.21.0**。与新版本协作时请从新版导出兼容工程，旧版本不能读取新版录制上下文。
 

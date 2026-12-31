@@ -13,6 +13,7 @@ type Native = {
   stream: {connect:(cb:(batch:number[][])=>void)=>void}
   begin:()=>void
   saveProject:(text:string)=>void
+  saveSharedProject?:(text:string,reply:(result:unknown)=>void)=>void
   saveRecording:(text:string)=>void
   saveObservation?:(text:string)=>void
   saveExtension?:(text:string)=>void
@@ -120,6 +121,57 @@ export function saveProject(text:string){
   }
   download(text,'Relay-Project-','relay')
 }
+
+const shareErrors={
+  busy:'另一个保存窗口尚未关闭，请稍后重试。',
+  size:'分享副本超过 32 MiB。',
+  invalid:'分享副本的格式或编码无效。',
+  suffix:'请使用 .relay 扩展名保存分享副本。',
+  write:'未能保存分享副本，请检查保存位置后重试。'
+}
+type ShareReply='saved'|'cancelled'|keyof typeof shareErrors
+let sharing=false
+
+// 仅接受本次 WebChannel 调用的固定结果，不转述报错或路径，也不监听其他导出的 saved 信号。
+function shareReply(value:unknown):ShareReply{
+  try{
+    if(value&&typeof value==='object'&&!Array.isArray(value)&&Object.hasOwn(value,'status')){
+      const {status,code}=value as Record<string,unknown>
+      if((status==='saved'||status==='cancelled')&&Object.keys(value).length===1)return status
+      if(status==='error'&&typeof code==='string'&&Object.hasOwn(value,'code')&&
+        Object.keys(value).length===2&&Object.hasOwn(shareErrors,code))return code as keyof typeof shareErrors
+    }
+  }catch{/* 不能识别的响应按保存失败处理。 */}
+  return 'write'
+}
+
+export async function saveSharedProject(text:string):Promise<'saved'|'cancelled'|'requested'>{
+  if(sharing)throw Error(shareErrors.busy)
+  const limit=32*1024*1024
+  if(typeof text!=='string'||!text.length)throw Error(shareErrors.invalid)
+  if(text.length>limit||(text.length>limit/3&&new TextEncoder().encodeInto(text,new Uint8Array(limit)).read!==text.length))
+    throw Error(shareErrors.size)
+  if(/[\ud800-\udfff]/u.test(text))throw Error(shareErrors.invalid)
+  if(!isDesktop&&host.location.protocol!=='qrc:'){
+    try{download(text,'Relay-Share-','relay')}
+    catch{throw Error('无法请求下载分享副本。')}
+    return 'requested'
+  }
+  const channel=native
+  let save:Native['saveSharedProject']
+  try{save=channel?.saveSharedProject}catch{throw Error(shareErrors.write)}
+  if(typeof save!=='function')throw Error('桌面端未就绪或不支持分享副本，请使用配套桌面程序。')
+  sharing=true
+  let result:ShareReply
+  try{
+    result=await new Promise<ShareReply>(resolve=>{
+      save.call(channel,text,reply=>resolve(shareReply(reply)))
+    })
+  }catch{throw Error(shareErrors.write)}
+  finally{sharing=false}
+  if(result==='saved'||result==='cancelled')return result
+  throw Error(shareErrors[result])
+}
 export function saveMapping(text:string){
   if(isDesktop){
     if(!native?.saveMapping)throw Error('桌面端尚未就绪，无法导出映射')
@@ -165,9 +217,15 @@ export function saveRecording(text:string){
   download(text,'Relay-Clip-','relayclip')
 }
 function download(text:string,prefix:string,ext:'csv'|'json'|'relay'|'relayclip'|'relayio'|'relayext'){
-  const url=URL.createObjectURL(new Blob([text],{type:ext==='csv'?'text/csv;charset=utf-8;':'application/json'}))
   const link=document.createElement('a')
-  link.href=url; link.download=prefix+new Date().toISOString().replace(/[:.]/g,'-')+'.'+ext
-  document.body.appendChild(link);link.click();link.remove()
-  setTimeout(()=>URL.revokeObjectURL(url),5000)
+  const url=URL.createObjectURL(new Blob([text],{type:ext==='csv'?'text/csv;charset=utf-8;':'application/json'}))
+  let clicked=false
+  try{
+    link.href=url; link.download=prefix+new Date().toISOString().replace(/[:.]/g,'-')+'.'+ext
+    document.body.appendChild(link);link.click();clicked=true
+  }finally{
+    link.remove()
+    if(clicked)setTimeout(()=>URL.revokeObjectURL(url),5000)
+    else URL.revokeObjectURL(url)
+  }
 }

@@ -232,6 +232,11 @@ function Test-RelayReports([string]$Proof, [string]$Version, [string]$QtVersion)
         !(3L).Equals($project.extensionCards)) {
         throw 'project-qa.json 缺少原生端核验的三张环境卡片。'
     }
+    if ($project.PSObject.Properties.Name -cnotcontains 'sharedProjectFrames' -or
+        $project.sharedProjectFrames -isnot [long] -or
+        !$project.sharedProjectFrames.Equals($project.frames)) {
+        throw 'project-qa.json 分享副本的帧数或类型不符。'
+    }
     return $project
 }
 
@@ -308,6 +313,7 @@ $receipt = [ordered]@{
     cooperation = $project.cooperation
     videoPreview = $project.videoPreview
     extensionCards = $project.extensionCards
+            sharedProjectFrames = $project.sharedProjectFrames
     frames = $project.frames
     reports = @('relay-qa.json','cad-qa.json','loads-qa.json','project-qa.json')
 }

@@ -1,0 +1,231 @@
+{
+  "version": "0.28.0",
+  "scope": "本地 Windows · Qt 6.10.3 与两种桌面浏览器引擎 · 合成测试",
+  "tests": {
+    "application": 524,
+    "web": 6,
+    "ctest": 12,
+    "delivery": 32,
+    "macPackaging": 25,
+    "pages": 10
+  },
+  "engines": {
+    "edge": {
+      "viewports": 16,
+      "states": 240,
+      "controls": 1904,
+      "workflow": {
+        "web": {
+          "browser": "159.0.4402.78",
+          "offline": false,
+          "cancelled": true,
+          "retry": true,
+          "deepMatch": true,
+          "unchanged": true,
+          "idempotent": true,
+          "legacy": true,
+          "stored": true,
+          "compared": true,
+          "backup": true,
+          "clipExport": true,
+          "csvColumns": 7,
+          "devices": 0,
+          "remainingUrls": 0
+        },
+        "source": {
+          "browser": "159.0.4402.78",
+          "offline": true,
+          "cancelled": true,
+          "retry": true,
+          "deepMatch": true,
+          "unchanged": true,
+          "idempotent": true,
+          "legacy": true,
+          "stored": true,
+          "compared": true,
+          "backup": true,
+          "clipExport": true,
+          "csvColumns": 7,
+          "devices": 0,
+          "remainingUrls": 0
+        },
+        "standalone": {
+          "browser": "159.0.4402.78",
+          "offline": true,
+          "cancelled": true,
+          "retry": true,
+          "deepMatch": true,
+          "unchanged": true,
+          "idempotent": true,
+          "legacy": true,
+          "stored": true,
+          "compared": true,
+          "backup": true,
+          "clipExport": true,
+          "csvColumns": 7,
+          "devices": 0,
+          "remainingUrls": 0
+        }
+      },
+      "replayViewports": 9,
+      "listHeightAt320": 137,
+      "versionChecks": 5,
+      "platform": [
+        "devices",
+        "handoff",
+        "mapping",
+        "project",
+        "recovery",
+        "visuals",
+        "windows",
+        "workspaces"
+      ]
+    },
+    "webkit": {
+      "viewports": 16,
+      "states": 240,
+      "controls": 1904,
+      "workflow": {
+        "web": {
+          "browser": "27.2",
+          "offline": false,
+          "cancelled": true,
+          "retry": true,
+          "deepMatch": true,
+          "unchanged": true,
+          "idempotent": true,
+          "legacy": true,
+          "stored": true,
+          "compared": true,
+          "backup": true,
+          "clipExport": true,
+          "csvColumns": 7,
+          "devices": 0,
+          "remainingUrls": 0
+        },
+        "source": {
+          "browser": "27.2",
+          "offline": true,
+          "cancelled": true,
+          "retry": true,
+          "deepMatch": true,
+          "unchanged": true,
+          "idempotent": true,
+          "legacy": true,
+          "stored": true,
+          "compared": true,
+          "backup": true,
+          "clipExport": true,
+          "csvColumns": 7,
+          "devices": 0,
+          "remainingUrls": 0
+        },
+        "standalone": {
+          "browser": "27.2",
+          "offline": true,
+          "cancelled": true,
+          "retry": true,
+          "deepMatch": true,
+          "unchanged": true,
+          "idempotent": true,
+          "legacy": true,
+          "stored": true,
+          "compared": true,
+          "backup": true,
+          "clipExport": true,
+          "csvColumns": 7,
+          "devices": 0,
+          "remainingUrls": 0
+        }
+      },
+      "replayViewports": 9,
+      "listHeightAt320": 137,
+      "versionChecks": 5,
+      "platform": [
+        "devices",
+        "handoff",
+        "mapping",
+        "project",
+        "recovery",
+        "visuals",
+        "windows",
+        "workspaces"
+      ]
+    }
+  },
+  "stress": {
+    "nodeNames": 1,
+    "clipNames": 12,
+    "clipDates": 12,
+    "currentNotes": 0,
+    "historyNames": 768,
+    "historyNotes": 768,
+    "downgraded": 768,
+    "revisions": 768,
+    "started": 12,
+    "readings": 144012,
+    "previewRuns": 30,
+    "previewReads": 0,
+    "previewMedianMs": 0.433,
+    "exportMs": 343.83,
+    "bytes": 7802004,
+    "roundTrip": true
+  },
+  "shareExample": {
+    "virtualNames": 3,
+    "clipLabels": 2,
+    "notes": 4,
+    "total": 9,
+    "downgrades": 2,
+    "unchanged": [
+      "frames",
+      "events",
+      "referenceIds",
+      "UTC",
+      "settings"
+    ]
+  },
+  "notes": [
+    "虚拟来源名按出现次数统计，名称与显示日期是两处。",
+    "跨端摘要核对使用完全相同的二进制有理数样本。独立生成的内置样例仅与各自原件逐帧比较。",
+    "每次原生自测录制时间会略有差异，单次三个帧数必须相同。",
+    "计时来自单台机器的 Node 进程，不含下载、浏览器绘制和磁盘写入。"
+  ],
+  "inputHash": "be0558aa3008b7af95fed55373b3de17ca2157dcd683cdab1137695312964c37",
+  "sharedHash": "a387b15dcb391bbbba3cd69f1f9daf7d463f8db17e95b2fbc7e9fd82497fc9fe",
+  "landingViews": 48,
+  "native": {
+    "local": {
+      "frames": 31,
+      "sharedProjectFrames": 31,
+      "extensionCards": 3,
+      "platformInfo": {
+        "appVersion": "0.28.0",
+        "architecture": "x86_64",
+        "platform": "windows",
+        "qtVersion": "6.10.3",
+        "serialPort": true
+      }
+    },
+    "portable": {
+      "frames": 33,
+      "sharedProjectFrames": 33,
+      "extensionCards": 3,
+      "platformInfo": {
+        "appVersion": "0.28.0",
+        "architecture": "x86_64",
+        "platform": "windows",
+        "qtVersion": "6.10.3",
+        "serialPort": true
+      }
+    }
+  },
+  "offlinePages": [
+    "edge-source",
+    "edge-standalone",
+    "edge-win",
+    "webkit-mac",
+    "webkit-source",
+    "webkit-standalone"
+  ]
+}

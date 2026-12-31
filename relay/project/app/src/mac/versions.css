@@ -58,3 +58,10 @@
  .versions-actions{flex-wrap:wrap}
  .versions-sheet .sheet-tools{flex-wrap:wrap}
 }
+:root[data-lens] .mac-sheet.versions-sheet{background:var(--wet-sheen),var(--panel)}
+.versions-backup{padding:12px 13px;margin-top:10px;background:var(--subtle);font-size:12px;line-height:1.6;border-radius:15px;overflow-wrap:anywhere}
+.versions-backup>div{display:flex;gap:3px 12px;flex-wrap:wrap;align-items:baseline;justify-content:space-between}
+.versions-backup small{font-size:11px;color:var(--medium)}
+.versions-backup p{margin:5px 0 0;color:var(--medium)}
+.versions-backup button{margin-top:7px;gap:5px}
+.versions-backup p.mac-error{color:var(--red)}

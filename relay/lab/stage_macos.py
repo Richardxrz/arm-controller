@@ -34,6 +34,7 @@ def package(source: Path, output: Path, version: str, arch: str, revision: str):
     tests = item.get("ctest")
     need(isinstance(tests, list) and all(isinstance(name, str) for name in tests) and
          len(set(tests)) == len(tests) >= 10 and "extension_manifest_test" in tests, "缺少原生自测或卡片模板解析测试")
+    need({"share_dialog_test", "share_verify_test"} <= set(tests), "缺少分享副本保存或回调测试")
     need(item["verify"].get("cooperation") == dict(sources=4, points=48, marks=25), "联合回放自测结果不符")
     graphics = item["verify"].get("graphics")
     renderer = item["verify"].get("renderer")
@@ -52,6 +53,8 @@ def package(source: Path, output: Path, version: str, arch: str, revision: str):
              "构建回执或原生报告的合成视频预览记录不符")
         need(type(report.get("extensionCards")) is int and report["extensionCards"] == 3,
              "构建回执或原生报告的卡片模板导出结果不符")
+        need(type(report.get("sharedProjectFrames")) is int and type(checks.get("frames")) is int
+             and report["sharedProjectFrames"] == checks["frames"] >= 2, "分享副本自检记录不符")
     name = f"Relay-{version}-macOS-{arch}.dmg"
     file = artifacts / name
     need(file.is_file() and file.resolve() == file and digest(file) == item["sha256"][name], "磁盘映像校验失败")

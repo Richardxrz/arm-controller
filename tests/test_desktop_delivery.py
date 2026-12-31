@@ -33,8 +33,8 @@ class DistributionTest(unittest.TestCase):
         self.log.mkdir(parents=True)
         self.output = self.root / "download"
         self.arch = "arm64"
-        self.version = "0.27.0"
-        self.name = "Relay-0.27.0-macOS-arm64.dmg"
+        self.version = "0.28.0"
+        self.name = "Relay-0.28.0-macOS-arm64.dmg"
         (self.artifacts / self.name).write_bytes(b"synthetic")
         (self.artifacts / "private.txt").write_bytes(b"unlisted")
         self.proof = dict(complete=True, arch=self.arch, version=self.version, signing="ad-hoc",
@@ -42,11 +42,11 @@ class DistributionTest(unittest.TestCase):
                           dmgCheck="hdiutil verify", zipVerified=True, profile=dict(qt="6.10.3",arch=self.arch),
                           ctest=sorted(MAC_TESTS), verify=dict(reports=4, observations=6, graphics="software", renderer="cpu",
                                                               cooperation=dict(sources=4,points=48,marks=25),
-                                                              videoPreview=VIDEO, extensionCards=3),
+                                                              videoPreview=VIDEO, extensionCards=3, sharedProjectFrames=3),
                           sha256={self.name:sha256(b"synthetic").hexdigest()}, systemPath="unlisted")
         self.platform = dict(platform="macos",architecture="arm64",appVersion=self.version,qtVersion="6.10.3",serialPort=True)
-        self.checked = dict(ok=True, platformChecked=True, platformInfo=self.platform,
-                            cooperation=dict(sources=4,points=48,marks=25), videoPreview=VIDEO, extensionCards=3)
+        self.checked = dict(frames=3, ok=True, platformChecked=True, platformInfo=self.platform,
+                            cooperation=dict(sources=4,points=48,marks=25), videoPreview=VIDEO, extensionCards=3, sharedProjectFrames=3)
         self.revision = "c" * 40
 
     def stage(self):
@@ -101,6 +101,24 @@ class DistributionTest(unittest.TestCase):
                 self.assertFalse(self.output.exists())
                 record["videoPreview"] = VIDEO
 
+    def test_share_requires_consistent_frame_count(self):
+        names = self.proof["ctest"]
+        for missing in ("share_dialog_test", "share_verify_test"):
+            self.proof["ctest"] = [name for name in names if name != missing]
+            with self.subTest(missing=missing), self.assertRaisesRegex(ValueError, "分享副本"):
+                self.stage()
+        self.proof["ctest"] = names
+        for label, record in (("receipt", self.proof["verify"]), ("native", self.checked)):
+            for bad in BAD_COUNTS:
+                if bad is None:
+                    del record["sharedProjectFrames"]
+                else:
+                    record["sharedProjectFrames"] = bad
+                with self.subTest(label=label, bad=bad), self.assertRaisesRegex(ValueError, "分享副本"):
+                    self.stage()
+                self.assertFalse(self.output.exists())
+                record["sharedProjectFrames"] = 3
+
     def test_mac_requires_card_test_and_both_export_counts(self):
         tests = self.proof["ctest"]
         self.assertIn("extension_manifest_test", tests)
@@ -134,7 +152,8 @@ class DistributionTest(unittest.TestCase):
                        loads=dict(ok=True, csv=True, profile=True, status="ready", joint="IM6014",
                                   nm=list(range(6)), columns=6, cells=6), project=project)
         cases = [("ok", project)]
-        for kind, key, values in (("video", "videoPreview", BAD_VIDEO), ("cards", "extensionCards", BAD_COUNTS)):
+        for kind, key, values in (("video", "videoPreview", BAD_VIDEO), ("cards", "extensionCards", BAD_COUNTS),
+                                  ("share", "sharedProjectFrames", BAD_COUNTS)):
             for bad in values:
                 row = project.copy()
                 if bad is None:
@@ -165,6 +184,7 @@ foreach ($dir in Get-ChildItem -Directory) {
     } catch {
         if ($_.Exception.Message -like '*合成视频*') { "video $($dir.Name)" }
         elseif ($_.Exception.Message -like '*环境卡片*') { "cards $($dir.Name)" }
+        elseif ($_.Exception.Message -like '*分享副本*') { "share $($dir.Name)" }
         else { throw }
     }
 }
@@ -177,7 +197,7 @@ foreach ($dir in Get-ChildItem -Directory) {
         self.assertCountEqual(result.stdout.splitlines(), [f"{kind} {i}" for i,(kind,_) in enumerate(cases)])
 
     def test_invalid_sources(self):
-        for key, bad in [("revision","refs/heads/main"),("arch","../"),("version","0.27.0/../../")]:
+        for key, bad in [("revision","refs/heads/main"),("arch","../"),("version","0.28.0/../../")]:
             old=getattr(self,key)
             setattr(self,key,bad)
             with self.subTest(key=key), self.assertRaises(ValueError):

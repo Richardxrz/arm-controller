@@ -124,11 +124,11 @@ const landing=!isDesktop?(
   entry==='#extensions'?'extensions':entry==='#video'?'video':entry==='#sync'?'sync':entry==='#versions'?'versions':entry==='#diagnostics'?'diagnostics':
   location.hash==='#controller-demo'?'demo-controller':
   location.hash==='#gamepad-demo'?'demo-pad':
-  location.hash==='#logs-demo'?'logs':entry==='#project'?'project':entry==='#handoff'?'handoff':''
+  location.hash==='#logs-demo'?'logs':entry==='#project'?'project':entry==='#handoff'?'handoff':entry==='#share'?'share':''
 ):''
 function App(){
   const [page,setPage]=useState(entry==='#mapping'?2:entry==='#library'?4:entry==='#replay'||entry==='#sync'?3:
-    entry==='#devices'||(landing&&landing!=='project'&&landing!=='handoff'&&landing!=='versions')?1:0)
+    entry==='#devices'||(landing&&landing!=='project'&&landing!=='handoff'&&landing!=='share'&&landing!=='versions')?1:0)
   const [epoch,resetWorkspace]=useState(0)
   const content=useRef<HTMLDivElement>(null)
   const lastPage=useRef(page)
@@ -274,7 +274,7 @@ function App(){
         <InputLab initialController={sheet==='controller'||sheet==='demo-controller'} initialDemo={sheet==='demo-pad'||sheet==='demo-controller'}
           logs={sheet==='logs'} close={()=>present('')}/>}
       {(sheet==='evidence'||sheet==='project-sources')&&<Evidence close={()=>present(sheet==='project-sources'?'project':'')}/>}
-      {(sheet==='project'||sheet==='handoff')&&<Projects sample={sheet==='handoff'} sources={()=>present('project-sources')} close={()=>present('')} restored={()=>{
+      {(sheet==='project'||sheet==='handoff'||sheet==='share')&&<Projects sample={sheet==='handoff'||sheet==='share'} review={sheet==='share'} sources={()=>present('project-sources')} close={()=>present('')} restored={()=>{
         present('');select('pad');resetWorkspace(n=>n+1);setPage(bus.mostRecent?3:0)
       }}/>}
       {sheet==='spot'&&<Spotlight close={()=>present('')} run={run}/>}

@@ -1,4 +1,6 @@
 import {version} from './version.ts'
+import {encodeRecording} from './project.ts'
+import {isDesktop,saveRecording} from './bridge.ts'
 import {useEffect,useLayoutEffect,useRef,useState} from 'react'
 import {motion} from 'motion/react'
 import {Activity,ArrowRight,Check,Clock3,Database,Download,FileDigit,Focus,HardDrive,History,Monitor,MousePointer2,Network,Plus,RotateCcw,Settings2,Trash2,Upload,X} from 'lucide-react'
@@ -92,7 +94,7 @@ export function Mapping({done}:{done:()=>void}){
 
 function ClipHint(){
   const {record,elapsed}=useLive(!!bus.record)
-  return <p className="clip-note">{record?'录制中 '+fmt(elapsed)+' · 停止后可回放':'完整片段保留中断点。CSV 仅含时间和角度。'}</p>
+  return <p className="clip-note">{record?'录制中 '+fmt(elapsed)+' · 停止后可回放':'片段含中断、名称和已有说明。CSV 仅含时间和角度。'}</p>
 }
 
 export function Playback(){
@@ -110,6 +112,12 @@ export function Playback(){
   const v=clip.frames[index].v
   const change=(id:number)=>{
     setId(id);timeline.reset();confirm(false)
+  }
+  const exportClip=()=>{
+    try{
+      saveRecording(encodeRecording(clip))
+      if(!isDesktop)bus.toast('已请求下载完整片段 · .relayclip')
+    }catch{bus.toast('无法导出片段，请检查内容和文件大小',true)}
   }
   const newest=useRef(mostRecent)
   useLayoutEffect(()=>{
@@ -134,7 +142,11 @@ export function Playback(){
       </div>
       <input hidden ref={file} type="file" accept=".relayclip,.csv,text/csv" aria-label="选择录制文件" onChange={e=>{const f=e.target.files?.[0];if(f)void bus.importClip(f);e.target.value=''}}/>
       <button className="secondary load" title="导入 .relayclip 或七列 CSV" onClick={()=>file.current?.click()}><Upload size={15}/>导入 CSV / 片段</button>
-      <button className="secondary" onClick={()=>bus.export(clip.frames)}><Download size={15}/>导出 CSV</button>
+      <div className="clip-exports" role="group" aria-label="导出所选片段">
+        <button className="secondary" data-cmd="download-clip" aria-label="直接导出完整片段" title="完整片段 · 含原始时间、中断点和已有配置历史" onClick={exportClip}>
+          <Download size={14}/>导出片段</button>
+        <button className="secondary" data-cmd="download-csv" title="七列 CSV · 仅时间和角度" onClick={()=>bus.export(clip.frames)}>导出 CSV</button>
+      </div>
       {clip.id!==0&&<button className="remove" onClick={()=>{
         if(!ask){confirm(true);return}
         bus.captures=bus.captures.filter(c=>c.id!==clip.id);bus.mostRecent=bus.captures[0].id

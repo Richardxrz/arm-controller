@@ -1,8 +1,12 @@
-# Relay 0.27.0 · 六轴机械臂工作台
+# Relay 0.28.0 · 六轴机械臂工作台
 
-[在线工作台](https://richardxrz.github.io/arm-controller/relay/) · [历史下载 0.21.0](https://github.com/Richardxrz/arm-controller/releases/tag/relay-v0.21.0) · [离线图文入口](先读我.html) · [项目及快捷操作](使用说明.md) · [扩展中心复核](验证/扩展中心0.27.md) · [视频观察复核](验证/视频观察0.26.md) · [联合回放复核](验证/联合回放0.25.md) · [Mac 原生试用核验](验证/Mac原生复验0.24.md) · [采集诊断复核](验证/采集诊断0.23.md) · [0.22 平台复核](验证/工作平台0.22.md)
+[在线工作台](https://richardxrz.github.io/arm-controller/relay/) · [历史下载 0.21.0](https://github.com/Richardxrz/arm-controller/releases/tag/relay-v0.21.0) · [离线图文入口](先读我.html) · [项目及快捷操作](使用说明.md) · [工程分享复核](验证/工程分享0.28.md) · [扩展中心复核](验证/扩展中心0.27.md) · [视频观察复核](验证/视频观察0.26.md) · [联合回放复核](验证/联合回放0.25.md) · [Mac 原生试用核验](验证/Mac原生复验0.24.md) · [采集诊断复核](验证/采集诊断0.23.md) · [0.22 平台复核](验证/工作平台0.22.md)
 
-**0.27 在线试用**　[扩展中心](https://richardxrz.github.io/arm-controller/relay/#extensions) · [视频观察](https://richardxrz.github.io/arm-controller/relay/#video) · [联合回放](https://richardxrz.github.io/arm-controller/relay/#sync) · [版本与更新](https://richardxrz.github.io/arm-controller/relay/#versions) · [采集诊断](https://richardxrz.github.io/arm-controller/relay/#diagnostics) · [设备与来源](https://richardxrz.github.io/arm-controller/relay/#devices) · [节点映射](https://richardxrz.github.io/arm-controller/relay/#mapping) · [工作台布局](https://richardxrz.github.io/arm-controller/relay/#layout) · [交接示例](https://richardxrz.github.io/arm-controller/relay/#handoff)
+**0.28 在线试用**　[分享前检查](https://richardxrz.github.io/arm-controller/relay/#share) · [扩展中心](https://richardxrz.github.io/arm-controller/relay/#extensions) · [视频观察](https://richardxrz.github.io/arm-controller/relay/#video) · [联合回放](https://richardxrz.github.io/arm-controller/relay/#sync) · [版本与更新](https://richardxrz.github.io/arm-controller/relay/#versions) · [采集诊断](https://richardxrz.github.io/arm-controller/relay/#diagnostics) · [设备与来源](https://richardxrz.github.io/arm-controller/relay/#devices) · [节点映射](https://richardxrz.github.io/arm-controller/relay/#mapping) · [工作台布局](https://richardxrz.github.io/arm-controller/relay/#layout) · [交接示例](https://richardxrz.github.io/arm-controller/relay/#handoff)
+
+[分享前检查](Relay.html#share) · [分享说明](使用说明.html#share) · [检查界面](检查图/分享前检查.jpg)
+
+在「项目与存档」中检查当前项目或预览副本。另存时隐藏来源名、片段名、显示日期和依据说明。文件仍含时间、编号、设置和数值。确认内容合适后再自行发送。
 
 [扩展中心](Relay.html#extensions) · [卡片指南](使用说明.html#extensions) · [示例模板](输入示例/环境概览.relayext) · [卡片截图](检查图/扩展中心.jpg)
 

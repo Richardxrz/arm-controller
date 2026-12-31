@@ -11,7 +11,7 @@ export const defaultBar:Tool[]=['spot','theme','dark','prefs']
 export const entry=(id:string,name:string,group:string,tags:string,icon:LucideIcon):Action=>({id,name,group,tags,icon})
 export const tools:Record<Tool,Action>={
   inputs:entry('inputs','输入观察','设备中心','只读 摇杆 手柄 观察 多输入 游戏控制器 Gamepad joystick HID',Gamepad2),
-  project:entry('project','项目与存档','文件','保存 导出项目 另存为 备份 自动存档 恢复 打开文件 project save relay file',FolderOpen),
+  project:entry('project','项目与存档','文件','保存 导出项目 另存为 分享 隐藏文字 分享前检查 备份 自动存档 恢复 打开文件 project save relay file',FolderOpen),
   spot:entry('spot','全局搜索','工具','聚焦 聚合 spotlight search find 查找',Search),
   theme:entry('theme','主题库','外观','换肤 风格 外观 皮肤 配色 主题 外观颜色 库 玻璃 液态 高光 透明度 背景色 theme palette color glass',Palette),
   prefs:entry('prefs','工作台设置','工具','设置 偏好 preferences settings',Settings2),

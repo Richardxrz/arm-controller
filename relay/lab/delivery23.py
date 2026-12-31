@@ -41,6 +41,18 @@ def handoff(browser,path:Path):
     p.on('pageerror',lambda e:errors.append(str(e)[:250]))
     p.set_default_timeout(9500)
     try:
+        # 使用新页面检查带片段标识的入口。同一文档仅改变 hash 不会重新执行启动逻辑。
+        for anchor,selector in (("extensions",'[data-extension-view="view"] [data-ex-value="0"]'),
+                                ("share",'[data-share-review][data-origin="sample"]')):
+            other=ctx.new_page()
+            other.on('pageerror',lambda _:errors.append('离线入口异常'))
+            try:
+                other.goto(path.as_uri()+'#'+anchor,wait_until='domcontentloaded')
+                expect(other.locator(selector)).to_be_visible(timeout=24000)
+                if anchor=="share":expect(other.locator('[data-cmd="share-export"]')).to_be_enabled()
+                else:expect(other.locator(selector)).to_have_text('24.75')
+                assert other.evaluate('window.__readTest.requests')==0 and not errors,errors
+            finally:other.close()
         p.goto(path.as_uri()+'#handoff',wait_until='domcontentloaded')
         expect(p.locator('.project-sheet')).to_contain_text('第 61 帧',timeout=24000)
         p.get_by_text('确认切换',exact=True).click()
@@ -67,7 +79,7 @@ def handoff(browser,path:Path):
         button(panel,'关闭采集诊断').click()
         stats=p.evaluate('window.__readTest')
         assert stats['requests']==0 and not errors,errors
-        return {'clipBreak':61,'undo':True,'search':True}
+        return {'clipBreak':61,'undo':True,'search':True,'extensions':True,'share':True}
     finally:ctx.close()
 
 def main():

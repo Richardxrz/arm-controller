@@ -1,12 +1,12 @@
-import {useEffect,useMemo,useRef,useState,useSyncExternalStore} from 'react'
+import {useEffect,useLayoutEffect,useMemo,useRef,useState,useSyncExternalStore} from 'react'
 import {hasVisibleText} from '../fileValidation.ts'
 import {onSessionChange,sessionStatus} from '../sessionStatus.ts'
 import {CooperationLaunch} from '../coop/Launch.tsx'
 import {DiagnosticLaunch} from '../io/DiagnosticLaunch.tsx'
-import {Archive,Bookmark,BookmarkPlus,ChevronRight,Download,FileUp,FolderOpen,History,RotateCcw,Trash2,X} from 'lucide-react'
+import {Archive,Bookmark,BookmarkPlus,ChevronRight,Download,FileUp,ShieldCheck,FolderOpen,History,RotateCcw,Trash2,X} from 'lucide-react'
 import {useStateBus,bus} from '../engine.ts'
 import {collection} from '../appearance.ts'
-import {saveProject,isDesktop} from '../bridge.ts'
+import {saveProject,saveSharedProject,isDesktop} from '../bridge.ts'
 import {IconBtn,Switch} from '../ui.tsx'
 import {readProjectFile,describe,encodeProject,freshWorkspace,projectLimit,type Project} from '../project.ts'
 import {handoff} from './handoff.ts'
@@ -15,17 +15,23 @@ import {Sheet} from './Sheet.tsx'
 import {keepLimit,differences} from './savePoints.ts'
 import {checkpoint,listSnapshots,listKept,keepSnapshot,readSnapshot,removeSnapshot,setAutosave,useHistory,type Snapshot,type SavedPoint} from './storage.ts'
 import {apple} from './commands.ts'
+import {encodeSharedProject,inspectShare} from './projectShare.ts'
+import {compareEvidence} from './evidenceChanges.ts'
+import {EvidenceReview} from './EvidenceReview.tsx'
+import {ShareReview} from './ShareReview.tsx'
 import './projects.css'
+import './projectShare.css'
 
 const stamp=(iso:string)=>new Date(iso).toLocaleString('zh-CN',{hour12:false})
 const failed=(e:unknown)=>e instanceof Error?e.message:'文件读取失败，请检查文件是否完整。'
-type Pending={source:string;value:Project;demo?:boolean}
+type Pending={source:string;value:Project;demo?:boolean;origin?:string}
 const example=():Pending=>({source:'交接示例 · 模拟录制',value:handoff(),demo:true})
 let previous:Project|null=null
 const describeRow=(p:ReturnType<typeof describe>)=>p.clips+' 个片段 · '+p.samples.toLocaleString('zh-CN')+' 帧 · '+p.devices+' 个来源'
 
 function Comparison({now,next}:{now:Project;next:Project}){
   const diff=useMemo(()=>differences(now,next),[now,next])
+  const evidence=useMemo(()=>compareEvidence(now,next),[now,next])
   const modes={light:'浅色',dark:'深色',auto:'跟随系统'}
   const appearance=[
     now.look.wall!==next.look.wall?collection[now.look.wall].name+' → '+collection[next.look.wall].name:'',
@@ -39,17 +45,17 @@ function Comparison({now,next}:{now:Project;next:Project}){
     ['输入映射',diff.axes.join('、')],
     ['工作台外观',diff.look?(appearance||'背景、颜色或面板样式有变化'):''],
     ['负载参数',diff.profile?'参数有变化':''],
-    ['参数来源',JSON.stringify(a.evidence)!==JSON.stringify(b.evidence)?'参数依据有变化':''],
+    ['参数来源',evidence.current.length?evidence.current.length+' 组依据有变化':''],
     ['工作台布局',JSON.stringify(a.layout)!==JSON.stringify(b.layout)?'面板组合或尺寸有变化':''],
     ['模型视角',JSON.stringify(a.viewpoint)!==JSON.stringify(b.viewpoint)?(b.viewpoint?.view??'默认视角'):'']
   ].filter(([,v])=>v)
-  return <div className="project-compare">
+  return <><div className="project-compare">
     <strong>{clauses.length?'与当前项目的差异':'与当前已应用的配置和录制一致'}</strong>
     {!!clauses.length&&<dl>{clauses.map(([k,v])=><div key={k}><dt>{k}</dt><dd>{v}</dd></div>)}</dl>}
     {!!next.clips.length&&<details><summary>查看目标项目的 {next.clips.length} 个片段</summary>
       {next.clips.map((c,i)=><p key={i}><bdi>{c.name}</bdi><span>{c.frames.length.toLocaleString('zh-CN')} 帧 · {c.frames.at(-1)!.t.toFixed(2)} s</span></p>)}
     </details>}
-  </div>
+  </div><EvidenceReview result={evidence}/></>
 }
 
 export function ProjectInfo(){
@@ -57,7 +63,7 @@ export function ProjectInfo(){
   const title=mode==='unavailable'?'请导出文件':!enabled?'手动存档':mode==='queued'||mode==='saving'?'存档中…':mode==='saved'?'已在本机存档':'项目与存档'
   return <><FolderOpen size={14}/>{title}</>
 }
-export function Projects({close,restored,sources,sample}:{sample:boolean;close:()=>void;restored:()=>void;sources:()=>void}){
+export function Projects({close,restored,sources,sample,review=false}:{sample:boolean;review?:boolean;close:()=>void;restored:()=>void;sources:()=>void}){
   const state=useStateBus()
   const session=useSyncExternalStore(onSessionChange,sessionStatus)
   const status=useHistory()
@@ -72,6 +78,32 @@ export function Projects({close,restored,sources,sample}:{sample:boolean;close:(
   const [error,warn]=useState('')
   const [confirm,ask]=useState<string|null>(null)
   const [pending,stage]=useState<Pending|null>(()=>sample?example():null)
+  const [share,setShare]=useState<Project|null>(()=>review&&pending?pending.value:null)
+  const [receipt,setReceipt]=useState('')
+  const shareButton=useRef<HTMLButtonElement>(null)
+  const backButton=useRef<HTMLButtonElement>(null)
+  const previewBack=useRef<HTMLButtonElement>(null)
+  const prevMode=useRef({share:false,naming:false,origin:''})
+  useLayoutEffect(()=>{
+    const prior=prevMode.current
+    const origin=pending?.demo?'sample':pending?.origin??''
+    const panel=shareButton.current?.closest('dialog')
+    const focus=(selector:string)=>{
+      const el=panel?.querySelector<HTMLButtonElement>(selector+':enabled')
+      if(el)el.focus()
+      else panel?.querySelector<HTMLButtonElement>('[data-cmd="open-file"]:enabled')?.focus()
+    }
+    if(share)backButton.current?.focus({preventScroll:true})
+    else if(prior.share)shareButton.current?.focus()
+    else if(prior.naming)focus('[data-cmd="project-keep"]')
+    else if(pending)previewBack.current?.focus({preventScroll:true})
+    else if(prior.origin){
+      // 只使用内部的入口标识，不用文件名或保存点名称拼接选择器。
+      if(/^(keep|recent)-[0-9]+$/.test(prior.origin))focus('[data-key="'+prior.origin+'"] .project-load')
+      else focus(prior.origin==='sample'?'[data-cmd="project-sample"]':prior.origin==='undo'?'.project-undo':'[data-cmd="open-file"]')
+    }
+    prevMode.current={share:!!share,naming:!!naming,origin}
+  },[share,naming,pending])
   const file=useRef<HTMLInputElement>(null)
   const mounted=useRef(true)
   useEffect(()=>()=>{mounted.current=false},[])
@@ -92,12 +124,34 @@ export function Projects({close,restored,sources,sample}:{sample:boolean;close:(
   const openFile=(f:File)=>void run(async()=>{
     if(f.size>projectLimit)throw Error('请选择小于 32 MB 的 Relay 项目文件')
     const value=await readProjectFile(f)
-    if(mounted.current)stage({source:f.name,value})
+    if(mounted.current)stage({source:f.name,value,origin:'file'})
   })
   const download=(project?:Project,legacy=false)=>void run(async()=>{
     if(bus.record)throw Error('请先停止录制')
     saveProject(encodeProject(project??bus.snapshot(),legacy))
     if(!isDesktop)announce('已请求下载，请在浏览器中确认文件已保存。')
+  })
+  const shareCheck=()=>{
+    if(waiting||bus.record)return
+    ask(null);warn('');announce('');setReceipt('')
+    try{
+      const target=pending?.value??bus.snapshot()
+      inspectShare(target)
+      setShare(target)
+    }catch{warn('当前工程无法生成分享副本，请先核对来源和历史。')}
+  }
+  const returnToProject=()=>{
+    if(waiting)return
+    setShare(null);setReceipt('');warn('');announce('')
+  }
+  const exportShare=()=>void run(async()=>{
+    setReceipt('')
+    if(!share||bus.record)throw Error('请停止录制后重新检查分享副本。')
+    const text=encodeSharedProject(share)
+    const result=await saveSharedProject(text)
+    if(!mounted.current)return
+    setReceipt(result)
+    announce(result==='requested'?'已请求下载，请在浏览器中确认。':result==='saved'?'已另存分享副本。':'已取消保存。')
   })
   const replace=()=>{
     if(!pending)return
@@ -110,10 +164,13 @@ export function Projects({close,restored,sources,sample}:{sample:boolean;close:(
     }catch(e){warn(failed(e))}
   }
   const cancel=()=>{ask(null);stage(null);nameFor(null);rename('');warn('');announce('')}
-  const stop=()=>{if(naming){nameFor(null);rename('');warn('');return}if(pending||confirm!==null)cancel();else close()}
+  const stop=()=>{if(share){returnToProject();return}if(naming){nameFor(null);rename('');warn('');return}if(pending||confirm!==null)cancel();else close()}
   const locked=waiting||!!state.record
   const current=useMemo(()=>state.snapshot(),[state.projectRevision])
   const now=describe(pending?.value??current)
+  const shareLaunch=<button type="button" ref={shareButton} className="project-share-open" disabled={locked} data-cmd="share-check" onClick={shareCheck}>
+    <ShieldCheck size={18} aria-hidden="true"/><span>分享前检查<small>隐藏自定义文字，另存 .relay 文件</small></span><ChevronRight size={14} aria-hidden="true"/>
+  </button>
   const rowView=(row:Snapshot|SavedPoint)=>{
     const kept='name' in row
     const id=(kept?'keep-':'recent-')+row.id
@@ -126,7 +183,7 @@ export function Projects({close,restored,sources,sample}:{sample:boolean;close:(
         })}>确认删除</button></>:
         <><button className="project-load" disabled={locked} aria-label={kept?'预览保存点 '+row.name:'预览存档 '+row.id} onClick={()=>void run(async()=>{
             const value=await readSnapshot(row.id,kept,row)
-            if(mounted.current)stage({source:kept?'保存点 · '+row.name:'本机存档 · '+label,value})
+            if(mounted.current)stage({source:kept?'保存点 · '+row.name:'本机存档 · '+label,value,origin:id})
           })}>
           <div><strong>{label}</strong><small>{describeRow(row)}</small>
             {kept&&<small>{stamp(row.created)}</small>}</div>
@@ -135,18 +192,18 @@ export function Projects({close,restored,sources,sample}:{sample:boolean;close:(
     </div>
   }
   const startName=(v:Project)=>{warn('');announce('');ask(null);rename('');nameFor(v)}
-  return <Sheet title="项目与存档" close={stop} kind="project-sheet">
-    <header className="sheet-head"><div><h2>项目与存档</h2>
-      <small>{naming?'保留本机副本':pending?pending.value.workspace?'新版工程 · 打开前预览':'旧版工程 · 使用默认布局与视角':'本机工作区 · '+(apple?'⌘ S':'Ctrl S')}</small></div>
-      <div><IconBtn label="关闭项目面板" icon={X} onClick={close}/></div>
+  return <Sheet title="项目与存档" close={stop} kind="project-sheet" stepEscape>
+    <header className="sheet-head"><div><h2>{share?'分享前检查':'项目与存档'}</h2>
+      <small>{share?'仅在本机处理 · 不自动发送':naming?'保留本机副本':pending?pending.value.workspace?'新版工程 · 打开前预览':'旧版工程 · 使用默认布局与视角':'本机工作区 · '+(apple?'⌘ S':'Ctrl S')}</small></div>
+      <div><IconBtn label="关闭项目面板" icon={X} disabled={!!share&&waiting} onClick={close}/></div>
     </header>
-    <div key={naming?'naming':pending?'preview':'list'} className="sheet-scroll project-content">
-      <div className="project-intro"><span><Archive size={23}/></span>
+    <div key={share?'sharing':naming?'naming':pending?'preview':'list'} className="sheet-scroll project-content">
+      {share?<ShareReview project={share} preview={!!pending} demo={!!pending?.demo}/>:<div className="project-intro"><span><Archive size={23}/></span>
         <div><strong>{pending?.source??'当前项目'}</strong><small>{describeRow(now)}</small>
         <small>{collection[now.wall].name} · 6 路已应用映射 · 负载参数</small></div>
-      </div>
+      </div>}
       {state.record&&<p className="mac-error" role="alert">正在录制，请先停止录制并确认片段已加入回放。</p>}
-      {naming?<form className="project-savepoint" id="savepoint-form" onSubmit={e=>{
+      {share?null:naming?<form className="project-savepoint" id="savepoint-form" onSubmit={e=>{
         e.preventDefault()
         if(locked||!hasVisibleText(title))return
         void run(async()=>{
@@ -170,13 +227,14 @@ export function Projects({close,restored,sources,sample}:{sample:boolean;close:(
           <div>{!!session.snapshots&&<DiagnosticLaunch/>}{!!session.lanes&&<CooperationLaunch/>}</div>
         </aside>}
         <p>工程切换可以撤回一次。下方操作只针对正在预览的项目。</p>
+        {shareLaunch}
         <div className="project-files">
           <button className="link-action" disabled={locked} onClick={()=>download(pending.value)}><Download size={14}/>导出预览副本</button>
-          {pointsAvailable&&points.length<keepLimit&&<button className="link-action" disabled={locked} onClick={()=>startName(pending.value)}><BookmarkPlus size={14}/>保留为保存点</button>}
+          {pointsAvailable&&points.length<keepLimit&&<button className="link-action" disabled={locked} data-cmd="project-keep" onClick={()=>startName(pending.value)}><BookmarkPlus size={14}/>保留为保存点</button>}
         </div>
       </div>:<>
         <div className="project-actions">
-          <button className="mac-plain" disabled={locked} onClick={()=>file.current?.click()} aria-label="打开项目文件">
+          <button className="mac-plain" disabled={locked} onClick={()=>file.current?.click()} aria-label="打开项目文件" data-cmd="open-file">
             <FileUp size={16}/>打开文件</button>
           <input type="file" aria-label="选择项目文件" ref={file} hidden accept=".relay" onChange={e=>{
             const f=e.target.files?.[0];e.target.value='';if(f)openFile(f)
@@ -184,21 +242,22 @@ export function Projects({close,restored,sources,sample}:{sample:boolean;close:(
           <button className="mac-primary" aria-label="导出项目文件" disabled={locked} onClick={()=>download()}>
             <Download size={16}/>导出 .relay</button>
         </div>
-        <p className="sheet-caption">新版工程保存已应用的配置、录制、布局、视角和参数来源。分享前请核对自定义名称和来源说明。外部模型、输入快照、联合回放与个人方案库不随工程导出。</p>
+        <p className="sheet-caption">新版工程保存已应用的配置、录制、布局、视角和参数来源。普通导出保留自定义文字。外部模型、输入快照、联合回放与个人方案库不随工程导出。</p>
+        {shareLaunch}
         <div className="project-files"><button className="link-action project-evidence" disabled={waiting} onClick={sources}>
           <Bookmark size={14}/>参数来源 · 已标注 {Object.keys(state.evidence).length} / 4 组</button>
-          <button className="link-action" disabled={locked} onClick={()=>{cancel();stage(example())}}>预览交接示例<ChevronRight size={14}/></button></div>
+          <button className="link-action" disabled={locked} data-cmd="project-sample" onClick={()=>{cancel();stage(example())}}>预览交接示例<ChevronRight size={14}/></button></div>
         <details className="project-legacy">
           <summary>与 0.19–0.21 版协作</summary>
           <p className="sheet-caption">兼容版保留六轴数值与中断点、映射和当前参数，省略新增加的布局、视角、来源说明和录制过程中的配置历史。</p>
           <button className="link-action" disabled={locked} onClick={()=>download(undefined,true)}><Download size={14}/>导出兼容版 .relay</button>
         </details>
-        {previous&&<button className="link-action project-undo" disabled={locked} onClick={()=>{cancel();stage({source:'切换前的项目',value:previous!})}}>
+        {previous&&<button className="link-action project-undo" disabled={locked} onClick={()=>{cancel();stage({source:'切换前的项目',value:previous!,origin:'undo'})}}>
           <RotateCcw size={14}/>撤回上次项目切换</button>}
         <div className="look-rule"/>
         <div className="project-head"><strong><Bookmark size={15}/>保存点 <small>{points.length} / {keepLimit}</small></strong>
           <button className="link-action" disabled={locked||!pointsAvailable||points.length>=keepLimit}
-            onClick={()=>startName(state.snapshot())}><BookmarkPlus size={15}/>新建保存点</button>
+            data-cmd="project-keep" onClick={()=>startName(state.snapshot())}><BookmarkPlus size={15}/>新建保存点</button>
         </div>
         {!pointsAvailable?<p className="mac-error">无法读取保存点，请导出项目文件。</p>:
           <p className="sheet-caption">{points.length>=keepLimit?'本机保存点已满。备份后删除旧保存点可腾出位置。':'可命名的本机副本，不参与自动轮换。'}</p>}
@@ -221,9 +280,11 @@ export function Projects({close,restored,sources,sample}:{sample:boolean;close:(
       </>}
     </div>
     <footer className="sheet-tools">
-      {error?<span role="alert" className="mac-error">{error}</span>:<span role="status" className="project-status">{message||(!pending&&status.mode==='queued'?'等待自动存档…':'')}</span>}
-      {naming?<><button className="mac-plain" onClick={stop}>取消</button>
-        <button className="mac-primary" form="savepoint-form" type="submit" disabled={locked||!hasVisibleText(title)}>保存副本</button></>:pending?<><button className="mac-plain" onClick={cancel}>返回</button>
+      {error?<span role="alert" className="mac-error">{error}</span>:<span role="status" data-share-result={share?receipt:undefined} className="project-status">{message||(!share&&!pending&&status.mode==='queued'?'等待自动存档…':'')}</span>}
+      {share?<><button ref={backButton} type="button" data-cmd="share-cancel" className="mac-plain" disabled={waiting} onClick={returnToProject}>返回</button>
+        <button className="mac-primary" type="button" data-cmd="share-export" disabled={locked} onClick={exportShare}>
+          {waiting?'准备副本…':'另存分享副本'}</button></>:naming?<><button className="mac-plain" onClick={stop}>取消</button>
+        <button className="mac-primary" form="savepoint-form" type="submit" disabled={locked||!hasVisibleText(title)}>保存副本</button></>:pending?<><button className="mac-plain" ref={previewBack} onClick={cancel}>返回</button>
         <button className="mac-primary" disabled={locked} onClick={replace}>确认切换</button></>:<button className="mac-plain" onClick={close}>完成</button>}
     </footer>
   </Sheet>

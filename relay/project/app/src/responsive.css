@@ -242,7 +242,7 @@
   .workspace{grid-template-areas:"scene" "joints" "chart" "devices" "monitor" "events";grid-template-rows:315px 372px 216px 388px 194px 194px}
   .side-layout{grid-template-areas:"devices" "detail";grid-template-rows:365px auto}
   .detail{height:auto}
-  .replay{grid-template-areas:"scene" "transport" "chart" "library" "joints";grid-template-rows:315px 50px 210px 282px 365px}
+  .replay{grid-template-areas:"scene" "transport" "chart" "library" "joints";grid-template-rows:315px 50px 210px 390px 365px}
   .status .status-rec,.status-right{display:none}
   .device-row{gap:13px;padding-left:8px;padding-right:8px}
   .device-section h3{padding-left:8px}

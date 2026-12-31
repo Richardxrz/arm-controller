@@ -145,11 +145,16 @@ static void projectResult(QPointer<Workbench> window,int attempts){
             // 只认本轮原生保存端解析到的卡片数。未收到异步回调与收到拒绝结果（0）分开处理。
             const auto savedCards=qApp->property("extensionCards");
             const int extensionCards=savedCards.typeId()==QMetaType::Int?savedCards.toInt():0;
+            const auto savedShare=qApp->property("sharedProjectFrames");
+            const int sharedFrames=savedShare.typeId()==QMetaType::Int?savedShare.toInt():0;
+            const auto savedLength=qApp->property("sharedProjectBytes");
+            const bool shareOk=savedLength.typeId()==QMetaType::Int&&savedLength.toInt()>0&&
+                sharedFrames>=2&&sharedFrames==recorded;
             qApp->setProperty("verifyLast",QJsonObject{{"state",state},{"bytes",bytes},{"inputCsv",input},
                 {"controllerCsv",controller},{"mappingBytes",mapping},{"recordingFrames",recorded},{"observationPoints",observation},
-                {"cooperation",joint},{"videoPreview",video},{"extensionCards",extensionCards}});
+                {"cooperation",joint},{"videoPreview",video},{"extensionCards",extensionCards},{"sharedProjectFrames",sharedFrames}});
             if(attempts>0&&(state=="pending"||(state=="ready"&&
-                (!bytes||!input||!controller||!mapping||!recorded||!observation||!cooperation||!savedCards.isValid())))){
+                (!bytes||!input||!controller||!mapping||!recorded||!observation||!cooperation||!savedCards.isValid()||!savedShare.isValid())))){
                 QTimer::singleShot(120,window.data(),[window,attempts]{projectResult(window,attempts-1);});
                 return;
             }
@@ -163,10 +168,10 @@ static void projectResult(QPointer<Workbench> window,int attempts){
                 expected.value("qtVersion").toString()==QString::fromLatin1(qVersion());
             // 上一步录制了一段，内置演示不应写进项目。
             const bool ok=state=="ready"&&bytes>0&&clips==1&&frames>=2&&input&&controller&&mapping>0&&
-                recorded==frames&&observation==6&&platformOk&&cooperation&&videoOk&&extensionCards==3;
+                recorded==frames&&observation==6&&platformOk&&cooperation&&videoOk&&extensionCards==3&&shareOk;
             const QJsonObject result{{"status",state},{"bytes",bytes},{"clips",clips},{"frames",frames},{"savedPoint",state=="ready"},
                 {"inputCsv",input},{"controllerCsv",controller},{"mappingBytes",mapping},{"recordingFrames",recorded},
-                {"observationPoints",observation},{"cooperation",joint},{"videoPreview",video},{"extensionCards",extensionCards},
+                {"observationPoints",observation},{"cooperation",joint},{"videoPreview",video},{"extensionCards",extensionCards},{"sharedProjectFrames",sharedFrames},
                 {"platformChecked",platformOk},{"platformInfo",platformOk?expected:QJsonObject{}},{"ok",ok}};
             const auto report=QJsonDocument(result).toJson();
             QFile dump(QStringLiteral("project-qa.json"));
@@ -174,12 +179,15 @@ static void projectResult(QPointer<Workbench> window,int attempts){
             if(ok&&written)QCoreApplication::exit(0);
             else verifyFailure(10,!written?"project-report":!platformOk&&state=="ready"?"versions-platform-mismatch":
                 !cooperation&&state=="ready"?"cooperation-export-mismatch":!videoOk&&state=="ready"?"video-preview-mismatch":
-                extensionCards!=3&&state=="ready"?"extension-export-mismatch":state);
+                extensionCards!=3&&state=="ready"?"extension-export-mismatch":
+                !shareOk&&state=="ready"?"shared-project-mismatch":state);
         });
 }
 static void checkProject(Workbench &window){
     verifyStage("project");
     qApp->setProperty("extensionCards",QVariant{});
+    qApp->setProperty("sharedProjectBytes",QVariant{});
+    qApp->setProperty("sharedProjectFrames",QVariant{});
     window.view->page()->runJavaScript(QStringLiteral(R"JS(
         (() => {
           const pause=()=>new Promise(resolve=>setTimeout(resolve,60))
@@ -309,6 +317,20 @@ static void checkProject(Workbench &window){
                 .find(el=>el.textContent.trim()===name),'missing-'+name)
               b.click();await pause()
             }
+            // 仅在 --verify 的合成工作区中检查取消、另存、返回。回调和 C++ 解析的帧数须同时通过。
+            const shareButton=cmd=>dialog.querySelector('[data-cmd="share-'+cmd+'"]:enabled')
+            const review=async()=>{
+              const enter=await waitFor(()=>shareButton('check'),'share-check')
+              enter.click()
+              await waitFor(()=>dialog.querySelector('[data-share-review][data-origin="current"]'),'share-current')
+            }
+            await review()
+            shareButton('cancel').click()
+            await review()
+            shareButton('export').click()
+            await waitFor(()=>dialog.querySelector('[data-share-result="saved"]'),'share-save',75)
+            shareButton('cancel').click()
+            await waitFor(()=>shareButton('check'),'share-return')
             // --verify 使用独立的临时配置。验证完整事务，不读取已有项目。
             await click('.project-sheet','新建保存点')
             const name=await waitFor(()=>document.querySelector('#savepoint-name'),'savepoint-input')

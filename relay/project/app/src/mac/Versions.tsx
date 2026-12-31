@@ -1,6 +1,8 @@
 import {useEffect,useRef,useState} from 'react'
 import {ArrowUpRight,CheckCircle2,Copy,Download,FileJson,Globe2,Monitor,Package,RefreshCw,X} from 'lucide-react'
-import {getPlatformInfo,isDesktop,type PlatformInfo} from '../bridge.ts'
+import {bus,useStateBus} from '../engine.ts'
+import {encodeProject} from '../project.ts'
+import {getPlatformInfo,isDesktop,saveProject,type PlatformInfo} from '../bridge.ts'
 import {compareVersions,parseVersions,readVersionsFile,type RelayVersions} from '../updates.ts'
 import {useVersions,versionChecks} from '../versionService.ts'
 import {version} from '../version.ts'
@@ -66,6 +68,30 @@ function Platform({info}:{info:PlatformInfo|null|undefined}){
   </>
 }
 
+function Backup({target}:{target:string}){
+  const {record}=useStateBus()
+  const [notice,setNotice]=useState('')
+  const [failed,setFailed]=useState(false)
+  const backup=()=>{
+    if(bus.record)return
+    try{
+      saveProject(encodeProject(bus.snapshot()))
+      setFailed(false)
+      setNotice(isDesktop?'请在系统窗口确认保存位置。':'已请求下载，请在浏览器中确认文件已保存。')
+    }catch{
+      setFailed(true)
+      setNotice('无法导出，请到「项目与存档」检查工程。')
+    }
+  }
+  return <div className="versions-backup" data-backup-version={target}>
+    <div><strong>切换版本前保留工程</strong><small>当前 {version} · 对照 {target}</small></div>
+    <p>保存完整 .relay 文件，包含自定义名称和依据说明。此操作不会安装或切换版本。</p>
+    <button type="button" className="mac-plain" data-cmd="backup-project" disabled={!!record} onClick={backup}>
+      <Download size={14}/>备份当前工程</button>
+    {record?<p role="status">请先停止录制。</p>:notice&&<p role={failed?'alert':'status'} className={failed?'mac-error':''}>{notice}</p>}
+  </div>
+}
+
 export function Versions({close}:{close:()=>void}){
   const [info,platform]=useState<PlatformInfo|null>()
   const [peer,compare]=useState<RelayVersions>()
@@ -78,6 +104,7 @@ export function Versions({close}:{close:()=>void}){
   const fallback=useRef<HTMLTextAreaElement>(null)
   const query=useVersions()
   const data=query.result??bundled
+  const target=peer?.web??query.result?.web
   const time=query.checkedAt?new Date(query.checkedAt).toLocaleTimeString('zh-CN',{hour12:false}):''
   useEffect(()=>{
     let live=true
@@ -173,6 +200,7 @@ export function Versions({close}:{close:()=>void}){
           <IconBtn label="清除文件比对" icon={X} size={14} onClick={()=>compare(undefined)}/></div>
         <p>文件标注的正式版为 {peer.stable}。文件来源未经验证，不会覆盖上方信息。</p>
       </div>:!error&&<p className="sheet-caption">只比对版本号。不同版本打开同一工程时，建议先保留原文件。</p>}
+      {target&&target!==version&&<Backup target={target} key={target}/>}
       {manual&&<textarea aria-label="交接信息" ref={fallback} readOnly value={manual} rows={4}/>}
     </div>
     <footer className="sheet-tools">

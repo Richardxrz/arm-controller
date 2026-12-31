@@ -25,6 +25,82 @@
 #include "cooperation.hpp"
 #include "extension_manifest.hpp"
 
+namespace relay::file_save {
+enum class Result { Saved, Cancelled, Size, Invalid, Suffix, Write };
+
+// 生产对话框自行选择父窗口。离线单测可代入只返回合成路径的选择器。
+class Dialog final : public QFileDialog {
+public:
+    explicit Dialog(const QString &title):QFileDialog(QApplication::activeWindow(),title){}
+};
+
+template<class Picker=Dialog>
+Result write(const QByteArray &data,const QString &title,const QString &suffix,const QString &prefix){
+    Picker dialog(title);
+    dialog.setAcceptMode(QFileDialog::AcceptSave);
+    dialog.setDefaultSuffix(suffix);
+    dialog.setNameFilter(QStringLiteral("%1 (*.%2)").arg(suffix.toUpper(),suffix));
+    const auto extension=QLatin1Char('.')+suffix;
+    dialog.selectFile(prefix+QDateTime::currentDateTime().toString(QStringLiteral("yyyyMMdd-HHmmss"))+extension);
+    if(dialog.exec()!=QDialog::Accepted)return Result::Cancelled;
+    const auto files=dialog.selectedFiles();
+    if(files.isEmpty())return Result::Cancelled;
+    const auto &file=files.constFirst();
+    if(!file.endsWith(extension,Qt::CaseInsensitive))return Result::Suffix;
+    QSaveFile output(file);
+    const bool ok=output.open(QIODevice::WriteOnly)&&output.write(data)==data.size()&&output.commit();
+    return ok?Result::Saved:Result::Write;
+}
+
+template<class Picker=Dialog>
+Result project(const QString &text,bool shared,const QString &title){
+    auto *app=QCoreApplication::instance();
+    const bool verify=QCoreApplication::arguments().contains("--verify");
+    if(verify&&shared){
+        app->setProperty("sharedProjectBytes",0);
+        app->setProperty("sharedProjectFrames",0);
+    }
+    if(text.size()>relay::project::maxBytes)return Result::Size;
+    if(!text.isValidUtf16())return Result::Invalid;
+    // 两种导出使用相同的校验，均保留前端写出的数值精度和原始 UTF-8 字节。
+    const auto data=text.toUtf8();
+    if(data.size()>relay::project::maxBytes)return Result::Size;
+    const auto summary=relay::project::inspect(data);
+    if(!summary)return Result::Invalid;
+    if(verify){
+        if(shared){
+            app->setProperty("sharedProjectBytes",int(data.size()));
+            app->setProperty("sharedProjectFrames",summary->frames);
+        }else{
+            app->setProperty("projectBytes",int(data.size()));
+            app->setProperty("projectClips",summary->clips);
+            app->setProperty("projectFrames",summary->frames);
+        }
+        return Result::Saved;
+    }
+    const auto prefix=shared?QStringLiteral("Relay-Share-"):QStringLiteral("Relay-Project-");
+    return write<Picker>(data,title,QStringLiteral("relay"),prefix);
+}
+
+template<class Picker=Dialog>
+QVariantMap share(bool &saving,const QString &text,const QString &title){
+    const auto error=[](const QString &code)->QVariantMap{
+        return {{"status",QStringLiteral("error")},{"code",code}};
+    };
+    if(saving)return error(QStringLiteral("busy"));
+    const QScopedValueRollback<bool> busy(saving,true);
+    switch(project<Picker>(text,true,title)){
+    case Result::Saved:return {{"status",QStringLiteral("saved")}};
+    case Result::Cancelled:return {{"status",QStringLiteral("cancelled")}};
+    case Result::Size:return error(QStringLiteral("size"));
+    case Result::Invalid:return error(QStringLiteral("invalid"));
+    case Result::Suffix:return error(QStringLiteral("suffix"));
+    case Result::Write:return error(QStringLiteral("write"));
+    }
+    return error(QStringLiteral("write"));
+}
+} // namespace relay::file_save
+
 class Source final: public QObject {
     Q_OBJECT
     QElapsedTimer timer_;
@@ -247,20 +323,12 @@ public slots:
     }
     void saveProject(const QString &text){
         if(saving_)return;
-        if(text.size()>relay::project::maxBytes){emit saved(tr("项目文件超过 32 MiB"));return;}
-        // 不重新序列化 JSON，保留前端写出的数值精度和原始 UTF-8 字节。
-        const auto data=text.toUtf8();
-        if(data.size()>relay::project::maxBytes){emit saved(tr("项目文件超过 32 MiB"));return;}
-        const auto summary=relay::project::inspect(data);
-        if(!summary||!text.isValidUtf16()){emit saved(tr("项目格式有误，未导出"));return;}
-        if(qApp->arguments().contains("--verify")){
-            qApp->setProperty("projectBytes",int(data.size()));
-            qApp->setProperty("projectClips",summary->clips);
-            qApp->setProperty("projectFrames",summary->frames);
-            emit saved(tr("项目已导出"));
-            return;
-        }
-        saveAs(data,tr("导出项目文件"),QStringLiteral("relay"),QStringLiteral("Relay-Project-"),tr("项目已导出"));
+        const QScopedValueRollback<bool> busy(saving_,true);
+        reportSave(relay::file_save::project(text,false,tr("导出项目文件")),tr("项目已导出"));
+    }
+    QVariantMap saveSharedProject(const QString &text){
+        // 结果只经本次调用的 WebChannel 回调返回。取消和错误均不广播，也不透露路径。
+        return relay::file_save::share(saving_,text,tr("另存分享副本"));
     }
 private:
     void writeFile(const QString &csv,bool loads,bool profile=false){
@@ -277,18 +345,18 @@ private:
     }
     void saveAs(const QByteArray &data,const QString &title,const QString &suffix,const QString &prefix,const QString &done){
         const QScopedValueRollback<bool> busy(saving_,true);
-        QFileDialog dialog(QApplication::activeWindow(),title);
-        dialog.setAcceptMode(QFileDialog::AcceptSave);
-        dialog.setDefaultSuffix(suffix);
-        dialog.setNameFilter(QStringLiteral("%1 (*.%2)").arg(suffix.toUpper(),suffix));
-        const auto extension=QLatin1Char('.')+suffix;
-        dialog.selectFile(prefix+QDateTime::currentDateTime().toString(QStringLiteral("yyyyMMdd-HHmmss"))+extension);
-        if(dialog.exec()!=QDialog::Accepted||dialog.selectedFiles().isEmpty())return;
-        const auto file=dialog.selectedFiles().constFirst();
-        if(!file.endsWith(extension,Qt::CaseInsensitive)){emit saved(tr("文件扩展名有误"));return;}
-        QSaveFile output(file);
-        const bool ok=output.open(QIODevice::WriteOnly)&&output.write(data)==data.size()&&output.commit();
-        emit saved(ok?done:tr("无法保存文件"));
+        reportSave(relay::file_save::write(data,title,suffix,prefix),done);
+    }
+    void reportSave(relay::file_save::Result result,const QString &done){
+        using Result=relay::file_save::Result;
+        switch(result){
+        case Result::Saved:emit saved(done);break;
+        case Result::Cancelled:break;
+        case Result::Size:emit saved(tr("项目文件超过 32 MiB"));break;
+        case Result::Invalid:emit saved(tr("项目格式有误，未导出"));break;
+        case Result::Suffix:emit saved(tr("文件扩展名有误"));break;
+        case Result::Write:emit saved(tr("无法保存文件"));break;
+        }
     }
 signals:
     void ready();

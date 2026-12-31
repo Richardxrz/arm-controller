@@ -1,5 +1,5 @@
 <!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="referrer" content="no-referrer"><title>Relay 0.27.0 · 使用说明 · Relay 0.27.0</title><style>
+<meta name="referrer" content="no-referrer"><title>Relay 0.28.0 · 使用说明 · Relay 0.28.0</title><style>
 *{box-sizing:border-box}
 :root{color-scheme:light;--line:#e8dee3;--base:#2b2630;--muted:#665e6a;--rose:#972959;--pink:#f9e8ef;--bg:#fbf9fb}
 body{margin:0;color:var(--base);font:16px/1.78 -apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif;font-variant-numeric:tabular-nums;background:radial-gradient(ellipse 90vw 59vh at 86% -19%,#fae2ec,transparent),var(--bg);overflow-wrap:anywhere}
@@ -57,11 +57,23 @@ button:hover{border-color:#d6bac9}
 @media(max-width:500px){body{font-size:15px}header,main,footer{width:92%}nav{gap:12px}nav a{font-size:13px}header strong{font-size:23px;margin-right:0}header .cta{display:none!important}button{padding:6px 8px;font-size:13px}pre{font-size:13px;padding:16px}h2{font-size:22px}.shelf{gap:20px}td{font-size:14px}th,td{padding:10px}.tabs{gap:1px}article{margin-top:26px}}
 @media print{header,footer,nav,.tabs,.buttons,.subnav{display:none}main{width:100%}body,td{font-size:10pt;background:white;color:black}article{margin:0}table,pre{font-size:9pt}tr,pre{break-inside:avoid}h1,h2,h3{break-after:avoid}a{color:inherit;text-decoration:none}pre{color:black;background:#fafafa;border:1px solid #ccc;white-space:pre-wrap}th,td{padding:6px;min-width:0!important}.scroll{border-radius:0;overflow:visible}h2{font-size:16pt}}
 </style></head>
-<body><header><a href="先读我.html"><strong>Relay</strong><small>0.27.0　/　机械臂工作台</small></a>
+<body><header><a href="先读我.html"><strong>Relay</strong><small>0.28.0　/　机械臂工作台</small></a>
 <nav><a href="使用说明.html">使用说明</a><a href="负载公式与校核.html">计算公式</a><a href="验证/控制器与日志复核.html">验证记录</a><a class="cta" href="Relay.html">打开工作台 ↗</a></nav></header>
 <main><article>
-<h1>Relay 0.27.0 · 使用说明</h1>
+<h1>Relay 0.28.0 · 使用说明</h1>
 <p>可直接查看 <a href="电机负载说明.html">电机负载说明</a> 和 <a href="键鼠与模型库.html">键鼠与模型库</a>。</p>
+<h2 id="share">分享前检查</h2>
+<p><a href="Relay.html#share">用合成工程试一遍</a> · <a href="Relay.html#project">打开项目与存档</a> · <a href="检查图/分享前检查.jpg">检查界面</a></p>
+<h3>把副本交给队友</h3>
+<ol><li>点「项目与存档」或按 Ctrl + S / ⌘ S。要分享已经保存的其他工程，点「打开文件」或选一个保存点，只需停在预览页面。录制中先停止录制，确认片段已经加入回放。</li><li>点「分享前检查」。顶端会写明正在检查当前工程、预览工程还是合成示例。先看处理范围。如果需要逐条核对，在没有共享屏幕时展开「在本机查看原文」，收起后原文从该面板移除。</li><li>核对仍保留的内容。用「另存分享副本」生成 Relay-Share- 开头的 .relay 文件。请保存到新位置。浏览器只能确认已请求下载，需在下载列表确认。桌面端会显示系统保存窗口，可以取消。</li><li>用「打开文件」预览生成的文件，确认可以交给队友后自行发送。接收人在支持 .relay 的同版工作台中打开预览，确认后再切换。没有任何一步会自动把工程发给第三方。</li></ol>
+<div class="scroll"><table><thead><tr><th scope="col">内容</th><th scope="col">副本如何处理</th></tr></thead><tbody><tr><td>虚拟来源</td><td>当前和每版历史按节点编号重命名。如 node38 的名字改为 N38。映射、按键和节点编号保留。</td></tr><tr><td>片段名与显示日期</td><td>片段按顺序改名为「片段 01」等。日期文字改成「已隐藏」。</td></tr><tr><td>参数来源</td><td>当前和历史说明全部清空。「实测」和「资料值」缺少依据后改成「待核对」。估算、待核对和未填写条目保持原等级或缺省状态。</td></tr><tr><td>仍可识别的信息</td><td>项目创建时间、录制开始时间、设置、数值、时序和中断仍然保留。若这些信息也需要保密，请勿发送。</td></tr></tbody></table></div>
+<p>原文件、最近存档、保存点和恢复记录仍在本机。这些操作只处理上表列出的文字。普通导出、兼容导出、完整片段与版本备份均可能保留原始名称，分享前请核对文件。旧版工程仍按原格式保存。超出格式上限时会拒绝生成副本，不裁剪历史记录。</p>
+<h3>先比较再切换</h3>
+<p>项目预览按组显示参数来源的等级变化、说明增删改和默认状态。说明原文默认折叠。历史仅对记录来源唯一、片段名、日期、采样时间和中断位置一致的片段，按相同的版本起始帧比较。相同的时间线无法证明采样数值完全一致。无法配对的记录分列，历史缺失处不套用上一版信息。</p>
+<h3>备份与完整回放</h3>
+<p>版本面板读取到不同的网页版本号后会提供「备份当前工程」。使用本地文件核对时不会主动联网，备份保留普通工程中的自定义说明。备份不会安装软件。</p>
+<p>在「数据回放」选择一个片段，可直接点「导出片段」。完整的 .relayclip 会保留已有中断、录制历史、名称和说明。CSV 只有时间和六轴数值，适合表格查看。已有 CSV 缺失的历史无法补回。</p>
+
 <h2 id="extensions">扩展中心</h2>
 <p><a href="Relay.html#extensions">打开扩展中心</a> · <a href="检查图/扩展中心.jpg">查看卡片</a> · <a download href="输入示例/环境概览.relayext">示例模板</a></p>
 <h3>做一份自己的模板</h3>
@@ -203,7 +215,7 @@ button:hover{border-color:#d6bac9}
 <h2>项目与存档</h2>
 <ol>
 <li>在「输入映射」点「应用映射」，录制结束后再打开「项目与存档」。选择「导出 .relay」，在系统对话框或浏览器下载列表里确认文件已保存。</li>
-<li>在另一台电脑的 0.27.0 中选「打开文件」，核对片段、帧数、主题和设备数。点「确认切换」后才会替换当前配置。有录制时自动进入数据回放。该动作不会把回放内容发给设备。</li>
+<li>在另一台电脑的 0.28.0 中选「打开文件」，核对片段、帧数、主题和设备数。点「确认切换」后才会替换当前配置。有录制时自动进入数据回放。该动作不会把回放内容发给设备。</li>
 <li>想切换回去，可在当前会话内选「撤回上次项目切换」。切换时未应用的输入草稿和手动角度会被清空。要长期保留两个项目，请各自导出。</li>
 </ol>
 <p>项目文件上限为 32 MiB。文件保存六路已应用的映射、输入来源与启用状态、虚拟节点、当前外观、负载参数，以及已完成录制的原始时间、角度和不连续点。文件不会自动收集外部模型、键盘事件历史、个人主题库、其他映射方案、原始日志或系统路径。导出的文件是可以读取的 JSON，分享前请检查片段和节点名称。</p>
@@ -248,4 +260,4 @@ button:hover{border-color:#d6bac9}
 <p>装配检视为单独离线工具。点「四台」查看一台 8009 加三台 4340，点「五台含 J1」可加入交接记录的肩部 8009。切换分解后，质心仍按装配位置计算。壳体和惯量是近似值。</p>
 <p>手柄观察使用浏览器公开的只读接口，当前没有通用 HID 报文读取、跨机实时同步或执行器输出。后续可把设备适配、时间戳和队列放入原生层，共用映射与回放界面。目前已对照独立数学模型核算扭矩，只核对过三个预设下末端显示网格的静态穿插。未做实机测量、真实控制闭环或运动过程碰撞检查。</p>
 </article></main>
-<footer><span>Relay 0.27.0　·　本地预览　·　独立输入观察</span><a href="先读我.html">返回图文入口 ↑</a></footer></body></html>
+<footer><span>Relay 0.28.0　·　本地预览　·　独立输入观察</span><a href="先读我.html">返回图文入口 ↑</a></footer></body></html>

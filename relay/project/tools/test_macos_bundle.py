@@ -18,7 +18,7 @@ else:
 
 HERE = Path(__file__).resolve().parent
 SCRIPT = HERE/'build-macos.sh'
-VERSION = '0.27.0'
+VERSION = '0.28.0'
 VIDEO = dict(width=960, height=540, bars=6, cameraHidden=True, recordDisabled=True)
 
 
@@ -72,7 +72,7 @@ def reports(path, observations=6):
     m.store(path/'project-qa.json',{'ok':True,'frames':5,'recordingFrames':5,'inputCsv':True,'controllerCsv':True,
                                      'savedPoint':True,'observationPoints':observations,
                                      'cooperation':dict(sources=4,points=48,marks=25), 'videoPreview':VIDEO,
-                                     'extensionCards':3})
+                                     'extensionCards':3,'sharedProjectFrames':5})
     m.store(path/'cad-qa.json',{'model':'bracket.step','triangles':'264'})
     m.store(path/'loads-qa.json',{'ok':True,'csv':True,'profile':True})
 
@@ -199,6 +199,17 @@ class MacTests(unittest.TestCase):
                 m.store(path, project if bad is None else dict(project, extensionCards=bad))
                 m.qa_results(self.folder, VERSION)
 
+    def test_share_requires_reopened_frames(self):
+        reports(self.folder)
+        path = self.folder/'project-qa.json'
+        project = m.read(path)
+        self.assertEqual(m.qa_results(self.folder, VERSION)['sharedProjectFrames'], 5)
+        del project['sharedProjectFrames']
+        for bad in (None, 0, 4, 6, True, '5', 5.0, [5]):
+            with self.subTest(bad=bad), self.assertRaisesRegex(ValueError, '分享副本'):
+                m.store(path, project if bad is None else dict(project, sharedProjectFrames=bad))
+                m.qa_results(self.folder, VERSION)
+
     def test_optional_serial_module(self):
         bundle(self.app)
         m.audit(self.app,self.config,False,probe)
@@ -233,6 +244,7 @@ class MacTests(unittest.TestCase):
     def test_junit_requires_real_runs(self):
         names = sorted(m.TESTS)
         self.assertIn('extension_manifest_test',names)
+        self.assertTrue({'share_dialog_test','share_verify_test'} <= set(names))
         tests = ['<testcase name="'+name+'" status="run"/>' for name in names]
         def check(items):
             path = put(self.folder,'report.xml','<testsuite>'+''.join(items)+'</testsuite>')
