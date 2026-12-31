@@ -4,6 +4,7 @@ from __future__ import annotations
 import json
 import shutil
 import tempfile
+import time
 import unittest
 from pathlib import Path
 from unittest.mock import patch
@@ -14,7 +15,17 @@ from tools import build_pages as pages, relay_web as web
 class PagesTest(unittest.TestCase):
     def setUp(self) -> None:
         tmp = tempfile.TemporaryDirectory()
-        self.addCleanup(tmp.cleanup)
+        # Windows 的文件索引器会短暂占用刚写入的图片。仅对清理临时目录时的共享冲突限次重试。
+        def cleanup():
+            for attempt in range(5):
+                try:
+                    tmp.cleanup()
+                    return
+                except PermissionError as error:
+                    if getattr(error, "winerror", None) != 32 or attempt == 4:
+                        raise
+                    time.sleep(0.05 * (2 ** attempt))
+        self.addCleanup(cleanup)
         self.out = Path(tmp.name).resolve() / "docs"
         self.out.mkdir()
         target = patch.multiple(pages, OUT=self.out, DEMO=self.out / "demo")
@@ -72,7 +83,7 @@ class PagesTest(unittest.TestCase):
         pages.build_site()
         home = (self.out / "index.html").read_text(encoding="utf8")
         self.assertIn('class="action primary" href="relay/"', home)
-        for key in ("versions", "project", "handoff", "diagnostics", "devices", "mapping", "layout", "library", "replay", "smooth", "gamepad-demo", "controller-demo", "logs-demo"):
+        for key in ("sync", "versions", "project", "handoff", "diagnostics", "devices", "mapping", "layout", "library", "replay", "smooth", "gamepad-demo", "controller-demo", "logs-demo"):
             self.assertIn(f'href="relay/#{key}"', home)
         self.assertNotIn(".exe", home)
         self.assertNotIn("archive/refs/heads", home)
@@ -84,19 +95,22 @@ class PagesTest(unittest.TestCase):
         self.assertIn(f'<span class="version">{pages.VERSION}</span>', home)
         self.assertIn("输入观察", home)
         self.assertEqual(json.loads((web.APP / "package.json").read_text(encoding="utf8"))["version"], pages.VERSION)
-        for older in ("0.17.0", "0.18.0", "0.21.0", "0.22.0", "0.23.0"):
+        for older in ("0.17.0", "0.18.0", "0.21.0", "0.22.0", "0.23.0", "0.24.0"):
             name = f"asset/relay-{older}.jpg"
             self.assertEqual((self.out / name).read_bytes(), (pages.PAGES / name).read_bytes())
         self.assertIn(f"新版 Relay {pages.VERSION}", (self.out / "demo/index.html").read_text(encoding="utf8"))
 
-    def test_require_diagnostic_chunks_and_current_cover(self) -> None:
-        for kind in ("js", "css"):
-            with self.subTest(kind=kind):
-                folder = self.out.parent / ("without-" + kind)
-                shutil.copytree(web.WEB, folder)
-                next(folder.glob("assets/Diagnostics-*." + kind)).unlink()
-                with self.assertRaisesRegex(ValueError, "不完整"):
-                    web.inspect_web(folder)
+    def test_require_diagnostic_and_cooperation_chunks_and_current_cover(self) -> None:
+        folder = self.out.parent / "missing-panel"
+        shutil.copytree(web.WEB, folder)
+        for group in ("Diagnostics", "Cooperation"):
+            for kind in ("js", "css"):
+                with self.subTest(group=group, kind=kind):
+                    chunk = next(folder.glob("assets/" + group + "-*." + kind))
+                    chunk.unlink()
+                    with self.assertRaisesRegex(ValueError, "不完整"):
+                        web.inspect_web(folder)
+                    shutil.copyfile(web.WEB / "assets" / chunk.name, chunk)
         with patch.object(pages, "VERSION", "0.0.1"):
             with self.assertRaisesRegex(ValueError, "版本"):
                 pages.build_site()

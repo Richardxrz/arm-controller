@@ -77,3 +77,7 @@
 .recovery-item>div{width:100%;display:flex;flex-wrap:wrap;gap:4px 12px}
 .recovery-item .remove-snap{margin-left:auto;color:var(--red)}
 .open-confirm p.sample-note{background:var(--subtle);padding:10px 12px;border-radius:12px;color:var(--text)}
+.project-session-note{margin:10px 0;border-radius:12px;padding:12px;background:color-mix(in srgb,var(--warn) 8%,transparent);color:var(--warn)}
+.project-session-note>div{display:flex;flex-wrap:wrap;gap:10px}
+.project-session-note button{gap:6px;min-height:28px;font-size:12px;color:var(--accent);font-weight:550}
+.project-session-note button:hover{text-decoration:underline}

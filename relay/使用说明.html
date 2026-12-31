@@ -1,5 +1,5 @@
 <!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="referrer" content="no-referrer"><title>Relay 0.24.0 · 使用说明 · Relay 0.24.0</title><style>
+<meta name="referrer" content="no-referrer"><title>Relay 0.25.0 · 使用说明 · Relay 0.25.0</title><style>
 *{box-sizing:border-box}
 :root{color-scheme:light;--line:#e8dee3;--base:#2b2630;--muted:#665e6a;--rose:#972959;--pink:#f9e8ef;--bg:#fbf9fb}
 body{margin:0;color:var(--base);font:16px/1.78 -apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif;font-variant-numeric:tabular-nums;background:radial-gradient(ellipse 90vw 59vh at 86% -19%,#fae2ec,transparent),var(--bg);overflow-wrap:anywhere}
@@ -57,11 +57,27 @@ button:hover{border-color:#d6bac9}
 @media(max-width:500px){body{font-size:15px}header,main,footer{width:92%}nav{gap:12px}nav a{font-size:13px}header strong{font-size:23px;margin-right:0}header .cta{display:none!important}button{padding:6px 8px;font-size:13px}pre{font-size:13px;padding:16px}h2{font-size:22px}.shelf{gap:20px}td{font-size:14px}th,td{padding:10px}.tabs{gap:1px}article{margin-top:26px}}
 @media print{header,footer,nav,.tabs,.buttons,.subnav{display:none}main{width:100%}body,td{font-size:10pt;background:white;color:black}article{margin:0}table,pre{font-size:9pt}tr,pre{break-inside:avoid}h1,h2,h3{break-after:avoid}a{color:inherit;text-decoration:none}pre{color:black;background:#fafafa;border:1px solid #ccc;white-space:pre-wrap}th,td{padding:6px;min-width:0!important}.scroll{border-radius:0;overflow:visible}h2{font-size:16pt}}
 </style></head>
-<body><header><a href="先读我.html"><strong>Relay</strong><small>0.24.0　/　机械臂工作台</small></a>
+<body><header><a href="先读我.html"><strong>Relay</strong><small>0.25.0　/　机械臂工作台</small></a>
 <nav><a href="使用说明.html">使用说明</a><a href="负载公式与校核.html">计算公式</a><a href="验证/控制器与日志复核.html">验证记录</a><a class="cta" href="Relay.html">打开工作台 ↗</a></nav></header>
 <main><article>
-<h1>Relay 0.24.0 · 使用说明</h1>
+<h1>Relay 0.25.0 · 使用说明</h1>
 <p>可直接查看 <a href="电机负载说明.html">电机负载说明</a> 和 <a href="键鼠与模型库.html">键鼠与模型库</a>。</p>
+<h2 id="sync">联合回放</h2>
+<p><a href="Relay.html#sync">打开四路示例</a> · <a href="检查图/联合回放.jpg">查看回放界面</a> · <a href="检查图/对时标记.jpg">查看对时标记</a> · <a download href="输入示例/environment.relaycoop">示例交接包</a></p>
+<p>两台电脑各自记录同一次实验，时间和行号可能都不同。先在各自的「采集诊断」导出 .relayio，再在同一台电脑上对照。全程在本地读取文件，不需要两台电脑联网。双方都用 0.25 或兼容的新版，0.24 原生试用包还不能打开 .relaycoop。</p>
+<h3>一分钟核对示例</h3>
+<ol><li>按 Ctrl + K 或 ⌘ K 搜索「联合回放」。内置示例以 A 为参考。跳到 A 的第 8 行，温度是 20.75 °C。B 匹配第 18 行，温度为 20.50 °C，A 减 B 得 0.25 °C。C 的湿度和 D 的光照使用各自的单位。</li><li>按播放，观察记录中断时的暂停提示。「回放」横轴是 A 的采样顺序，每条曲线有独立的纵轴。空白位置没有可靠配对。每次向前或向后走一步都会停在原始样本。</li><li>选「对时标记」检查 B 的锚点。试删一对，再撤销。修改锚点会使这一组先前的复核失效，重新复核后再分享。</li><li>点「导出」，检查通道、点数和标记，确认下载。队友点「打开」并确认，应看到同一个游标、4 路、48 条记录和 25 对标记。</li></ol>
+<h3>用自己的记录</h3>
+<p>点「新建」，选择本页快照或 2 至 4 份 .relayio。每份只选一个温度、相对湿度或光照通道。指定参考 A。单份快照和最终交接包各限 12 MiB，选中通道共限 30 万条。单独的 .relay 工程不含联合回放，切换工程或刷新前请另行导出。</p>
+<p>每个连续段至少用两对可确认的共同事件作「对时锚点」。再选至少一对位于锚点之间、未参与拟合的事件作「独立复核」。若记录里没有共同事件，请保留未对齐状态。采样断开、时间戳回退后重新分段。不会跨段补点，也不会把锚点之外的样本硬配成一对。</p>
+<p>可用这四份合成记录重做练习。A 中选温度通道。表中每项依次写 A 和另一份记录的原始行号。仅示例采用 0.1 ms 的合成标记误差。</p>
+<div class="scroll"><table><thead><tr><th scope="col">文件</th><th scope="col">通道</th><th scope="col">锚点行号</th><th scope="col">独立复核行号</th></tr></thead><tbody><tr><td><a download href="输入示例/environmentA.relayio">A</a></td><td>温度</td><td>参考</td><td>参考</td></tr><tr><td><a download href="输入示例/environmentB.relayio">B</a></td><td>温度</td><td>4→14、9→19、15→25</td><td>5→15、13→23</td></tr><tr><td><a download href="输入示例/environmentC.relayio">C</a></td><td>湿度 1</td><td>4→24、6→26、9→29</td><td>5→25、8→28</td></tr><tr><td>C</td><td>湿度 2</td><td>10→30、12→32、15→35</td><td>11→31、14→34</td></tr><tr><td><a download href="输入示例/environmentD.relayio">D</a></td><td>光照 1</td><td>4→34、6→36、9→39</td><td>5→35、8→38</td></tr><tr><td>D</td><td>光照 2</td><td>10→40、12→42、15→45</td><td>11→41、14→44</td></tr></tbody></table></div>
+<h3>怎样读时差</h3>
+<p>每段将本地时间 x 换算到参考时间 y。最小二乘直线为 y = a x + b。漂移为 (a − 1) × 10⁶ ppm。两个锚点就能确定直线，残差再小也仍需独立事件检验。分段后只在锚点范围内找匹配，不改原始读数。</p>
+<p>单路时差上界等于预测时间与 A 的时间差绝对值，加上局部的时钟误差界。误差界计入锚点残差、事件不确定度、时钟非线性和数值余量。全组还会检查其他两路之间的上界。示例第 8 行每路对 A 显示至多 0.1501 ms，两两最大上界显示为 0.3001 ms。5 ms 是示例预算，真实数据要按采样方式和时钟条件确定。各路分别达标时，全组仍可能超限。</p>
+<h3>交接和存档</h3>
+<p>交接文件保留选中通道的读数、原始行号、相对时序、切点、标记、判断条件和游标。会省略原文件名、路径、备注和到达时间。读数本身仍可能泄露实验信息，请先预览。文件校验可发现内容损坏，不能证明作者身份。出现错误时仍保留原回放。</p>
+<p>本机保存点目录与正文会分别核对。发现异常时保留原始记录，完整的保存点仍可使用。先导出当前工程到其他位置再处理异常。浏览器清理站点数据可能清掉本机存档，重要版本请保留独立的 .relay 副本。</p>
 <h2 id="versions">交接前核对版本</h2>
 <p><a href="Relay.html#versions">打开版本与更新</a> · <a href="检查图/版本与更新.jpg">查看面板截图</a> · <a href="https://richardxrz.github.io/arm-controller/relay-versions.json">官网版本清单</a></p>
 <p>点右下角版本号，或在「工作台设置」中点「版本与更新」。按 Ctrl + K 或 ⌘ K 搜索「版本」也能进入。最上面是当前正在运行的版本。下方分别列出网页和正式下载，0.21.0 正式下载保留原功能。</p>
@@ -163,7 +179,7 @@ button:hover{border-color:#d6bac9}
 <h2>项目与存档</h2>
 <ol>
 <li>在「输入映射」点「应用映射」，录制结束后再打开「项目与存档」。选择「导出 .relay」，在系统对话框或浏览器下载列表里确认文件已保存。</li>
-<li>在另一台电脑的 0.24.0 中选「打开文件」，核对片段、帧数、主题和设备数。点「确认切换」后才会替换当前配置。有录制时自动进入数据回放。该动作不会把回放内容发给设备。</li>
+<li>在另一台电脑的 0.25.0 中选「打开文件」，核对片段、帧数、主题和设备数。点「确认切换」后才会替换当前配置。有录制时自动进入数据回放。该动作不会把回放内容发给设备。</li>
 <li>想切换回去，可在当前会话内选「撤回上次项目切换」。切换时未应用的输入草稿和手动角度会被清空。要长期保留两个项目，请各自导出。</li>
 </ol>
 <p>项目文件上限为 32 MiB。文件保存六路已应用的映射、输入来源与启用状态、虚拟节点、当前外观、负载参数，以及已完成录制的原始时间、角度和不连续点。文件不会自动收集外部模型、键盘事件历史、个人主题库、其他映射方案、原始日志或系统路径。导出的文件是可以读取的 JSON，分享前请检查片段和节点名称。</p>
@@ -206,6 +222,6 @@ button:hover{border-color:#d6bac9}
 <p>时间从 0 秒开始严格递增，角度用度，最多三位小数。装配检视导出的质量表和这里的动作文件用途不同。</p>
 <h2>装配与扩展</h2>
 <p>装配检视为单独离线工具。点「四台」查看一台 8009 加三台 4340，点「五台含 J1」可加入交接记录的肩部 8009。切换分解后，质心仍按装配位置计算。壳体和惯量是近似值。</p>
-<p>手柄观察使用浏览器公开的只读接口，当前没有通用 HID 报文读取、跨机同步、摄像头或执行器输出。后续可把设备适配、时间戳和队列放入原生层，共用映射与回放界面。目前已对照独立数学模型核算扭矩，只核对过三个预设下末端显示网格的静态穿插。未做实机测量、真实控制闭环或运动过程碰撞检查。</p>
+<p>手柄观察使用浏览器公开的只读接口，当前没有通用 HID 报文读取、跨机实时同步、摄像头或执行器输出。后续可把设备适配、时间戳和队列放入原生层，共用映射与回放界面。目前已对照独立数学模型核算扭矩，只核对过三个预设下末端显示网格的静态穿插。未做实机测量、真实控制闭环或运动过程碰撞检查。</p>
 </article></main>
-<footer><span>Relay 0.24.0　·　本地预览　·　独立输入观察</span><a href="先读我.html">返回图文入口 ↑</a></footer></body></html>
+<footer><span>Relay 0.25.0　·　本地预览　·　独立输入观察</span><a href="先读我.html">返回图文入口 ↑</a></footer></body></html>

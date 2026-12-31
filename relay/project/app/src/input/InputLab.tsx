@@ -10,7 +10,7 @@ import {ControllerPanel} from '../controller/ControllerPanel.tsx'
 import {ExamplePad} from './ExamplePad.tsx'
 import {PadChecks} from './PadChecks.tsx'
 import {SourcePin} from '../io/SourcePin.tsx'
-import {padSource} from '../io/sourceData.ts'
+import {padLog,padSource,type ObservationLog} from '../io/sourceData.ts'
 
 type Page='pad'|'controller'|'logs'
 const pages=[
@@ -68,7 +68,7 @@ export function InputLab({close,logs,initialController=false,initialDemo=false}:
   const pane=useRef<HTMLDivElement>(null)
   const demoButton=useRef<HTMLButtonElement>(null)
   const restoreDemo=useRef(false)
-  const [incoming,route]=useState<File>()
+  const [incoming,route]=useState<ObservationLog>()
   const [zone,adjust]=useState(8)
   const [question,confirm]=useState<number|'clear'|'restart'|null>(null)
   const [message,note]=useState('')
@@ -169,19 +169,18 @@ export function InputLab({close,logs,initialController=false,initialDemo=false}:
     restoreDemo.current=true
     showDemo(false)
   }
-  const openLog=(file:File)=>{
-    route(file)
+  const openLog=(log:ObservationLog)=>{
+    route(log)
     change('logs')
   }
   const useSample=(open:boolean)=>{
     if(!data||!size||page!=='pad'||demo)return
     stop();warn('');note('')
     try{
-      const csv=data.export()
       if(open){
-        openLog(new File([csv],'手柄观察-'+(data.selected!+1)+'.csv',{type:'text/csv'}))
+        openLog(padLog(data))
       }else{
-        saveInputCsv(csv)
+        saveInputCsv(data.export())
         if(!isDesktop)note('已请求下载 CSV。原始读数不受预览死区影响。')
       }
     }catch(e){warn(e instanceof Error?e.message:'读数未能导出，请重试。')}
@@ -277,6 +276,6 @@ export function InputLab({close,logs,initialController=false,initialDemo=false}:
       </>}
     </div>}
     {page==='controller'&&<div className="sheet-scroll lab-scroll"><ControllerPanel cache={controllerCache} onLog={openLog}/></div>}
-    <div className="sheet-scroll lab-scroll" hidden={page!=='logs'}><LogPane incoming={incoming}/></div>
+    <div className="sheet-scroll lab-scroll" hidden={page!=='logs'}><LogPane incoming={incoming} consumed={route}/></div>
   </Sheet>
 }

@@ -1,0 +1,352 @@
+{
+  "release": "0.25.0",
+  "system": "Windows x64",
+  "fixtures": "local-synthetic",
+  "web": "a3c7fa9a6879364e1d9662434feb0abef48e98d5459f4f4e332e1147f058e029",
+  "offline": "e5673dced9c5ac863c40c968fe6bbec92f6752ffff1c81bdfd6ed4c8f40e1328",
+  "example": "a5e975eb488b8bfcf46fe87fa74a42fc9746182d0bcef4e88d8cd26f4623266c",
+  "checks": {
+    "frontend": 393,
+    "web": 6,
+    "ctest": 9,
+    "pages": 9,
+    "delivery": 28,
+    "macPackaging": 22,
+    "parser": {
+      "cases": 7064,
+      "accepted": 2560,
+      "rejected": 4504,
+      "differences": 0
+    }
+  },
+  "cooperation": {
+    "site": {
+      "offline": false,
+      "results": {
+        "edge": {
+          "ok": true,
+          "bytes": 3430,
+          "sha256": "a5e975eb488b8bfcf46fe87fa74a42fc9746182d0bcef4e88d8cd26f4623266c",
+          "sources": 4,
+          "marks": 25,
+          "rebuilt": true,
+          "heldOut": true,
+          "groupBudget": true,
+          "undo": true,
+          "clockCut": true,
+          "projectSwitch": true,
+          "rejected": 6,
+          "capacityBytes": 12582912,
+          "capacityReadMs": 782.0,
+          "capacityPoints": 300000,
+          "capacityReturned": true,
+          "devices": 0,
+          "pageErrors": 0,
+          "browser": "159.0.4402.78"
+        },
+        "webkit": {
+          "ok": true,
+          "bytes": 3430,
+          "sha256": "a5e975eb488b8bfcf46fe87fa74a42fc9746182d0bcef4e88d8cd26f4623266c",
+          "sources": 4,
+          "marks": 25,
+          "rebuilt": true,
+          "heldOut": true,
+          "groupBudget": true,
+          "undo": true,
+          "clockCut": true,
+          "projectSwitch": true,
+          "rejected": 6,
+          "capacityBytes": 12582912,
+          "capacityReadMs": 952.7,
+          "capacityPoints": 300000,
+          "capacityReturned": true,
+          "devices": 0,
+          "pageErrors": 0,
+          "browser": "27.2"
+        }
+      }
+    },
+    "sourceOffline": {
+      "offline": true,
+      "results": {
+        "edge": {
+          "ok": true,
+          "bytes": 3430,
+          "sha256": "a5e975eb488b8bfcf46fe87fa74a42fc9746182d0bcef4e88d8cd26f4623266c",
+          "sources": 4,
+          "marks": 25,
+          "rebuilt": true,
+          "heldOut": true,
+          "groupBudget": true,
+          "undo": true,
+          "clockCut": true,
+          "projectSwitch": true,
+          "rejected": 6,
+          "capacityBytes": 12582912,
+          "capacityReadMs": 724.0,
+          "capacityPoints": 300000,
+          "capacityReturned": true,
+          "devices": 0,
+          "pageErrors": 0,
+          "browser": "159.0.4402.78"
+        },
+        "webkit": {
+          "ok": true,
+          "bytes": 3430,
+          "sha256": "a5e975eb488b8bfcf46fe87fa74a42fc9746182d0bcef4e88d8cd26f4623266c",
+          "sources": 4,
+          "marks": 25,
+          "rebuilt": true,
+          "heldOut": true,
+          "groupBudget": true,
+          "undo": true,
+          "clockCut": true,
+          "projectSwitch": true,
+          "rejected": 6,
+          "capacityBytes": 12582912,
+          "capacityReadMs": 1043.6,
+          "capacityPoints": 300000,
+          "capacityReturned": true,
+          "devices": 0,
+          "pageErrors": 0,
+          "browser": "27.2"
+        }
+      }
+    },
+    "singleOffline": {
+      "offline": true,
+      "results": {
+        "edge": {
+          "ok": true,
+          "bytes": 3430,
+          "sha256": "a5e975eb488b8bfcf46fe87fa74a42fc9746182d0bcef4e88d8cd26f4623266c",
+          "sources": 4,
+          "marks": 25,
+          "rebuilt": true,
+          "heldOut": true,
+          "groupBudget": true,
+          "undo": true,
+          "clockCut": true,
+          "projectSwitch": true,
+          "rejected": 6,
+          "capacityBytes": 12582912,
+          "capacityReadMs": 672.5,
+          "capacityPoints": 300000,
+          "capacityReturned": true,
+          "devices": 0,
+          "pageErrors": 0,
+          "browser": "159.0.4402.78"
+        },
+        "webkit": {
+          "ok": true,
+          "bytes": 3430,
+          "sha256": "a5e975eb488b8bfcf46fe87fa74a42fc9746182d0bcef4e88d8cd26f4623266c",
+          "sources": 4,
+          "marks": 25,
+          "rebuilt": true,
+          "heldOut": true,
+          "groupBudget": true,
+          "undo": true,
+          "clockCut": true,
+          "projectSwitch": true,
+          "rejected": 6,
+          "capacityBytes": 12582912,
+          "capacityReadMs": 1107.0,
+          "capacityPoints": 300000,
+          "capacityReturned": true,
+          "devices": 0,
+          "pageErrors": 0,
+          "browser": "27.2"
+        }
+      }
+    }
+  },
+  "regression": {
+    "edge": {
+      "browser": "159.0.4402.78",
+      "platform": [
+        "project",
+        "recovery",
+        "mapping",
+        "devices",
+        "workspaces",
+        "windows",
+        "visuals",
+        "handoff"
+      ],
+      "versionWidths": 5,
+      "diagnosticBadFiles": 6,
+      "oldProjectPreserved": [
+        "project-overwrite-clips",
+        "project-bad-utf8",
+        "project-overlap-grade",
+        "project-invisible-note",
+        "project-rounded-version",
+        "project-invisible-name",
+        "invisible-evidence",
+        "invisible-savepoint",
+        "recording-overwrite-clip",
+        "recording-bad-utf8",
+        "recording-overlap-grade",
+        "recording-invisible-note",
+        "recording-rounded-version",
+        "recording-invisible-name"
+      ],
+      "transfer": [
+        "text",
+        "demo",
+        "pad",
+        "serial"
+      ],
+      "recovery": [
+        "损坏项过滤，正常临时录制可完整导出",
+        "同号目录替换与缓存末字节损坏均被拦截",
+        "连续孤立编号跳过，三类损坏数量与名额核对",
+        "两窗口排队存档获得不同编号，最近仅轮换可读工程",
+        "并发争夺最后一个保存点只提交一次，孤立正文保留",
+        "切换工程后合成片段一致，临时录制原文与目录保持不变",
+        "确认丢弃期间正文损坏时拒绝删除，六份有效临时录制仍可见",
+        "恢复后自动存档完整，六份有效临时副本和损坏原文均未改变",
+        "最近存档全部损坏时无空白误报，仍可新增且旧内容逐项保留",
+        "损坏目录和孤立正文逐项保真，无外部请求或页面异常"
+      ],
+      "pickerWidths": [
+        [
+          1366,
+          820
+        ],
+        [
+          390,
+          790
+        ],
+        [
+          320,
+          620
+        ]
+      ],
+      "modelSwitch": {
+        "models": [
+          "bracket.step",
+          "block.urdf"
+        ],
+        "warmup": 20,
+        "switched": 500,
+        "elapsedSeconds": 10.51,
+        "stepCacheHits": 250,
+        "rendered": true
+      },
+      "contextLoss": 0
+    },
+    "webkit": {
+      "browser": "27.2",
+      "platform": [
+        "project",
+        "recovery",
+        "mapping",
+        "devices",
+        "workspaces",
+        "windows",
+        "visuals",
+        "handoff"
+      ],
+      "versionWidths": 5,
+      "diagnosticBadFiles": 6,
+      "oldProjectPreserved": [
+        "project-overwrite-clips",
+        "project-bad-utf8",
+        "project-overlap-grade",
+        "project-invisible-note",
+        "project-rounded-version",
+        "project-invisible-name",
+        "invisible-evidence",
+        "invisible-savepoint",
+        "recording-overwrite-clip",
+        "recording-bad-utf8",
+        "recording-overlap-grade",
+        "recording-invisible-note",
+        "recording-rounded-version",
+        "recording-invisible-name"
+      ],
+      "transfer": [
+        "text",
+        "demo",
+        "pad",
+        "serial"
+      ],
+      "recovery": [
+        "损坏项过滤，正常临时录制可完整导出",
+        "同号目录替换与缓存末字节损坏均被拦截",
+        "连续孤立编号跳过，三类损坏数量与名额核对",
+        "两窗口排队存档获得不同编号，最近仅轮换可读工程",
+        "并发争夺最后一个保存点只提交一次，孤立正文保留",
+        "切换工程后合成片段一致，临时录制原文与目录保持不变",
+        "确认丢弃期间正文损坏时拒绝删除，六份有效临时录制仍可见",
+        "恢复后自动存档完整，六份有效临时副本和损坏原文均未改变",
+        "最近存档全部损坏时无空白误报，仍可新增且旧内容逐项保留",
+        "损坏目录和孤立正文逐项保真，无外部请求或页面异常"
+      ],
+      "pickerWidths": [
+        [
+          1366,
+          820
+        ],
+        [
+          390,
+          790
+        ],
+        [
+          320,
+          620
+        ]
+      ],
+      "modelSwitch": {
+        "models": [
+          "bracket.step",
+          "block.urdf"
+        ],
+        "warmup": 20,
+        "switched": 500,
+        "elapsedSeconds": 161.92,
+        "stepCacheHits": 250,
+        "rendered": true
+      },
+      "contextLoss": 0
+    }
+  },
+  "localDelivery": {
+    "windowsFiles": 327,
+    "macOfflineFiles": 246,
+    "runs": [
+      "edge-standalone",
+      "edge-source",
+      "edge-win",
+      "webkit-mac",
+      "webkit-standalone",
+      "webkit-source"
+    ],
+    "windows": {
+      "platform": {
+        "appVersion": "0.25.0",
+        "architecture": "x86_64",
+        "platform": "windows",
+        "qtVersion": "6.10.3",
+        "serialPort": true
+      },
+      "reports": [
+        "relay-qa.json",
+        "cad-qa.json",
+        "loads-qa.json",
+        "project-qa.json"
+      ]
+    },
+    "installed": false
+  },
+  "exclusions": [
+    "real-device",
+    "mac-hardware",
+    "signed-installer",
+    "live-clock-sync",
+    "long-run"
+  ]
+}

@@ -6,6 +6,7 @@ import {bus,useLive,useStateBus,useStatusBus} from './engine.ts'
 import {defaults,fmt,joints,mapped,palette,type Route} from './signal.ts'
 import {useReplay} from './replay/useReplay.ts'
 import {ClipDetails} from './replay/ClipDetails.tsx'
+import {CooperationLaunch} from './coop/Launch.tsx'
 import {ReplayTransport} from './replay/Transport.tsx'
 import {DeviceList,JointMonitor} from './Workbench.tsx'
 import {Glyph,IconBtn,PanelTitle,Picker,Switch,tint} from './ui.tsx'
@@ -127,7 +128,10 @@ export function Playback(){
       </div>)}
       </div>
       <ClipHint/>
-      <button className="trace-launch" aria-label="完整片段" onClick={()=>{timeline.pause();inspect(clip.id)}}><History size={14}/>完整片段<ArrowRight size={13}/></button>
+      <div className="replay-links">
+        <CooperationLaunch pause={timeline.pause}/>
+        <button className="trace-launch" aria-label="完整片段" onClick={()=>{timeline.pause();inspect(clip.id)}}><History size={14}/>完整片段<ArrowRight size={13}/></button>
+      </div>
       <input hidden ref={file} type="file" accept=".relayclip,.csv,text/csv" aria-label="选择录制文件" onChange={e=>{const f=e.target.files?.[0];if(f)void bus.importClip(f);e.target.value=''}}/>
       <button className="secondary load" title="导入 .relayclip 或七列 CSV" onClick={()=>file.current?.click()}><Upload size={15}/>导入 CSV / 片段</button>
       <button className="secondary" onClick={()=>bus.export(clip.frames)}><Download size={15}/>导出 CSV</button>

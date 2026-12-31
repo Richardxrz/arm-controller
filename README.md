@@ -1,21 +1,24 @@
-# Relay 0.24.0 · 六轴机械臂工作台
+# Relay 0.25.0 · 六轴机械臂工作台
 
-**[打开在线工作台](https://richardxrz.github.io/arm-controller/relay/)**　·　[预览一份交接工程](https://richardxrz.github.io/arm-controller/relay/#handoff)　·　[核对双方版本](https://richardxrz.github.io/arm-controller/relay/#versions)　·　[Mac 原生试用构建](https://github.com/Richardxrz/arm-controller/actions/workflows/relay-desktop.yml)　·　[0.21.0 历史下载](https://github.com/Richardxrz/arm-controller/releases/tag/relay-v0.21.0)
+**[打开在线工作台](https://richardxrz.github.io/arm-controller/relay/)**　·　[试用联合回放](https://richardxrz.github.io/arm-controller/relay/#sync)　·　[预览一份交接工程](https://richardxrz.github.io/arm-controller/relay/#handoff)　·　[核对双方版本](https://richardxrz.github.io/arm-controller/relay/#versions)　·　[Mac 原生试用构建](https://github.com/Richardxrz/arm-controller/actions/workflows/relay-desktop.yml)　·　[0.21.0 历史下载](https://github.com/Richardxrz/arm-controller/releases/tag/relay-v0.21.0)
 
 Windows 和 Mac 可以用浏览器打开同一版工作台。查看只读输入，给六轴预览设置键鼠映射，录一段动作，再将工程交给队友。试用内置示例不需要连接任何设备。
 
-[![Relay 0.24.0 工作台、六轴预览与实时波形](pages/asset/relay-0.24.0.jpg)](https://richardxrz.github.io/arm-controller/relay/)
+[![Relay 0.25.0 工作台、六轴预览与实时波形](pages/asset/relay-0.25.0.jpg)](https://richardxrz.github.io/arm-controller/relay/)
 
 ## 从哪里开始
 
+**在不同电脑间接着看。** 打开[四路合成示例](https://richardxrz.github.io/arm-controller/relay/#sync)，A 第 8 行为 20.75 °C，B 第 18 行为 20.50 °C。点「导出」将 .relaycoop 交给队友，对方选择「打开」后可从同一行继续。支持 2 至 4 份本地环境快照，遇到采样断点会暂停。[对时方法和示例文件](relay/使用说明.md#联合回放) · [检查图](relay/检查图/联合回放.jpg) · [验收记录](relay/验证/联合回放0.25.md)。
+
 **与队友核对版本。** 在底栏点版本号，或从「工作台设置」进入[版本与更新](https://richardxrz.github.io/arm-controller/relay/#versions)。页面和正式下载分别列出。在线工作台可手动检查，启动检查默认关闭。离线工作台或 Qt 窗口可导入[官网版本清单](https://richardxrz.github.io/arm-controller/relay-versions.json)比对。文件只用于本地查看，不下载或安装程序。
 
-**在 Mac 上使用。** 首选[在线工作台](https://richardxrz.github.io/arm-controller/relay/)。如需原生程序，请查看 [Mac 构建说明](relay/Mac%20构建.md) 和 [Actions](https://github.com/Richardxrz/arm-controller/actions/workflows/relay-desktop.yml) 中已通过验证的试用包。Apple Silicon 对应 arm64，Intel 对应 x86_64。试用包只用临时签名，未公证，保留 7 天。系统阻止时请使用网页。
+**Mac 原生试用 0.24.0**　[Apple 芯片版](https://github.com/Richardxrz/arm-controller/actions/runs/53026929719/artifacts/18354943310) 和 [Intel 版](https://github.com/Richardxrz/arm-controller/actions/runs/52995985328/artifacts/18342697547)需登录 GitHub。北京时间 2027 年 1 月 8 日分别于 03:42 和 00:11 过期。使用临时签名，未公证。Apple 芯片托管机只验证了 CPU 绘制。详见[下载与核验](relay/验证/Mac原生复验0.24.md)。两包均早于联合回放，请用[网页](https://richardxrz.github.io/arm-controller/relay/#sync)打开 .relaycoop。
 
 **定位异常。** 在「设备中心」打开「采集诊断」。 按 Ctrl + K 或 ⌘ K 搜索 relayio 也能打开。先试[合成环境读数](https://richardxrz.github.io/arm-controller/relay/#diagnostics)，检查重复时刻、时间倒序、长间隔和序号跳过。每份快照独立预览，确认后才加入本页。快照未随工程保存，刷新前请导出。读数与时序可能敏感，详见[交接说明](relay/使用说明.md#查找采样异常并交接读数)。
 
 | 任务 | 操作 |
 | --- | --- |
+| [联合回放](https://richardxrz.github.io/arm-controller/relay/#sync) | 用共同事件对齐温度、湿度、光照。记录分段检查，最多 30 万条。分享前先预览，临时对时结果需另存 .relaycoop。 |
 | [核对版本与交接](https://richardxrz.github.io/arm-controller/relay/#versions) | 查看当前版本、网页及正式版，复制交接信息，或导出清单发给队友。详细操作见[版本说明](relay/使用说明.md#交接前核对版本) |
 | [定位采样异常](https://richardxrz.github.io/arm-controller/relay/#diagnostics) | 点击示例第 114 行，检查 720 ms 间隔。切换通道或用方向键逐条核对。可导出 .relayio 与队友交换只读记录 |
 | [查看设备与来源](https://richardxrz.github.io/arm-controller/relay/#devices) | 选择键鼠或虚拟设备，或点「串口示例」。拖动历史位置查看样本，在「来源对照」手填时间偏移 |
@@ -33,7 +36,7 @@ Windows 和 Mac 可以用浏览器打开同一版工作台。查看只读输入�
 
 ## 下载与打开
 
-本次 0.24.0 首选网页版。仓库快照中也可直接打开 `relay/Relay.html`，请保留同目录的 `project` 文件夹。独立的 Windows 试用版没有替换 GitHub 上的正式安装包。
+本次 0.25.0 首选网页版。仓库快照中也可直接打开 `relay/Relay.html`，请保留同目录的 `project` 文件夹。独立的 Windows 试用版没有替换 GitHub 上的正式安装包。
 
 以下文件属于 **0.21.0**。与新版本协作时请从新版导出兼容工程，旧版本不能读取新版录制上下文。
 

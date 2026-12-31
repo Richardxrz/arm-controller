@@ -1,4 +1,5 @@
 import {useState} from 'react'
+import {hasVisibleText} from '../fileValidation.ts'
 import {FileCheck2,RotateCcw,X} from 'lucide-react'
 import {bus} from '../engine.ts'
 import {categories,defaultGrade,grades,type Category,type EvidenceMap,type Grade} from '../workspaceState.ts'
@@ -22,7 +23,7 @@ export function Evidence({close}:{close:()=>void}){
   }
   const need=keys.some(k=>{
     const row=draft[k]
-    return row&&(row.grade==='document'||row.grade==='measured')&&!row.note.trim()
+    return row&&(row.grade==='document'||row.grade==='measured')&&!hasVisibleText(row.note)
   })
   return <Sheet title="参数来源" close={close} kind="evidence-sheet">
     <header className="sheet-head"><div><h2>参数来源</h2><small>本工程 · {Object.keys(draft).length} / 4 组已标注</small></div>

@@ -29,3 +29,15 @@ Thumbs.db
 /shots/
 /bin/
 /temp/
+
+# 仅允许随版本提供的合成示例。个人工程、观察日志和联合回放保存在发布目录以外。
+*.relay
+*.relayclip
+*.relayio
+*.relaycoop
+!/输入示例/环境监测.relayio
+!/输入示例/environment.relaycoop
+!/输入示例/environmentA.relayio
+!/输入示例/environmentB.relayio
+!/输入示例/environmentC.relayio
+!/输入示例/environmentD.relayio

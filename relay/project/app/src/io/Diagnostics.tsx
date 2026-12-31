@@ -1,3 +1,4 @@
+import {CooperationLaunch} from '../coop/Launch.tsx'
 import {memo,useLayoutEffect,useMemo,useRef,useState,useSyncExternalStore} from 'react'
 import {FileDown,FolderOpen,ShieldCheck,X} from 'lucide-react'
 import {Sheet} from '../mac/Sheet.tsx'
@@ -162,6 +163,7 @@ function DiagnosticsView({initial,close}:{initial?:string;close:()=>void}){
           </select></label>
         </div>
         <DiagnosticChart key={selected.id+'-'+track} channel={channel} source={selected.source}/>
+        <div className="dg-coop"><CooperationLaunch/><span>在同一时间轴上对照多份环境记录</span></div>
       </div>
     </div>
     {transfer&&<footer className="sheet-tools">

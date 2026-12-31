@@ -1,0 +1,48 @@
+{
+  "version": "0.24.0",
+  "origin": "GitHub Actions",
+  "verifiedArchives": [
+    {
+      "link": "https://github.com/Richardxrz/arm-controller/actions/runs/53026929719/artifacts/18354943310",
+      "expiresAt": "2027-01-07T19:42:36Z",
+      "sha256": "8a4bdf91df52920fd0b14fe0ca6557eb4256713058a2778d5ea7d8e89cb5f271",
+      "zipBytes": 268349494,
+      "receipt": {
+        "version": "0.24.0",
+        "architecture": "arm64",
+        "revision": "350909bef41dadeedb942a28b04b98c79d13fb61",
+        "qt": "6.10.3",
+        "signedWith": "ad-hoc",
+        "notarized": false,
+        "tests": 8,
+        "nativeChecks": 4,
+        "verifiedDmg": true,
+        "verificationMode": "software",
+        "renderer": "cpu",
+        "files": {
+          "Relay-0.24.0-macOS-arm64.dmg": "52d85023b03f0daf6cb53325105598d5b12977261a9e2f0f80dbd42b5bc880df"
+        }
+      }
+    },
+    {
+      "link": "https://github.com/Richardxrz/arm-controller/actions/runs/52995985328/artifacts/18342697547",
+      "expiresAt": "2027-01-07T16:11:19Z",
+      "sha256": "4521453b21b317bdc9ce8b419d940c8890c078561a98bd3245819dfbf424e3d3",
+      "zipBytes": 268366134,
+      "receipt": {
+        "version": "0.24.0",
+        "architecture": "x86_64",
+        "revision": "d4353e6d7d52de4109fdd68f786134899831ea5e",
+        "qt": "6.10.3",
+        "signedWith": "ad-hoc",
+        "notarized": false,
+        "tests": 8,
+        "nativeChecks": 4,
+        "verifiedDmg": true,
+        "files": {
+          "Relay-0.24.0-macOS-x86_64.dmg": "07f5ee6484c9e78c19f2db26d79b96f8988a9e7fbf4085c27e945e8d7aea7d88"
+        }
+      }
+    }
+  ]
+}

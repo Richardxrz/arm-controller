@@ -121,3 +121,8 @@
 
 @keyframes arrive{from{opacity:.45;transform:translateY(2px)}to{opacity:1;transform:none}}
 .summary h1,.page-title h1,.panel-head h2,.scene-head h2{animation:arrive .16s var(--ease)}
+.replay-links{margin:0 var(--inner) 9px;display:flex;align-items:center;gap:4px;justify-content:space-between;flex:none;flex-wrap:wrap}
+.library .replay-links .trace-launch,.library .replay-links .coop-launch,.dg-coop .coop-launch{margin:0;font-weight:550;font-size:12px;min-height:28px;color:var(--accent);gap:4px;white-space:nowrap;border-radius:10px}
+.library .replay-links :is(.trace-launch,.coop-launch):hover,.dg-coop .coop-launch:hover{background:var(--active)}
+.dg-coop{display:flex;align-items:center;gap:10px;flex-wrap:wrap;color:var(--soft);font-size:11.5px;margin-top:12px}
+@media(max-width:1200px){.library .replay-links .trace-launch svg:last-child{display:none}}

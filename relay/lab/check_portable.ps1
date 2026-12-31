@@ -210,6 +210,7 @@ function Test-RelayReports([string]$Proof, [string]$Version, [string]$QtVersion)
     # 原生 --verify 只提供 TEST-CSV 内存端口，三行温湿度共六点。serialPort 标识编译能力。
     if (!$true.Equals($project.ok) -or $project.status -cne 'ready' -or !$true.Equals($project.savedPoint) -or
         !$true.Equals($project.inputCsv) -or !$true.Equals($project.controllerCsv) -or $project.observationPoints -ne 6 -or
+        $project.cooperation.sources -ne 4 -or $project.cooperation.points -ne 48 -or $project.cooperation.marks -ne 25 -or
         $project.bytes -le 0 -or $project.mappingBytes -le 0 -or $project.clips -ne 1 -or
         $project.frames -lt 2 -or $project.recordingFrames -ne $project.frames) {
         throw 'project-qa.json 的工程、内存端口或 CSV 检查失败。'
@@ -287,6 +288,7 @@ $receipt = [ordered]@{
     localFilesMatched = $localCount
     platformInfo = $project.platformInfo
     observationPoints = $project.observationPoints
+    cooperation = $project.cooperation
     frames = $project.frames
     reports = @('relay-qa.json','cad-qa.json','loads-qa.json','project-qa.json')
 }

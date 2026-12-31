@@ -1,13 +1,14 @@
-import {listDrafts,recoveryJournal} from './recovery.ts'
+import {hasDrafts,orphanCount,recoveryJournal} from './recovery.ts'
 import {useSyncExternalStore} from 'react'
 import {keepLimit,nameTaken,saveName} from './savePoints.ts'
 import {bus} from '../engine.ts'
-import {describe,decodeProject,encodeProject,type Project} from '../project.ts'
+import {skies} from '../appearance.ts'
+import {describe,decodeProject,encodeProject,maxClips,projectLimit,type Project} from '../project.ts'
 
 export type Snapshot=ReturnType<typeof describe>&{id:number}
 export type SavedPoint=Snapshot & {name:string}
 type Mode='idle'|'queued'|'saving'|'saved'|'unavailable'
-type Status={enabled:boolean;mode:Mode;time?:string;revision:number}
+type Status={enabled:boolean;mode:Mode;time?:string;revision:number;damagedSnapshots?:number;damagedPoints?:number}
 const pref='relay.projects.auto.v1'
 const updates='relay.projects.catalog.v1'
 const stores=['catalog','bodies']
@@ -33,7 +34,7 @@ function database(keep:boolean){
     }
   })
 }
-// 目录和正文在同一事务中写入、轮换。浏览目录时无需反序列化所有历史片段。
+// 目录和正文始终在同一事务内核对、写入和轮换。
 async function transact<T>(mode:IDBTransactionMode,run:(catalog:IDBObjectStore,bodies:IDBObjectStore,set:(v:T)=>void)=>void,keep=false){
   const db=await database(keep)
   try{
@@ -46,61 +47,176 @@ async function transact<T>(mode:IDBTransactionMode,run:(catalog:IDBObjectStore,b
     })
   }finally{db.close()}
 }
-export function listSnapshots(){
-  return transact<Snapshot[]>('readonly',(catalog,_,set)=>{
-    const q=catalog.getAll()
-    q.onsuccess=()=>set(q.result.reverse())
-  })
+function validEntry(row:unknown,kept:boolean):row is Snapshot|SavedPoint{
+  if(!row||typeof row!=='object'||Array.isArray(row))return false
+  const r=row as SavedPoint
+  if(!Number.isSafeInteger(r.id)||r.id<1||typeof r.created!=='string'||r.created.length!==24||
+     !Number.isFinite(Date.parse(r.created))||new Date(r.created).toISOString()!==r.created||
+     !Number.isInteger(r.clips)||r.clips<0||r.clips>maxClips||!Number.isSafeInteger(r.samples)||r.samples<0||
+     !Number.isSafeInteger(r.devices)||r.devices<1||!skies.includes(r.wall))return false
+  if(!kept)return !Object.hasOwn(row,'name')
+  try{return typeof r.name==='string'&&saveName(r.name)===r.name}catch{return false}
 }
-export function listKept(){
-  return transact<SavedPoint[]>('readonly',(catalog,_,set)=>{
-    const q=catalog.getAll()
-    q.onsuccess=()=>set(q.result.reverse())
-  },true)
+const sameSummary=(a:Snapshot,b:ReturnType<typeof describe>)=>
+  a.created===b.created&&a.clips===b.clips&&a.samples===b.samples&&a.devices===b.devices&&a.wall===b.wall
+function matchesEntry(id:number,kept:boolean,current:unknown,expected?:Snapshot):current is Snapshot{
+  if(!validEntry(current,kept)||current.id!==id)return false
+  return !expected||validEntry(expected,kept)&&expected.id===id&&sameSummary(current,expected)&&
+    (!kept||(expected as SavedPoint).name===(current as SavedPoint).name)
+}
+function checkedProject(row:Snapshot,text:unknown){
+  if(typeof text!=='string')throw Error('存档正文缺失，已保留原目录。')
+  const project=decodeProject(text)
+  if(!sameSummary(row,describe(project)))throw Error('存档正文与目录不一致，已保留原始记录。')
+  return project
+}
+// 本页最多保留八份已核过的大正文，按 UTF-8 原字节比较，不落盘。目录任一项变化都要重验。
+const cacheLimit=64*1024*1024
+const utf8=new TextEncoder()
+const verified=new Map<string,Uint8Array>()
+let cacheBytes=0
+let cacheEnabled=true
+const entryKey=(row:Snapshot)=>JSON.stringify([
+  row.id,row.created,row.clips,row.samples,row.devices,row.wall,(row as SavedPoint).name
+])
+function forget(key:string){
+  const prior=verified.get(key)
+  if(prior!==undefined){cacheBytes-=2*key.length+prior.buffer.byteLength;verified.delete(key)}
+}
+function identical(a:Uint8Array,b:Uint8Array){
+  if(a.length!==b.length)return false
+  // 两侧均来自 TextEncoder.encode，按完整的 32 位块逐字节核对，最后最多剩 3 字节。
+  const words=a.length>>>2
+  const left=new Uint32Array(a.buffer,0,words),right=new Uint32Array(b.buffer,0,words)
+  for(let i=0;i<words;i++)if(left[i]!==right[i])return false
+  for(let i=words*4;i<a.length;i++)if(a[i]!==b[i])return false
+  return true
+}
+function verifyEntry(row:Snapshot,text:unknown,written=false){
+  // UTF-8 编码会把孤立代理项换成 U+FFFD，因此这类字符串不能参与缓存比较。
+  if(!cacheEnabled||typeof text!=='string'||text.length<128*1024||text.length>projectLimit||
+    (/[\ud800-\udfff]/.test(text)&&/[\ud800-\udfff]/u.test(text))){
+    if(!written)checkedProject(row,text)
+    return
+  }
+  const key=entryKey(row),prior=verified.get(key),data=utf8.encode(text)
+  if(prior&&identical(prior,data))return
+  forget(key)
+  if(!written)checkedProject(row,text)
+  const bytes=2*key.length+data.buffer.byteLength
+  if(bytes>cacheLimit)return
+  while(verified.size>=keepLimit+maximum||cacheBytes+bytes>cacheLimit){
+    if(!written)return // 读取大目录时避免逐项挤掉本轮尚未核对的正文。
+    forget(verified.keys().next().value!)
+  }
+  verified.set(key,data)
+  cacheBytes+=bytes
+}
+// 同一时刻只取一份正文。只有通过检查的行才可预览、占用名额或参加最近存档轮换。
+function verifyEntries(entries:unknown[],bodies:IDBObjectStore,kept:boolean,done:(rows:Snapshot[])=>void){
+  const candidates=entries.filter((entry):entry is Snapshot=>validEntry(entry,kept))
+  const good:Snapshot[]=[]
+  let i=0
+  const next=()=>{
+    if(i===candidates.length){done(good);return}
+    const row=candidates[i++],body=bodies.get(row.id)
+    body.onsuccess=()=>{
+      try{verifyEntry(row,body.result);good.push(row)}catch{/* 不自动删除损坏记录。 */}
+      next()
+    }
+  }
+  next()
+}
+async function listEntries(kept:boolean){
+  const result=await transact<{rows:Snapshot[];damaged:number}>('readonly',(catalog,bodies,set)=>{
+    const keys=bodies.getAllKeys(),q=catalog.getAll()
+    q.onsuccess=()=>verifyEntries(q.result,bodies,kept,rows=>set({
+      rows:rows.reverse(),damaged:q.result.length-rows.length+orphanCount(q.result,keys.result)
+    }))
+  },kept)
+  const field=kept?'damagedPoints':'damagedSnapshots'
+  if((status[field]??0)!==result.damaged)patch({[field]:result.damaged})
+  return result.rows
+}
+export const listSnapshots=()=>listEntries(false)
+export const listKept=()=>listEntries(true) as Promise<SavedPoint[]>
+function insertSnapshot(catalog:IDBObjectStore,bodies:IDBObjectStore,metadata:ReturnType<typeof describe>&{name?:string},
+                        text:string,done:(id:number)=>void){
+  const insert=()=>{
+    const added=catalog.add(metadata)
+    added.onsuccess=()=>{
+      const id=Number(added.result)
+      if(!Number.isSafeInteger(id)){catalog.transaction.abort();return}
+      // 正文可能失去了同号目录。仅撤销刚插入的目录并继续取号，避免反复回滚自增值。
+      const occupied=bodies.getAllKeys(id,1)
+      occupied.onsuccess=()=>{
+        if(occupied.result.includes(id)){catalog.delete(id);insert();return}
+        const saved=bodies.add(text,id)
+        saved.onsuccess=()=>{verifyEntry({...metadata,id},text,true);done(id)}
+      }
+    }
+  }
+  insert()
 }
 export async function keepSnapshot(name:string,project:Project){
   const label=saveName(name)
   const text=encodeProject(project)
+  const metadata={...describe(project),name:label}
   const issue=await transact<string>('readwrite',(catalog,bodies,set)=>{
     const all=catalog.getAll()
     all.onsuccess=()=>{
-      const items=all.result as SavedPoint[]
-      if(items.length>=keepLimit){set('保存点已满，请先导出或删除不再需要的保存点');return}
-      if(items.some(x=>nameTaken(x.name,label))){set('已有同名保存点，请换个名称');return}
-      const added=catalog.add({...describe(project),name:label})
-      added.onsuccess=()=>{bodies.add(text,added.result);set('')}
+      verifyEntries(all.result,bodies,true,items=>{
+        if(items.length>=keepLimit){set('保存点已满，请先导出或删除不再需要的保存点');return}
+        if(items.some(x=>nameTaken((x as SavedPoint).name,label))){set('已有同名保存点，请换个名称');return}
+        insertSnapshot(catalog,bodies,metadata,text,()=>set(''))
+      })
     }
   },true)
   if(issue)throw Error(issue)
   patch({revision:status.revision+1})
   announce()
 }
-export async function readSnapshot(id:number,kept=false){
-  const text=await transact<unknown>('readonly',(_,bodies,set)=>{
-    const q=bodies.get(id)
-    q.onsuccess=()=>set(q.result)
+function readEntry(id:number,kept:boolean){
+  return transact<{row:unknown;text:unknown}>('readonly',(catalog,bodies,set)=>{
+    const entry=catalog.get(id),body=bodies.get(id)
+    body.onsuccess=()=>set({row:entry.result,text:body.result})
   },kept)
-  if(typeof text!=='string')throw Error('此存档已被更新，请重新打开项目面板')
-  return decodeProject(text)
+}
+export async function readSnapshot(id:number,kept=false,expected?:Snapshot){
+  const {row,text}=await readEntry(id,kept)
+  if(!matchesEntry(id,kept,row,expected))throw Error('此存档已更新、移除或目录损坏，请重新打开项目面板。')
+  return checkedProject(row,text)
 }
 let lastSaved:number|undefined
-export async function removeSnapshot(id:number,kept=false){
-  await transact<void>('readwrite',(catalog,bodies)=>{catalog.delete(id);bodies.delete(id)},kept)
+export async function removeSnapshot(id:number,kept=false,expected?:Snapshot){
+  const ok=await transact<boolean>('readwrite',(catalog,bodies,set)=>{
+    const entry=catalog.get(id),body=bodies.get(id)
+    body.onsuccess=()=>{
+      if(!matchesEntry(id,kept,entry.result,expected)){set(false);return}
+      try{checkedProject(entry.result,body.result)}catch{set(false);return}
+      forget(entryKey(entry.result))
+      catalog.delete(id);bodies.delete(id);set(true)
+    }
+  },kept)
+  if(!ok)throw Error('存档已更新或无法核对，未删除。请刷新后重试。')
   const removed=!kept&&id===lastSaved
   if(removed)lastSaved=undefined
   patch({revision:status.revision+1,...(removed?{time:undefined,...(status.mode==='saved'?{mode:'idle'}:{})}:{})})
   announce()
 }
 function store(project:Project,text:string){
+  const metadata=describe(project)
   return transact<number>('readwrite',(catalog,bodies,set)=>{
-    const row=catalog.add(describe(project))
-    row.onsuccess=()=>{
-      bodies.add(text,row.result)
-      set(Number(row.result))
-      const keys=catalog.getAllKeys()
-      keys.onsuccess=()=>{
-        for(const key of keys.result.slice(0,-maximum)){catalog.delete(key);bodies.delete(key)}
-      }
+    const q=catalog.getAll()
+    q.onsuccess=()=>{
+      const add=(rows:Snapshot[])=>insertSnapshot(catalog,bodies,metadata,text,id=>{
+        set(id)
+        for(const item of rows.slice(0,1-maximum)){
+          forget(entryKey(item));catalog.delete(item.id);bodies.delete(item.id)
+        }
+      })
+      if(q.result.length<maximum)add([])
+      else verifyEntries(q.result,bodies,false,add)
     }
   })
 }
@@ -180,7 +296,11 @@ async function refreshCatalog(){
   let missing=false,unreadable=false
   try{
     if(id!==undefined&&status.mode==='saved'){
-      try{missing=!(await listSnapshots()).some(row=>row.id===id&&row.created===stamp)}
+      try{
+        const {row,text}=await readEntry(id,false)
+        if(!matchesEntry(id,false,row)||row.created!==stamp)missing=true
+        else verifyEntry(row,text)
+      }
       catch{unreadable=true}
     }
     // A checkpoint may have completed while the previous catalog was read.
@@ -232,8 +352,8 @@ export function monitorProjects(){
   version=done=bus.projectRevision
   let recording=!!bus.record
   journal.observe(bus.record,status.enabled)
-  void listDrafts().then(items=>{
-    if(items.length&&!bus.record)bus.toast('本机有临时录制，可在「项目与存档」中查看')
+  void hasDrafts().then(found=>{
+    if(found&&!bus.record)bus.toast('本机有临时录制记录，可在「项目与存档」中核对')
   }).catch(()=>{})
   bus.subscribe(()=>{
     const end=recording&&!bus.record
@@ -254,10 +374,11 @@ export function monitorProjects(){
   syncPreference()
   window.addEventListener('focus',resume)
   window.addEventListener('pagehide',()=>{
+    cacheEnabled=false;verified.clear();cacheBytes=0
     flush()
     channel?.close();channel=undefined
     window.clearTimeout(refreshTimer);refreshTimer=undefined
   })
-  window.addEventListener('pageshow',e=>{if(e.persisted){connect();resume()}})
+  window.addEventListener('pageshow',e=>{cacheEnabled=true;if(e.persisted){connect();resume()}})
   document.addEventListener('visibilitychange',()=>{if(document.hidden)flush();else resume()})
 }

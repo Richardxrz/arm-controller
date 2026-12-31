@@ -1,5 +1,5 @@
 <!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="referrer" content="no-referrer"><title>图文入口 · Relay 0.24.0</title><style>
+<meta name="referrer" content="no-referrer"><title>图文入口 · Relay 0.25.0</title><style>
 *{box-sizing:border-box}
 :root{color-scheme:light;--line:#e8dee3;--base:#2b2630;--muted:#665e6a;--rose:#972959;--pink:#f9e8ef;--bg:#fbf9fb}
 body{margin:0;color:var(--base);font:16px/1.78 -apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif;font-variant-numeric:tabular-nums;background:radial-gradient(ellipse 90vw 59vh at 86% -19%,#fae2ec,transparent),var(--bg);overflow-wrap:anywhere}
@@ -57,16 +57,16 @@ button:hover{border-color:#d6bac9}
 @media(max-width:500px){body{font-size:15px}header,main,footer{width:92%}nav{gap:12px}nav a{font-size:13px}header strong{font-size:23px;margin-right:0}header .cta{display:none!important}button{padding:6px 8px;font-size:13px}pre{font-size:13px;padding:16px}h2{font-size:22px}.shelf{gap:20px}td{font-size:14px}th,td{padding:10px}.tabs{gap:1px}article{margin-top:26px}}
 @media print{header,footer,nav,.tabs,.buttons,.subnav{display:none}main{width:100%}body,td{font-size:10pt;background:white;color:black}article{margin:0}table,pre{font-size:9pt}tr,pre{break-inside:avoid}h1,h2,h3{break-after:avoid}a{color:inherit;text-decoration:none}pre{color:black;background:#fafafa;border:1px solid #ccc;white-space:pre-wrap}th,td{padding:6px;min-width:0!important}.scroll{border-radius:0;overflow:visible}h2{font-size:16pt}}
 </style></head>
-<body><header><a href="先读我.html"><strong>Relay</strong><small>0.24.0　/　机械臂工作台</small></a>
+<body><header><a href="先读我.html"><strong>Relay</strong><small>0.25.0　/　机械臂工作台</small></a>
 <nav><a href="使用说明.html">使用说明</a><a href="负载公式与校核.html">计算公式</a><a href="验证/控制器与日志复核.html">验证记录</a><a class="cta" href="Relay.html">打开工作台 ↗</a></nav></header>
 <main><section class="lead"><div>
 <div class="kicker">RELAY　/　工作台指南</div>
-<h1>从异常定位到工程交接</h1>
-<p>打开 121 帧合成示例，核对中断事件。也可以先看<a href="Relay.html#devices">来源曲线</a>，到<a href="Relay.html#mapping">节点编辑</a>连接输入，或调整<a href="Relay.html#layout">工作台布局</a>。</p>
-<div class="buttons"><a class="cta" href="Relay.html">打开工作台　↗</a><a href="Relay.html#handoff">预览交接示例 →</a></div>
+<h1>在同一个时刻对照四路记录</h1>
+<p>在 A 的第 8 行核对两路温度，切到「对时标记」查看共同事件。也可以先看<a href="Relay.html#devices">来源曲线</a>，到<a href="Relay.html#mapping">节点编辑</a>连接输入，或调整<a href="Relay.html#layout">工作台布局</a>。</p>
+<div class="buttons"><a class="cta" href="Relay.html">打开工作台　↗</a><a href="Relay.html#sync">联合回放 →</a></div>
 </div>
-<figure><a id="viewer" href="检查图/控制器示例.jpg" aria-label="查看当前检查图原图"><img src="检查图/控制器示例.jpg" alt="内置的温湿度与光照曲线，含无效行和时序提示"></a>
-<div class="tabs" role="group" aria-label="切换检查图"><button aria-pressed="false" data-img="检查图/采集诊断.jpg" data-alt="第 114 行的长间隔和前后的温度读数">采集诊断</button><button aria-pressed="true" data-img="检查图/控制器示例.jpg" data-alt="内置的温湿度与光照曲线，含无效行和时序提示">控制器</button><button aria-pressed="false" data-img="检查图/手柄示例.jpg" data-alt="模拟手柄的摇杆、压力值和死区">手柄</button><button aria-pressed="false" data-img="检查图/日志匹配.jpg" data-alt="从环境数据表格挑选时间、来源、时钟和通道">匹配列</button><button aria-pressed="false" data-img="检查图/时间核对.jpg" data-alt="原始时间戳和相对时间，精确到微秒的例子">时间</button><button aria-pressed="false" data-img="检查图/映射连接图.jpg" data-alt="来源到通道和仿真关节的连接">映射</button><button aria-pressed="false" data-img="检查图/区间复核.jpg" data-alt="A 与 B 之间的样本、极值和差异">回放</button></div></figure></section>
+<figure><a id="viewer" href="检查图/联合回放.jpg" aria-label="查看当前检查图原图"><img src="检查图/联合回放.jpg" alt="以温度 A 为参考的四路合成记录"></a>
+<div class="tabs" role="group" aria-label="切换检查图"><button aria-pressed="true" data-img="检查图/联合回放.jpg" data-alt="以温度 A 为参考的四路合成记录">联合回放</button><button aria-pressed="false" data-img="检查图/对时标记.jpg" data-alt="参考时钟与另一来源的同一事件">对时标记</button><button aria-pressed="false" data-img="检查图/采集诊断.jpg" data-alt="第 114 行的长间隔和前后的温度读数">采集诊断</button><button aria-pressed="false" data-img="检查图/控制器示例.jpg" data-alt="内置的温湿度与光照曲线，含无效行和时序提示">控制器</button><button aria-pressed="false" data-img="检查图/手柄示例.jpg" data-alt="模拟手柄的摇杆、压力值和死区">手柄</button><button aria-pressed="false" data-img="检查图/日志匹配.jpg" data-alt="从环境数据表格挑选时间、来源、时钟和通道">匹配列</button><button aria-pressed="false" data-img="检查图/时间核对.jpg" data-alt="原始时间戳和相对时间，精确到微秒的例子">时间</button><button aria-pressed="false" data-img="检查图/映射连接图.jpg" data-alt="来源到通道和仿真关节的连接">映射</button><button aria-pressed="false" data-img="检查图/区间复核.jpg" data-alt="A 与 B 之间的样本、极值和差异">回放</button></div></figure></section>
 <div class="shelf">
 <div><h2>核对双方版本</h2><p>网页和正式安装包可能不同。导出本版清单发给队友，或复制当前版本和运行环境。</p><a href="Relay.html#versions">版本与更新 →</a></div>
 <div><h2>确认一次长间隔</h2><p>打开采集诊断，点第 114 行，核对 720 ms 的间隔。用 .relayio 把这一份快照交给队友。</p><a href="Relay.html#diagnostics">查看温度曲线 →</a></div>
@@ -74,7 +74,7 @@ button:hover{border-color:#d6bac9}
 <div><h2>核对两台设备</h2><p>在「匹配列」试环境示例，或选择输入示例目录里的 TSV 文件。每个来源和时钟单独计时，可对照原始行号。</p><a href="Relay.html#logs-demo">打开数据日志 →</a></div>
 <div><h2>换电脑继续</h2><p>按 Ctrl S 或 ⌘ S 打开项目面板，导出 .relay。请单独保存原始日志和外部模型，临时观察数据不会写入项目。</p><a href="验证/控制器与日志复核.html">查看本版验证 →</a></div>
 </div>
-<div class="subnav"><a href="使用说明.html">完整说明</a><a href="输入示例/控制器温湿度.csv">控制器 CSV</a><a href="输入示例/双来源读数.tsv">双来源 TSV</a><a href="检查图/六套主题.jpg">六套外观</a><a href="电机负载说明.html">负载说明</a><a href="检查图/腕部关节与打印接口.jpg">历史装配图</a><a href="键鼠与模型库.html">键鼠与模型库</a><a href="电机模型/装配检视.html">电机检视</a><a href="电机模型/安装说明.html">电机型号</a><a href="负载示例/零件质量图册.html">质量图册</a><a href="动力学校核/关节扭矩分项.csv">六轴参考表</a><a href="负载示例/07-上部打印接口.json">默认参数</a><a href="Mac 构建.html">Mac 打开方式</a></div>
+<div class="subnav"><a href="使用说明.html#sync">对时指南</a><a download href="输入示例/environment.relaycoop">四路合成包</a><a href="Relay.html#handoff">片段交接</a><a href="使用说明.html">完整说明</a><a href="输入示例/控制器温湿度.csv">控制器 CSV</a><a href="输入示例/双来源读数.tsv">双来源 TSV</a><a href="检查图/六套主题.jpg">六套外观</a><a href="电机负载说明.html">负载说明</a><a href="检查图/腕部关节与打印接口.jpg">历史装配图</a><a href="键鼠与模型库.html">键鼠与模型库</a><a href="电机模型/装配检视.html">电机检视</a><a href="电机模型/安装说明.html">电机型号</a><a href="负载示例/零件质量图册.html">质量图册</a><a href="动力学校核/关节扭矩分项.csv">六轴参考表</a><a href="负载示例/07-上部打印接口.json">默认参数</a><a href="Mac 构建.html">Mac 打开方式</a></div>
 <p class="note"><a href="https://github.com/Richardxrz/arm-controller/actions/workflows/relay-desktop.yml">Mac 原生试用构建</a>分 Apple Silicon 和 Intel。试用包仅临时签名，未经公证，受阻时请使用网页。</p>
 <p class="note">安装版可从开始菜单打开 Relay。ZIP 请先解压，Windows 便携版打开 Windows 文件夹里的 Relay.exe，Mac 打开 Relay.html。工作台使用本地模拟输入和窗口键鼠。手柄、控制器和日志独立观察，不发送命令。</p>
 <script>
@@ -85,4 +85,4 @@ for (const b of all) b.addEventListener('click',()=>{
  image.alt=b.dataset.alt
 })
 </script></main>
-<footer><span>Relay 0.24.0　·　本地预览　·　独立输入观察</span><a href="先读我.html">返回图文入口 ↑</a></footer></body></html>
+<footer><span>Relay 0.25.0　·　本地预览　·　独立输入观察</span><a href="先读我.html">返回图文入口 ↑</a></footer></body></html>

@@ -1,0 +1,58 @@
+.coop-picker{font-size:12px;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+.coop-picker :is(h3,p){margin:0}
+.coop-picker :is(.cp-title,.cp-add,.cp-add>div,.cp-row header,.cp-info,.cp-loading){display:flex;align-items:center;gap:9px;min-width:0}
+.coop-picker .cp-title{margin-bottom:12px;color:var(--soft)}
+.coop-picker h3{font-size:14px;font-weight:600;color:var(--text)}
+.cp-title small{color:var(--accent);background:var(--active);padding:2px 8px;border-radius:12px;margin-left:4px;font-weight:560}
+.cp-title button{margin-left:auto}
+.cp-add>div{flex:1}
+.coop-picker :is(select,.cp-gap){display:block;width:100%;min-width:0;background:var(--field);color:var(--text);font:500 12.5px/1.4 var(--ui);border:1px solid var(--line);border-radius:10px;height:34px;padding:0 10px;text-overflow:ellipsis}
+.cp-add select{flex:1}
+.coop-picker .cp-add>button{color:var(--accent);background:var(--active)}
+.coop-picker :is(.cp-hint,.cp-clock,.cp-info,.cp-warning,.cp-empty p,aside){color:var(--soft);font-size:11.8px;line-height:1.6}
+.coop-picker .cp-hint{margin-top:8px}
+.coop-picker .cp-loading{justify-content:space-between;margin-top:10px;color:var(--accent)}
+.coop-picker .cp-empty{text-align:center;padding:clamp(18px,5vh,48px) 4px}
+.cp-empty svg{margin:0 auto 10px;color:var(--accent)}
+.coop-picker .cp-empty h3{margin-bottom:5px}
+.cp-row{min-width:0;border-radius:16px;border:1px solid var(--edge-soft);margin:12px 0;padding:11px 14px;background:color-mix(in srgb,var(--field) 52%,transparent)}
+.cp-row[data-coop-slot=A]{border-color:color-mix(in srgb,var(--accent) 28%,var(--edge-soft))}
+.cp-row .cp-slot{display:grid;place-items:center;flex:none;width:24px;height:24px;border-radius:8px;color:var(--accent);background:var(--active);font:550 13px var(--mono)}
+.cp-row[data-coop-slot=A] .cp-slot{color:var(--on-accent);background:var(--accent)}
+.cp-row header strong{min-width:0;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;font-size:13px;flex:1}
+.cp-row header .cp-reference{color:var(--accent);font-weight:550;white-space:nowrap}
+.cp-row header button:not(.link-action){width:28px;height:28px;border-radius:50%;color:var(--medium);background:var(--subtle)}
+.cp-row header button:not(:disabled,.link-action):hover{color:var(--accent);background:var(--hover)}
+.cp-fields{display:grid;grid-template-columns:minmax(0,1.65fr) minmax(122px,.85fr) minmax(129px,.8fr);gap:14px;margin:8px 0 11px}
+.cp-fields label{min-width:0;color:var(--medium);font-size:11.8px}
+.cp-fields label>select,.cp-fields .cp-gap{margin-top:5px}
+.coop-picker .cp-gap{display:flex;align-items:center;gap:6px;color:var(--soft);font-family:var(--mono)}
+.cp-gap>span{flex:none;white-space:nowrap}
+.cp-gap input{flex:1;min-width:0;width:0;background:transparent;border:0;outline:0;padding:0;color:var(--text)}
+.cp-gap:focus-within{outline:2px solid var(--accent);outline-offset:2px}
+.cp-gap input[aria-invalid=true]{color:var(--red)}
+.coop-picker .cp-info{color:var(--medium);flex-wrap:wrap;gap:1px 18px}
+.cp-info span:last-child{margin-left:auto}
+.coop-picker .cp-clock{margin-top:3px}
+.coop-picker .cp-warning{color:var(--warn);margin-top:4px}
+.coop-picker aside{border-top:1px solid var(--edge-soft);padding-top:11px;margin-top:12px}
+.coop-picker aside p+p{margin-top:3px}
+.cp-footer .sheet-caption{min-width:0;overflow-wrap:anywhere}
+@media(max-width:655px){
+ .coop-picker .cp-add{flex-wrap:wrap}
+ .cp-add>div{flex:1 1 100%}
+ .cp-fields{grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:8px 10px}
+ .cp-fields label:first-child{grid-column:1/-1}
+ .coop-picker .cp-info{display:grid;gap:2px}
+ .cp-info span:last-child{margin-left:0}
+}
+@media(max-width:460px){
+ .coop-picker.sheet-scroll{padding:12px}
+ .coop-picker .cp-title,.coop-picker .cp-row header{gap:6px}
+ .coop-picker .cp-title{flex-wrap:wrap}
+ .cp-row{border-radius:13px;padding:10px}
+ .cp-row header .link-action svg,.cp-add .mac-plain svg{display:none}
+ .coop-picker .cp-add>button{width:100%}
+ .cp-footer.sheet-tools{flex-wrap:wrap;gap:6px;padding:10px 12px}
+ .cp-footer .sheet-caption{flex:1 1 100%;font-size:11.5px}
+}

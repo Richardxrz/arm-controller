@@ -1,10 +1,11 @@
 import type {Project,Recording} from '../project.ts'
 import type {Route} from '../signal.ts'
+import {hasVisibleText} from '../fileValidation.ts'
 
 export const keepLimit=5
 export function saveName(input:string){
   const name=input.trim().normalize('NFC')
-  if(!name||[...name].length>32||/[\u0000-\u001f\u007f\u202a-\u202e\u2066-\u2069]/.test(name)){
+  if(!hasVisibleText(name)||[...name].length>32||/[\u0000-\u001f\u007f\u202a-\u202e\u2066-\u2069]/.test(name)){
     throw Error('请输入 1 至 32 个可见字符作为保存点名称')
   }
   return name

@@ -1,4 +1,5 @@
 import type {SourceSnapshot} from './sourceData.ts'
+import {sessionChange} from '../sessionStatus.ts'
 
 export type SavedSource=Readonly<{id:number;source:SourceSnapshot;addedAt:number}>
 export const maxSources=8
@@ -33,6 +34,10 @@ export class SourceShelf{
 }
 
 export const sourceShelf=new SourceShelf()
+sourceShelf.subscribe(()=>{
+  const list=sourceShelf.read()
+  sessionChange({snapshots:list.length,external:list.filter(s=>s.source.origin!=='demo').length})
+})
 if(typeof window!=='undefined'){
   window.addEventListener('relay:project-change',sourceShelf.clear)
   window.addEventListener('pagehide',sourceShelf.clear)

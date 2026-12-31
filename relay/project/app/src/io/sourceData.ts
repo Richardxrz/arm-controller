@@ -1,6 +1,6 @@
 import {PadTrace,type End} from '../input/pad.ts'
 import {demoTrace,type WireTrace} from '../controller/records.ts'
-import {demoLog,type LogPoint,type LogSource} from './logCsv.ts'
+import {demoLog,type LogBook,type LogPoint,type LogSource,type LogTrack} from './logCsv.ts'
 import {inspectSeries} from './logSeries.ts'
 
 // 数值、通道和时钟随来源一起传递。没有设备句柄、写入方法或工作台映射。
@@ -71,6 +71,34 @@ export function wireSource(trace:WireTrace):SourceSnapshot{
       receivedMs:port?row.received-rows[0].received:undefined
     }))))
   }
+}
+
+// 应用内查看直接复用同一份只读快照。五列 CSV 无法表示切点、到达时刻和原始行号。
+export type ObservationLog=Readonly<{book:LogBook;snapshot:SourceSnapshot}>
+function observationLog(snapshot:SourceSnapshot,name:string,tracks:LogTrack[]):ObservationLog{
+  const source={name,file:snapshot.name,fileNumber:1,clock:snapshot.clock,tracks}
+  const rows=tracks.reduce((sum,track)=>sum+track.points.length,0)
+  return {snapshot,book:{files:0,sources:[source],channels:tracks.length,rows}}
+}
+export function padLog(trace:PadTrace,demo=false):ObservationLog{
+  const snapshot=padSource(trace,demo)
+  // 保持原日志的选择项名称，数值直接取停止后的观察副本，不按 CSV 小数位数舍入。
+  const tracks=snapshot.channels.map(({name,unit,points})=>({
+    name:(name[0]==='A'?'axis-':'button-')+name.slice(1),unit,points
+  }))
+  return observationLog(snapshot,'gamepad-'+(trace.selected!+1),tracks)
+}
+export function wireLog(trace:WireTrace):ObservationLog{
+  const snapshot=wireSource(trace)
+  const tracks:LogTrack[]=snapshot.channels.map(({name,unit,points})=>({name,unit,points}))
+  const first=snapshot.channels[0].points
+  // 延续日志中单独查看序号的入口。加入设备中心时仍由各测量点携带序号。
+  if(first[0].sequence!==undefined){
+    tracks.unshift({name:'seq',unit:'count',points:first.map(p=>({
+      line:p.line,time:p.time,value:p.sequence!,cut:p.cut
+    }))})
+  }
+  return observationLog(snapshot,'controller-'+trace.kind,tracks)
 }
 
 export function logSource(source:LogSource,demo=false):SourceSnapshot{

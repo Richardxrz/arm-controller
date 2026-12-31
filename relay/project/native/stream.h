@@ -22,6 +22,7 @@
 
 #include "exchange.hpp"
 #include "source_file.hpp"
+#include "cooperation.hpp"
 
 class Source final: public QObject {
     Q_OBJECT
@@ -185,6 +186,27 @@ public slots:
             emit saved(tr("诊断快照已导出"));return;
         }
         saveAs(bytes,tr("导出诊断快照"),QStringLiteral("relayio"),QStringLiteral("Relay-IO-"),tr("诊断快照已导出"));
+    }
+    void saveCooperation(const QString &text){
+        if(saving_)return;
+        const bool badInput=text.size()>relay::cooperation::maxBytes||!text.isValidUtf16();
+        const auto bytes=badInput?QByteArray{}:text.toUtf8();
+        const auto parsed=relay::cooperation::inspect(bytes);
+        const bool verify=QCoreApplication::arguments().contains("--verify");
+        if(verify){
+            // 连续验证时，失败必须清除上一次的成功计数。
+            auto *app=QCoreApplication::instance();
+            app->setProperty("cooperationSources",parsed?parsed->sources:0);
+            app->setProperty("cooperationPoints",parsed?parsed->points:0);
+            app->setProperty("cooperationMarks",parsed?parsed->marks:0);
+        }
+        if(badInput||bytes.size()>relay::cooperation::maxBytes){
+            emit saved(tr("联合回放过大或编码错误，未导出"));return;
+        }
+        if(!parsed){emit saved(tr("联合回放的摘要、格式或记录无效，未导出"));return;}
+        if(verify){emit saved(tr("联合回放已导出"));return;}
+        // 保留已校验的原始 UTF-8 字节和 LF，目标路径仅由本机保存对话框决定。
+        saveAs(bytes,tr("导出联合回放"),QStringLiteral("relaycoop"),QStringLiteral("Relay-Cooperation-"),tr("联合回放已导出"));
     }
     void saveMapping(const QString &text){
         if(saving_)return;

@@ -5,11 +5,11 @@ import {describePortError,listNative,observePort,rates,webSerial,type BrowserPor
 import {demoTrace,parsePaste,WireTrace,wireExample} from './records.ts'
 import {ReceivePanel,watchTransport} from './ReceivePanel.tsx'
 import {TracePreview} from './TracePreview.tsx'
-import {wireStops} from '../io/sourceData.ts'
+import {wireStops,type ObservationLog} from '../io/sourceData.ts'
 
 type Stage='overview'|'setup'|'paste'
 type Capture={job:AbortController;trace:WireTrace;stop:string;timer:number;timeout:number;lastGood:number}
-type Props={cache:{current:WireTrace|null};onLog:(file:File)=>void}
+type Props={cache:{current:WireTrace|null};onLog:(log:ObservationLog)=>void}
 const demoRows=wireExample+'\n0,0,22.4,55.0,314\n100,1,22.5,55.1,321\n200,2,22.6,55.3,332'
 const title=(t:WireTrace|null,live:boolean)=>!t?'控制器输入':t.kind==='demo'?'内置示例':t.kind==='text'?'粘贴的读数':live?'正在接收':'串口记录'
 const hint=(t:WireTrace|null)=>!t?'观察带时间戳的 CSV 读数。数据不会送入关节映射。':t.kind==='demo'?'温湿度与光照 · 合成数据，未连接设备':t.kind==='text'?'本地文本 · 未连接设备':'仅接收 · 关闭输入观察后清空记录'

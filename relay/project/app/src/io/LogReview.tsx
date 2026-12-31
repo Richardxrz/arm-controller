@@ -4,7 +4,7 @@ import {demoCsv, demoLog, importLogs, logHeader, previewLogs, type LogBook, type
 import {formatLogNumber as fmt, inspectSeries} from './logSeries.ts'
 import {LogMatching} from './LogMatching.tsx'
 import {SourcePin} from './SourcePin.tsx'
-import {logSource} from './sourceData.ts'
+import {logSource,type ObservationLog,type SourceSnapshot} from './sourceData.ts'
 import {timeLabel, weatherExample, type LogTable, type Match} from './logWide.ts'
 
 const example = demoCsv().replace(/\r\n/g, '\n')
@@ -26,13 +26,13 @@ function LogFormat() {
       <label>示例 CSV · 点击全选后复制
         <textarea readOnly spellCheck={false} value={example} onClick={e => selectExample(e.currentTarget)} onFocus={e => selectExample(e.currentTarget)} aria-label="示例 CSV 文本"/>
       </label>
-      <p>按文件、来源和时钟分组。各组独立分析，不做跨时钟对齐。时间轴使用原始毫秒数，游标按文件行序移动。折线在重复、倒序或长间隔处断开，密集数据按时间分列显示极值范围。</p>
-      <p>同一通道中已出现过的时刻计为重复，早于上一条的计为倒序，两项可以重叠。典型间隔取相邻正时间差的中位数。至少有 5 个正间隔时，超过中位数 3 倍的记为长间隔。间隔变化本身无法证明丢包。</p>
+      <p>按文件、来源和时钟分组。各组独立分析，不做跨时钟对齐。时间轴使用原始毫秒数，游标按来源行序移动。折线在来源切点、重复、倒序或长间隔处断开，密集数据按时间分列显示极值范围。</p>
+      <p>同一通道中已出现过的时刻计为重复，早于上一条的计为倒序，两项可以重叠。典型间隔取不跨来源切点的相邻正时间差中位数。至少有 5 个正间隔时，超过中位数 3 倍的记为长间隔。间隔变化本身无法证明丢包。</p>
     </div>
   </details>
 }
 
-function Trace({track, origin}: {track: LogTrack; origin?: LogSource['origin']}) {
+function Trace({track, origin, observed}: {track: LogTrack; origin?: LogSource['origin']; observed:boolean}) {
   const {points, unit} = track
   const series = useMemo(() => inspectSeries(points), [points])
   const [index, setIndex] = useState(0)
@@ -57,7 +57,7 @@ function Trace({track, origin}: {track: LogTrack; origin?: LogSource['origin']})
           <strong>{point.value} <small>{unit || '未标单位'}</small></strong>
         </div>
         <div>
-          <span>文件第 {point.line} 行</span>
+          <span>{observed?'来源':'文件'}第 {point.line} 行</span>
           <b title={String(point.time) + ' ms'}>{origin && '相对 '}{point.time} ms</b>
           {origin && <span className="log-raw-time">原始 {point.rawTime} {timeLabel(origin.unit)}</span>}
         </div>
@@ -106,7 +106,8 @@ function Trace({track, origin}: {track: LogTrack; origin?: LogSource['origin']})
   </>
 }
 
-function LogSelectors({book,demo}: {book: LogBook;demo:boolean}) {
+type Review={book:LogBook;demo:boolean;snapshot?:SourceSnapshot}
+function LogSelectors({book,demo,snapshot}: Review) {
   const [sourceIndex, selectSource] = useState(0)
   const [channelIndex, selectChannel] = useState(0)
   const source = book.sources[sourceIndex]
@@ -133,28 +134,28 @@ function LogSelectors({book,demo}: {book: LogBook;demo:boolean}) {
       </label>
     </div>
     <p className="log-footnote log-domain"><ListFilter size={13}/><span>
-      {source.file} · {source.name} · {source.clock ? '时钟 ' + source.clock : '来源独立计时'} · {channel.name}
+      {source.file} · {source.name} · {snapshot&&snapshot.status+' · '}{source.clock ? '时钟 ' + source.clock : '来源独立计时'} · {channel.name}
     </span></p>
-    <Trace key={sourceIndex + ':' + channelIndex} track={channel} origin={source.origin}/>
-    <SourcePin key={sourceIndex} scope={'当前来源的 '+source.tracks.length+' 个通道'} build={()=>logSource(source,demo)}/>
+    <Trace key={sourceIndex + ':' + channelIndex} track={channel} origin={source.origin} observed={!!snapshot}/>
+    <SourcePin key={sourceIndex} scope={snapshot?snapshot.channels.length+' 个测量通道和原始异常':'当前来源的 '+source.tracks.length+' 个通道'}
+      build={()=>snapshot??logSource(source,demo)}/>
   </>
 }
 
-export function LogReview({incoming}: {incoming?: File} = {}) {
+export function LogReview({incoming,consumed}: {incoming?:ObservationLog;consumed?:(next:undefined)=>void} = {}) {
   const picker = useRef<HTMLInputElement>(null)
   const toolbar = useRef<HTMLButtonElement>(null)
   const [plan, setPlan] = useState<{tables:LogTable[]; demo:boolean; id:number} | null>(null)
   const generation = useRef(0)
   const job = useRef<AbortController | null>(null)
-  const lastIncoming = useRef<File | undefined>(undefined)
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState('')
   const [dragging, setDragging] = useState(false)
-  const [data, setData] = useState<{book: LogBook; demo: boolean} | null>(() => ({book: demoLog(), demo: true}))
+  const [data, setData] = useState<Review | null>(() => ({book: demoLog(), demo: true}))
   const [revision, setRevision] = useState(0)
 
-  function replace(book: LogBook | null, demo = false) {
-    setData(book ? {book, demo} : null)
+  function replace(book: LogBook | null, demo = false, snapshot?:SourceSnapshot) {
+    setData(book ? {book, demo, snapshot} : null)
     setRevision(value => value + 1)
     setError('')
   }
@@ -209,16 +210,19 @@ export function LogReview({incoming}: {incoming?: File} = {}) {
       if (job.current) {
         job.current.abort()
         job.current = null
-        lastIncoming.current = undefined
       }
     }
   }, [])
   useEffect(() => {
-    if (incoming && incoming !== lastIncoming.current) {
-      lastIncoming.current = incoming
-      open([incoming],false)
-    }
-  }, [incoming])
+    if (!incoming) return
+    // 先取消未完成的文件解析，防止旧文件覆盖用户刚选择的观察记录。
+    job.current?.abort()
+    job.current = null
+    setLoading(false)
+    setPlan(null)
+    replace(incoming.book,incoming.snapshot.origin==='demo',incoming.snapshot)
+    consumed?.(undefined)
+  }, [incoming,consumed])
 
   return <section className={'log-review' + (dragging ? ' log-dragging' : '')} aria-label="离线数据日志"
     data-capture-keys="" aria-busy={loading}
@@ -244,11 +248,11 @@ export function LogReview({incoming}: {incoming?: File} = {}) {
           onClick={()=>{setError('');setPlan({tables:[],demo:false,id:++generation.current})}}>
           <Columns3 size={15}/>匹配列
         </button>
-        {data && <span>{data.demo ? '内置示例' : data.book.files + ' 个文件'} · {data.book.sources.length} 个来源分组 · {data.book.channels} 个通道 · {data.book.rows.toLocaleString('zh-CN')} 条</span>}
+        {data && <span>{data.demo ? '内置示例' : data.snapshot ? '输入观察' : data.book.files + ' 个文件'} · {data.book.sources.length} 个来源分组 · {data.book.channels} 个通道 · {data.book.rows.toLocaleString('zh-CN')} 条</span>}
         {data && !loading && <button className="log-link" type="button" onClick={() => replace(null)}><Trash2 size={14}/>清空</button>}
       </div>
       {!plan && error && <div className="log-error" role="alert"><CircleAlert size={16}/><span>{error}{data && ' 已保留当前数据。'}</span></div>}
-      {data ? <LogSelectors key={revision} book={data.book} demo={data.demo}/> :
+      {data ? <LogSelectors key={revision} {...data}/> :
         <div className="log-empty">
           <FileChartColumn size={28}/>
           <p>拖入 CSV 或 TSV 文件，按来源查看通道与时间质量。</p>

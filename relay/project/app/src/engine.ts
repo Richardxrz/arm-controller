@@ -11,7 +11,7 @@ import {saveCSV,startBridge} from './bridge.ts'
 type Entry={ id:number; time:string; msg:string; kind:'ok'|'info'|'warn'|'record' }
 type Capture=Recording & { id:number }
 import {isFinish,storedFinish} from './finish.ts'
-import {freshWorkspace,decodeRecording,recordingLimit,type Recording,type Project} from './project.ts'
+import {freshWorkspace,readRecordingFile,recordingLimit,type Recording,type Project} from './project.ts'
 import {TraceBuilder,type Setup} from './captureContext.ts'
 import {workspaceLayout} from './layout.ts'
 import {parseEvidence,parseViewpoint,invalidateEvidence,type EvidenceMap,type Viewpoint} from './workspaceState.ts'
@@ -347,7 +347,7 @@ class Engine{
       const complete=/\.relayclip$/i.test(file.name)
       if(complete){
         if(file.size>recordingLimit)throw Error('完整片段不能超过 5 MB')
-        const clip=decodeRecording(await file.text())
+        const clip=await readRecordingFile(file)
         if(this.projectEpoch===epoch)this.appendRecording(clip)
         return
       }

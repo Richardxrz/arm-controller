@@ -30,7 +30,8 @@ def package(source: Path, output: Path, version: str, arch: str, revision: str):
     need(item.get("signing") == "ad-hoc" and item.get("signatureVerified") is True and item.get("notarized") is False, "须为已校验的本机临时签名")
     need(item.get("serialPort") is True and item.get("dmgCheck") == "hdiutil verify" and item.get("zipVerified") is True, "模块或归档检查不完整")
     need(item["profile"]["qt"] == "6.10.3" and item["profile"]["arch"] == arch, "工具链不一致")
-    need(item["verify"].get("reports") == 4 and item["verify"].get("observations") == 6 and len(item["ctest"]) >= 8, "缺少 UI 或原生自测结果")
+    need(item["verify"].get("reports") == 4 and item["verify"].get("observations") == 6 and len(item["ctest"]) >= 9, "缺少 UI 或原生自测结果")
+    need(item["verify"].get("cooperation") == dict(sources=4, points=48, marks=25), "联合回放自测结果不符")
     graphics = item["verify"].get("graphics")
     renderer = item["verify"].get("renderer")
     need(graphics in ("default","software") and renderer in ("cpu","webgl") and
@@ -40,6 +41,7 @@ def package(source: Path, output: Path, version: str, arch: str, revision: str):
     checks = json.loads(reports[0].read_text(encoding="utf8"))
     expected = dict(platform="macos", architecture=arch, qtVersion="6.10.3", appVersion=version, serialPort=True)
     need(checks.get("ok") is True and checks.get("platformChecked") is True and checks["platformInfo"] == expected, "原生版号、架构或模块不符")
+    need(checks.get("cooperation") == item["verify"]["cooperation"], "交接验证结果与归档不一致")
     name = f"Relay-{version}-macOS-{arch}.dmg"
     file = artifacts / name
     need(file.is_file() and file.resolve() == file and digest(file) == item["sha256"][name], "磁盘映像校验失败")

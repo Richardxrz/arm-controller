@@ -53,7 +53,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          python -m unittest tests.test_delivery_versions tests.test_desktop_delivery relay.lab.test_verify_release
+          python -m unittest tests.test_delivery_versions tests.test_desktop_delivery relay.lab.test_verify_release relay.project.tools.test_package_release
           python relay/project/tools/macos_bundle.py --inspect
           python relay/project/tools/test_macos_bundle.py
           python -m pip install --require-hashes --no-cache-dir --only-binary=:all: -r relay/lab/qt-build-requirements.txt

@@ -25,17 +25,17 @@ class DistributionTest(unittest.TestCase):
         self.log.mkdir(parents=True)
         self.output = self.root / "download"
         self.arch = "arm64"
-        self.version = "0.24.0"
-        self.name = "Relay-0.24.0-macOS-arm64.dmg"
+        self.version = "0.25.0"
+        self.name = "Relay-0.25.0-macOS-arm64.dmg"
         (self.artifacts / self.name).write_bytes(b"synthetic")
         (self.artifacts / "private.txt").write_bytes(b"unlisted")
         self.proof = dict(complete=True, arch=self.arch, version=self.version, signing="ad-hoc",
                           signatureVerified=True, notarized=False, serialPort=True,
                           dmgCheck="hdiutil verify", zipVerified=True, profile=dict(qt="6.10.3",arch=self.arch),
-                          ctest=list(range(8)), verify=dict(reports=4, observations=6,graphics="software",renderer="cpu"),
+                          ctest=list(range(9)), verify=dict(reports=4, observations=6, graphics="software", renderer="cpu", cooperation=dict(sources=4,points=48,marks=25)),
                           sha256={self.name:sha256(b"synthetic").hexdigest()}, systemPath="unlisted")
         self.platform = dict(platform="macos",architecture="arm64",appVersion=self.version,qtVersion="6.10.3",serialPort=True)
-        self.checked = dict(ok=True, platformChecked=True, platformInfo=self.platform)
+        self.checked = dict(ok=True, platformChecked=True, platformInfo=self.platform, cooperation=dict(sources=4,points=48,marks=25))
         self.revision = "c" * 40
 
     def stage(self):
@@ -59,7 +59,11 @@ class DistributionTest(unittest.TestCase):
     def test_mac_incomplete_and_unverified(self):
         for key, bad in [("complete",False),("signing","unknown"),("version","0.23.0"),("signatureVerified",False),
                          ("serialPort",False),("dmgCheck",None),("zipVerified",False),("ctest",[]),
-                         ("verify",dict(reports=3)),("verify",dict(reports=4, observations=6,graphics="software",renderer="webgl")),("arch","x86_64"),("notarized",True)]:
+                         ("verify",dict(reports=3)),
+                         ("verify",dict(reports=4, observations=6, graphics="software", renderer="cpu")),
+                         ("verify",dict(reports=4, observations=6, graphics="software", renderer="webgl",
+                                        cooperation=dict(sources=4,points=48,marks=25))),
+                         ("ctest",list(range(8))),("arch","x86_64"),("notarized",True)]:
             old = self.proof[key]
             self.proof[key] = bad
             with self.subTest(key=key), self.assertRaises(ValueError):
@@ -75,7 +79,7 @@ class DistributionTest(unittest.TestCase):
             self.stage()
 
     def test_invalid_sources(self):
-        for key, bad in [("revision","refs/heads/main"),("arch","../"),("version","0.24.0/../../")]:
+        for key, bad in [("revision","refs/heads/main"),("arch","../"),("version","0.25.0/../../")]:
             old=getattr(self,key)
             setattr(self,key,bad)
             with self.subTest(key=key), self.assertRaises(ValueError):

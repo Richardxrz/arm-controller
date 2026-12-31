@@ -27,10 +27,15 @@ LAYOUT_023 = {
     "js": LAYOUT_022["js"] | {"comparison", "DiagnosticLaunch", "Diagnostics", "preload-helper"},
     "css": LAYOUT_022["css"] | {"InputLab", "Diagnostics"},
 }
-EXPECTED = {
+LAYOUT_024 = {
     **LAYOUT_023,
     "js": LAYOUT_023["js"] | {"Versions", "versionService"},
     "css": LAYOUT_023["css"] | {"Versions"},
+}
+EXPECTED = {
+    **LAYOUT_024,
+    "js": LAYOUT_024["js"] | {"Cooperation", "Deferred", "Launch", "logSeries", "observationJob"},
+    "css": LAYOUT_024["css"] | {"Cooperation"},
 }
 HASHED = re.compile(r"assets/([a-zA-Z0-9_-]+)-([a-f0-9]{12})\.([a-z0-9]+)")
 META = {"index.html", "Relay-CAD.js"}
@@ -86,8 +91,8 @@ def public_files(*, previous=False) -> dict[str, Path]:
     if MANIFEST.is_symlink() or MANIFEST.resolve() != MANIFEST:
         raise ValueError("网页资源清单不能为链接")
     # 发布只用当版清单。迁移时允许上一版，但旧文件仍需全部满足原清单及内容摘要。
-    if previous and not any(WEB.glob("assets/Versions-*.js")):
-        files = inspect_web(WEB, layout=LAYOUT_023)
+    if previous and not any(WEB.glob("assets/Cooperation-*.js")):
+        files = inspect_web(WEB, layout=LAYOUT_024)
     else:
         files = inspect_web(WEB)
     if json.loads(MANIFEST.read_text(encoding="utf8")) != files:

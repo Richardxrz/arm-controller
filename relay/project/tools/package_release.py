@@ -41,16 +41,42 @@ def safe_file(folder: Path, name: str) -> Path:
     return file
 
 
-def collect(portable: Path | None) -> tuple[dict, dict]:
+def version_series(version: str) -> str:
+    return version.rsplit('.', 1)[0]
+
+
+def render_readme(template: str, version: str) -> str:
+    # 只替换明确标记的字段，保留历史版本链接和示例中的测量数值。
+    fields = {'@RELAY_VERSION@': version, '@PREVIEW_SERIES@': version_series(version)}
+    if (not template.startswith('# Relay @RELAY_VERSION@ · ')
+            or not re.search(r'^- Windows @PREVIEW_SERIES@ 试用安装包', template, re.M)
+            or sorted(re.findall(r'@[A-Za-z_][A-Za-z0-9_]*@', template)) != sorted(fields)):
+        raise ValueError('下载包说明.md.in 模板已过期或占位符错误。标题须有一个 @RELAY_VERSION@，'
+                         'Windows 试用安装包说明须有一个 @PREVIEW_SERIES@。')
+    for token, value in fields.items():
+        template = template.replace(token, value)
+    return template
+
+
+def collect(portable: Path | None, staging: Path) -> tuple[dict, dict]:
     if json.loads(safe_file(ROOT,'project/app/relay-versions.json').read_text(encoding='utf8'))['web'] != VERSION:
         raise ValueError('版本清单与应用版本不一致')
     with safe_file(ROOT,'project/app/dist/index.html').open('rb') as page:
         if f'<meta name="relay-version" content="{VERSION}"'.encode('ascii') not in page.read(4096):
             raise ValueError('离线页面过期，请在 app 中重新构建')
     # 不扫描整个源工作区。文件表中没有的项目不会自动加入下载包。
+    if PLAN['common'].count('README.md') != 1:
+        raise ValueError('发布清单须包含且仅包含一份 README.md')
     common = {}
     for name in PLAN['common']:
-        origin = {'README.md': 'project/tools/下载包说明.md.in', 'relay-versions.json': 'project/app/relay-versions.json', 'Relay.html': 'project/app/dist/index.html', 'Relay-CAD.js': 'project/app/dist/Relay-CAD.js',
+        if name == 'README.md':
+            template = safe_file(ROOT, 'project/tools/下载包说明.md.in').read_text(encoding='utf-8-sig')
+            notes = render_readme(template, VERSION)
+            with (staging / name).open('x', encoding='utf8', newline='\n') as output:
+                output.write(notes)
+            common[name] = safe_file(staging, name)
+            continue
+        origin = {'relay-versions.json': 'project/app/relay-versions.json', 'Relay.html': 'project/app/dist/index.html', 'Relay-CAD.js': 'project/app/dist/Relay-CAD.js',
                   'Relay-demo.csv': 'project/Relay-demo.csv'}.get(name, name)
         common[name] = safe_file(ROOT, origin)
     for name in PLAN['notices']:
@@ -123,7 +149,7 @@ def preview_defines(version: str) -> list[str]:
     major, minor, patch = map(int, version.split('.'))
     if (major, minor) < (0, 24) or max(major,minor,patch) > 65535:
         raise ValueError('试用版版本号超出范围')
-    series = f'{major}.{minor}'
+    series = version_series(version)
     product = uuid.uuid5(uuid.NAMESPACE_URL, 'https://github.com/Richardxrz/arm-controller/preview/' + series)
     return ['/DRELAY_TRIAL', '/DPREVIEW_SERIES=' + series, '/DPREVIEW_PRODUCT={' + str(product).upper() + '}']
 
@@ -172,20 +198,22 @@ def main():
     if dest.is_relative_to(ROOT):
         parser.error('请在源码目录以外生成安装包')
     dest.mkdir(parents=True, exist_ok=True)
-    mac, win = collect(args.portable.resolve() if args.portable else None)
     result = {}
 
     def path(name):
         result[name] = dest / name
         return result[name]
 
-    standalone(path('Relay-Offline.html'))
-    archive(path('Relay-Mac.zip'), 'Relay-Mac-' + VERSION, mac)
-    if win:
-        archive(path('Relay-Windows-x64.zip'), 'Relay-Windows-' + VERSION, win)
-        if args.makensis:
-            filename = 'Relay-' + VERSION + '-Preview-Setup-x64.exe' if args.trial else 'Relay-Setup-x64.exe'
-            setup(path(filename), win, args.makensis.resolve(), trial=args.trial)
+    # 同一份说明供归档、校验表和安装包使用。临时文件不写入源码，也不在交付目录散落副本。
+    with tempfile.TemporaryDirectory(prefix='relay-notes-', dir=dest) as folder:
+        mac, win = collect(args.portable.resolve() if args.portable else None, Path(folder))
+        standalone(path('Relay-Offline.html'))
+        archive(path('Relay-Mac.zip'), 'Relay-Mac-' + VERSION, mac)
+        if win:
+            archive(path('Relay-Windows-x64.zip'), 'Relay-Windows-' + VERSION, win)
+            if args.makensis:
+                filename = 'Relay-' + VERSION + '-Preview-Setup-x64.exe' if args.trial else 'Relay-Setup-x64.exe'
+                setup(path(filename), win, args.makensis.resolve(), trial=args.trial)
     (dest / 'SHA256SUMS.txt').write_bytes(manifest(result))
     for name, file in result.items():
         print(name, file.stat().st_size, sha(file), flush=True)

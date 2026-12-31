@@ -15,6 +15,7 @@ type Native = {
   saveProject:(text:string)=>void
   saveRecording:(text:string)=>void
   saveObservation?:(text:string)=>void
+  saveCooperation?:(text:string)=>void
   saveMapping:(text:string)=>void
   saveCsv:(csv:string)=>void
   saveInputCsv:(csv:string)=>void
@@ -74,7 +75,7 @@ export function startBridge(ingest:(t:number,raw:number[])=>boolean, state:(s:st
         native.stream.connect(batch=>{
           if(ingestPacket(batch,ingest,invalid,malformed))receive()
         })
-        native.saved.connect(msg=>result(msg,!['CSV 已导出','负载参数已导出','项目已导出','片段已导出','映射已导出','诊断快照已导出'].includes(msg)))
+        native.saved.connect(msg=>result(msg,!['CSV 已导出','负载参数已导出','项目已导出','片段已导出','映射已导出','诊断快照已导出','联合回放已导出'].includes(msg)))
         native.begin()
         state('Qt 6 · C++')
       })
@@ -133,6 +134,16 @@ export function saveObservation(text:string){
     return
   }
   download(text,'Relay-IO-','relayio')
+}
+export function saveCooperation(text:string){
+  if(!isDesktop||typeof native?.saveCooperation!=='function')
+    throw Error('桌面端未就绪，请使用支持联合回放的版本。')
+  const limit=12*1024*1024
+  // UTF-8 最多占每个 UTF-16 码元 3 字节。大包在进入 WebChannel 之前再核对字节上限。
+  if(typeof text!=='string'||!text.length||text.length>limit||
+    (text.length>limit/3&&new TextEncoder().encodeInto(text,new Uint8Array(limit)).read!==text.length))
+    throw Error('联合回放交接内容为空或超过 12 MiB。')
+  native.saveCooperation(text)
 }
 export function saveRecording(text:string){
   if(isDesktop){

@@ -1,0 +1,8 @@
+cmake_minimum_required(VERSION 3.21)
+project(RelayFileCheck LANGUAGES CXX)
+find_package(Qt6 REQUIRED COMPONENTS Core)
+add_executable(RelayFileCheck compare.cpp)
+target_compile_features(RelayFileCheck PRIVATE cxx_std_20)
+target_compile_options(RelayFileCheck PRIVATE $<$<CXX_COMPILER_ID:MSVC>:/utf-8>)
+target_include_directories(RelayFileCheck PRIVATE ../../project/native)
+target_link_libraries(RelayFileCheck PRIVATE Qt6::Core)

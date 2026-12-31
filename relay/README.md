@@ -1,10 +1,14 @@
-# Relay 0.24.0 · 六轴机械臂工作台
+# Relay 0.25.0 · 六轴机械臂工作台
 
-[在线工作台](https://richardxrz.github.io/arm-controller/relay/) · [历史下载 0.21.0](https://github.com/Richardxrz/arm-controller/releases/tag/relay-v0.21.0) · [离线图文入口](先读我.html) · [项目及快捷操作](使用说明.md) · [采集诊断复核](验证/采集诊断0.23.md) · [0.22 平台复核](验证/工作平台0.22.md)
+[在线工作台](https://richardxrz.github.io/arm-controller/relay/) · [历史下载 0.21.0](https://github.com/Richardxrz/arm-controller/releases/tag/relay-v0.21.0) · [离线图文入口](先读我.html) · [项目及快捷操作](使用说明.md) · [联合回放复核](验证/联合回放0.25.md) · [Mac 原生试用核验](验证/Mac原生复验0.24.md) · [采集诊断复核](验证/采集诊断0.23.md) · [0.22 平台复核](验证/工作平台0.22.md)
 
-**0.24 在线试用**　[版本与更新](https://richardxrz.github.io/arm-controller/relay/#versions) · [采集诊断](https://richardxrz.github.io/arm-controller/relay/#diagnostics) · [设备与来源](https://richardxrz.github.io/arm-controller/relay/#devices) · [节点映射](https://richardxrz.github.io/arm-controller/relay/#mapping) · [工作台布局](https://richardxrz.github.io/arm-controller/relay/#layout) · [交接示例](https://richardxrz.github.io/arm-controller/relay/#handoff)
+**0.25 在线试用**　[联合回放](https://richardxrz.github.io/arm-controller/relay/#sync) · [版本与更新](https://richardxrz.github.io/arm-controller/relay/#versions) · [采集诊断](https://richardxrz.github.io/arm-controller/relay/#diagnostics) · [设备与来源](https://richardxrz.github.io/arm-controller/relay/#devices) · [节点映射](https://richardxrz.github.io/arm-controller/relay/#mapping) · [工作台布局](https://richardxrz.github.io/arm-controller/relay/#layout) · [交接示例](https://richardxrz.github.io/arm-controller/relay/#handoff)
 
-在工作台右下角点版本号，或按 ⌘ K / Ctrl + K 搜索「版本与更新」。[Mac 试用构建](https://github.com/Richardxrz/arm-controller/actions/workflows/relay-desktop.yml)分为 arm64 和 x86_64。原生包未公证，使用范围见 [Mac 构建说明](Mac%20构建.md)。正式下载仍为 0.21.0。
+[打开联合回放](Relay.html#sync) · [对时指南](使用说明.html#sync) · [合成示例](输入示例/environment.relaycoop)
+
+对照 A 第 8 行和 B 第 18 行。两路温度相差 0.25 °C。请用 .relaycoop 单独交接，刷新或切换工程前先导出。
+
+在工作台右下角点版本号，或按 ⌘ K / Ctrl + K 搜索「版本与更新」。[0.24 Mac 试用构建](https://github.com/Richardxrz/arm-controller/actions/workflows/relay-desktop.yml)分为 arm64 和 x86_64。原生包未公证，使用范围见 [Mac 构建说明](Mac%20构建.md)。正式下载仍为 0.21.0。
 
 采集诊断示例每个通道 195 个读数，点击第 114 行可核对 720 ms 长间隔。交接单个来源请用 .relayio，导入需预览确认。快照仅保留在当前页内存，读数和时序可能敏感。
 

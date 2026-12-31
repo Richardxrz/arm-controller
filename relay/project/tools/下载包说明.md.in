@@ -1,4 +1,8 @@
-# Relay 0.24.0 · 机械臂工作台
+# Relay @RELAY_VERSION@ · 机械臂工作台
+
+[联合回放](Relay.html#sync) · [对时指南](使用说明.html#sync) · [合成示例](输入示例/environment.relaycoop)
+
+核对 A 第 8 行和 B 第 18 行的 0.25 °C 温差。用 .relaycoop 单独交接，切换工程前先导出。
 
 [核对版本](Relay.html#versions) · [版本界面](检查图/版本与更新.jpg) · [Mac 原生试用构建](https://github.com/Richardxrz/arm-controller/actions/workflows/relay-desktop.yml)
 
@@ -17,7 +21,7 @@
 ## 打开程序
 
 - Windows 免安装版请先完整解压，运行 Windows 文件夹中的 Relay.exe。保留整个文件夹。建议用新目录体验，以便保留之前的版本。
-- Windows 0.24 试用安装包使用独立目录和卸载项。安装前先导出已有工程，试用包未签名。
+- Windows @PREVIEW_SERIES@ 试用安装包使用独立目录和卸载项。安装前先导出已有工程，试用包未签名。
 - Mac 版请完整解压，用 Safari 或 Chrome 打开 Relay.html。请保留同目录中的 Relay-CAD.js。如需在本机编译 Qt 程序，请查看[Mac 构建步骤](Mac%20构建.html)。当前包未包含签名的 .app。
 - 单文件版直接双击 Relay-Offline.html。计算和模型预览都在本机运行。
 

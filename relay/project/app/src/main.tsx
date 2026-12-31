@@ -30,6 +30,8 @@ import {Scenery} from './mac/Scenery.tsx'
 import {Backdrop} from './mac/Backdrop.tsx'
 import {deferred} from './mac/Deferred.tsx'
 import {DiagnosticSheet} from './io/DiagnosticLaunch.tsx'
+import {CooperationSheet} from './coop/Launch.tsx'
+import {hasTemporaryData} from './sessionStatus.ts'
 import {DisplayPanel} from './DisplayPanel.tsx'
 import {displayPerf,displayNames} from './displayPerf.ts'
 import {ToolbarEditor} from './mac/Toolbar.tsx'
@@ -117,13 +119,13 @@ function WorkspaceTab({active,children}:{active:boolean;children:ReactNode}){
 // 地址只允许打开指定面板和示例，不应用设置，不请求设备权限。
 const entry=!isDesktop?location.hash:''
 const landing=!isDesktop?(
-  entry==='#versions'?'versions':entry==='#diagnostics'?'diagnostics':
+  entry==='#sync'?'sync':entry==='#versions'?'versions':entry==='#diagnostics'?'diagnostics':
   location.hash==='#controller-demo'?'demo-controller':
   location.hash==='#gamepad-demo'?'demo-pad':
   location.hash==='#logs-demo'?'logs':entry==='#project'?'project':entry==='#handoff'?'handoff':''
 ):''
 function App(){
-  const [page,setPage]=useState(entry==='#mapping'?2:entry==='#library'?4:entry==='#replay'?3:
+  const [page,setPage]=useState(entry==='#mapping'?2:entry==='#library'?4:entry==='#replay'||entry==='#sync'?3:
     entry==='#devices'||(landing&&landing!=='project'&&landing!=='handoff'&&landing!=='versions')?1:0)
   const [epoch,resetWorkspace]=useState(0)
   const content=useRef<HTMLDivElement>(null)
@@ -219,7 +221,7 @@ function App(){
     }
     present('')
     if(Object.hasOwn(navigate,id))setPage(navigate[id])
-    else if(id==='versions'||id==='diagnostics'||id==='performance'||id==='controller'||id==='inputs'||id==='logs'||id==='project'||id==='evidence'||id==='theme'||id==='edit'||id==='spot'||action==='wall')present(id)
+    else if(id==='sync'||id==='versions'||id==='diagnostics'||id==='performance'||id==='controller'||id==='inputs'||id==='logs'||id==='project'||id==='evidence'||id==='theme'||id==='edit'||id==='spot'||action==='wall')present(id)
     else if(id==='prefs'||id==='health'||id==='mode')modal(id)
     else if(id==='center')requestAnimationFrame(()=>window.dispatchEvent(new Event('relay:center')))
     else if(action==='device')open(value)
@@ -260,7 +262,8 @@ function App(){
         <WorkspaceTab active={page===4}><Library/></WorkspaceTab>
       </div>
       <Footer versions={()=>run('versions')} inspect={()=>modal('health')} project={()=>run('project')} display={()=>run('performance')}/>
-      {sheet==='versions'&&<Versions close={closeSheet}/>}
+      {sheet==='sync'&&<CooperationSheet close={closeSheet}/>}
+    {sheet==='versions'&&<Versions close={closeSheet}/>}
       {sheet==='diagnostics'&&<DiagnosticSheet close={closeSheet}/>}
       {sheet==='performance'&&<DisplayPanel close={()=>present('')}/>}
       {(sheet==='inputs'||sheet==='logs'||sheet==='controller'||sheet==='demo-controller'||sheet==='demo-pad')&&
@@ -286,7 +289,7 @@ function App(){
   </MotionConfig>
 }
 if(!isDesktop)window.addEventListener('beforeunload',event=>{
-  if(bus.captures.length>1||bus.record){event.preventDefault();event.returnValue=true}
+  if(bus.captures.length>1||bus.record||hasTemporaryData()){event.preventDefault();event.returnValue=true}
 })
 bus.start()
 monitorProjects()

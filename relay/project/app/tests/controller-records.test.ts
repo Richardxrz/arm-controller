@@ -2,6 +2,8 @@ import {test} from 'node:test'
 import assert from 'node:assert/strict'
 import {WireTrace,parsePaste,demoTrace,parseHeader,wireLimits} from '../src/controller/records.ts'
 import {readLogFiles} from '../src/io/logCsv.ts'
+import {diagnose,wireSource} from '../src/io/sourceData.ts'
+import {analyzeQuality} from '../src/io/quality.ts'
 const enc=new TextEncoder()
 const lines='time_us,seq,t1[C],humidity[%]\r\n1001,6,-0.01230,50\r\n1201,7,3e-5,51.220\r\n'
 test('不依赖 read() 边界，含 BOM、CR、LF、半帧和拆分的数字',()=>{
@@ -77,6 +79,63 @@ test('缺少序号时，长间隔和重复时刻不推算跳号数量',()=>{
   assert.equal(t.stats.long,1)
   assert.equal(t.stats.skipped,0)
   assert.equal(t.typicalMs,10)
+})
+test('偶数个正间隔按中间两项均值判断下一行，长间隔断段后保留原始行号',()=>{
+  const trace=new WireTrace('text')
+  trace.append(enc.encode('time_ms,temp[C]\n0,20\n1,20\n2,20\n3,20\n6,20\n9,20\n12,20\n'),0)
+  assert.equal(trace.typicalMs,2)
+  assert.equal(trace.stats.long,0)
+  trace.append(enc.encode('19,20\n'),1)
+  trace.finish()
+  assert.equal(trace.stats.long,1)
+  assert.equal(trace.latest?.cut,true)
+  assert.equal(trace.incidents[0].line,9)
+  assert.match(trace.incidents[0].description,/长间隔 7 ms/)
+  // 实时窗口已纳入最新正间隔，快照的连续间隔统计不跨该断点。
+  assert.equal(trace.typicalMs,3)
+  const points=wireSource(trace).channels[0].points
+  const diagnostics=diagnose(points)!
+  assert.equal(diagnostics.rate,500)
+  assert.equal(diagnostics.plot.threshold,6)
+  assert.equal(diagnostics.plot.longGaps,1)
+  const quality=analyzeQuality(points)
+  assert.equal(quality.interval.medianMs,2)
+  assert.equal(quality.segments,2)
+  assert.equal(quality.issues[0].line,9)
+  assert.deepEqual(quality.issues[0].flags,['长间隔','来源切点'])
+})
+test('严格超过三倍才断段，中位数可保留半微秒',()=>{
+  const sample=(times:number[])=>parsePaste('time_us,temp[C]\n'+times.map(t=>t+',20').join('\n'))
+  const even=[0,1,2,3,6,9,12]
+  assert.equal(sample([...even,18]).latest?.cut,false)
+  assert.equal(sample([...even,19]).latest?.cut,true)
+  const half=[0,1,2,3,5,7,9]
+  assert.equal(sample(half).typicalMs,.0015)
+  assert.equal(sample([...half,13]).stats.long,0)
+  assert.equal(sample([...half,14]).stats.long,1)
+})
+test('典型间隔需五个正时间差，按先入先出保留最近 31 个，倒序后重算',()=>{
+  const trace=new WireTrace('text','time_ms,temp[C]')
+  let now=0
+  const step=(delta:number)=>trace.append(enc.encode((now+=delta)+',20\n'),0)
+  step(0)
+  step(3)
+  for(let i=0;i<3;i++)step(1)
+  step(0)
+  assert.equal(trace.typicalMs,null)
+  step(1)
+  assert.equal(trace.typicalMs,1)
+  for(let i=0;i<12;i++)step(1)
+  for(let i=0;i<14;i++)step(3)
+  // 窗口为 [3, 16 个 1, 14 个 3]，先淘汰 3，再淘汰 1。
+  step(3)
+  assert.equal(trace.typicalMs,1)
+  step(3)
+  assert.equal(trace.typicalMs,3)
+  step(-1)
+  assert.equal(trace.typicalMs,null)
+  step(100)
+  assert.equal(trace.stats.long,0)
 })
 test('限制同时考虑最近 30 秒与帧数上限，旧帧不会导出',()=>{
   const t=new WireTrace('port','time_ms,t')

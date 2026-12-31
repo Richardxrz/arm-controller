@@ -46,7 +46,8 @@ function milliseconds(us:number){
 function typical(gaps:readonly number[]){
   if(gaps.length<5)return null
   const times=gaps.slice().sort((a,b)=>a-b)
-  return times[Math.floor(times.length/2)]
+  const middle=Math.floor(times.length/2)
+  return times.length%2?times[middle]:(times[middle-1]+times[middle])/2
 }
 export class WireTrace {
   readonly kind:CaptureKind

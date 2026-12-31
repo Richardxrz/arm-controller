@@ -1,10 +1,14 @@
-import {useEffect,useMemo,useRef,useState} from 'react'
+import {useEffect,useMemo,useRef,useState,useSyncExternalStore} from 'react'
+import {hasVisibleText} from '../fileValidation.ts'
+import {onSessionChange,sessionStatus} from '../sessionStatus.ts'
+import {CooperationLaunch} from '../coop/Launch.tsx'
+import {DiagnosticLaunch} from '../io/DiagnosticLaunch.tsx'
 import {Archive,Bookmark,BookmarkPlus,ChevronRight,Download,FileUp,FolderOpen,History,RotateCcw,Trash2,X} from 'lucide-react'
 import {useStateBus,bus} from '../engine.ts'
 import {collection} from '../appearance.ts'
 import {saveProject,isDesktop} from '../bridge.ts'
 import {IconBtn,Switch} from '../ui.tsx'
-import {decodeProject,describe,encodeProject,freshWorkspace,projectLimit,type Project} from '../project.ts'
+import {readProjectFile,describe,encodeProject,freshWorkspace,projectLimit,type Project} from '../project.ts'
 import {handoff} from './handoff.ts'
 import {Recovery} from './Recovery.tsx'
 import {Sheet} from './Sheet.tsx'
@@ -55,6 +59,7 @@ export function ProjectInfo(){
 }
 export function Projects({close,restored,sources,sample}:{sample:boolean;close:()=>void;restored:()=>void;sources:()=>void}){
   const state=useStateBus()
+  const session=useSyncExternalStore(onSessionChange,sessionStatus)
   const status=useHistory()
   const [list,setList]=useState<Snapshot[]>([])
   const [points,setPoints]=useState<SavedPoint[]>([])
@@ -86,7 +91,7 @@ export function Projects({close,restored,sources,sample}:{sample:boolean;close:(
   }
   const openFile=(f:File)=>void run(async()=>{
     if(f.size>projectLimit)throw Error('请选择小于 32 MB 的 Relay 项目文件')
-    const value=decodeProject(await f.text())
+    const value=await readProjectFile(f)
     if(mounted.current)stage({source:f.name,value})
   })
   const download=(project?:Project,legacy=false)=>void run(async()=>{
@@ -117,10 +122,10 @@ export function Projects({close,restored,sources,sample}:{sample:boolean;close:(
       {confirm===id?<><span>删除{kept?'保存点「'+row.name+'」':'本机的这份存档'}？</span>
         <button className="link-action" onClick={cancel}>取消</button>
         <button className="link-action remove-snap" disabled={locked} onClick={()=>void run(async()=>{
-          await removeSnapshot(row.id,kept);announce('已删除选中的'+(kept?'保存点':'本机存档'))
+          await removeSnapshot(row.id,kept,row);announce('已删除选中的'+(kept?'保存点':'本机存档'))
         })}>确认删除</button></>:
         <><button className="project-load" disabled={locked} aria-label={kept?'预览保存点 '+row.name:'预览存档 '+row.id} onClick={()=>void run(async()=>{
-            const value=await readSnapshot(row.id,kept)
+            const value=await readSnapshot(row.id,kept,row)
             if(mounted.current)stage({source:kept?'保存点 · '+row.name:'本机存档 · '+label,value})
           })}>
           <div><strong>{label}</strong><small>{describeRow(row)}</small>
@@ -143,7 +148,7 @@ export function Projects({close,restored,sources,sample}:{sample:boolean;close:(
       {state.record&&<p className="mac-error" role="alert">正在录制，请先停止录制并确认片段已加入回放。</p>}
       {naming?<form className="project-savepoint" id="savepoint-form" onSubmit={e=>{
         e.preventDefault()
-        if(locked||!title.trim())return
+        if(locked||!hasVisibleText(title))return
         void run(async()=>{
           await keepSnapshot(title,naming)
           if(mounted.current){nameFor(null);rename('');announce('已创建保存点 · '+title.trim())}
@@ -159,7 +164,12 @@ export function Projects({close,restored,sources,sample}:{sample:boolean;close:(
         <p>{stamp(now.created)} · {pending.value.look.finish}材质</p>
         <Comparison now={current} next={pending.value}/>
         <p>当前的 {state.captures.length-1} 个片段、输入来源、映射、外观、布局、视角和参数会被替换。未应用的映射和手动角度会清空，录制只用于回放。</p>
-        <p>切换后可以撤回一次。下方操作只针对正在预览的项目。</p>
+        {!!(session.snapshots||session.lanes)&&<aside className="project-session-note" role="note">
+          <strong>切换会清空本页的临时数据</strong>
+          <p>{[session.snapshots?session.snapshots+' 份采集快照':'',session.lanes?session.lanes+' 路联合回放及标记':''].filter(Boolean).join('、')}不随工程保存，撤回工程切换也无法恢复。请先单独导出需要保留的记录。</p>
+          <div>{!!session.snapshots&&<DiagnosticLaunch/>}{!!session.lanes&&<CooperationLaunch/>}</div>
+        </aside>}
+        <p>工程切换可以撤回一次。下方操作只针对正在预览的项目。</p>
         <div className="project-files">
           <button className="link-action" disabled={locked} onClick={()=>download(pending.value)}><Download size={14}/>导出预览副本</button>
           {pointsAvailable&&points.length<keepLimit&&<button className="link-action" disabled={locked} onClick={()=>startName(pending.value)}><BookmarkPlus size={14}/>保留为保存点</button>}
@@ -174,7 +184,7 @@ export function Projects({close,restored,sources,sample}:{sample:boolean;close:(
           <button className="mac-primary" aria-label="导出项目文件" disabled={locked} onClick={()=>download()}>
             <Download size={16}/>导出 .relay</button>
         </div>
-        <p className="sheet-caption">新版工程保存已应用的配置、录制、布局、视角和参数来源。分享前请核对自定义名称和来源说明。外部模型、输入日志与个人方案库不随工程导出。</p>
+        <p className="sheet-caption">新版工程保存已应用的配置、录制、布局、视角和参数来源。分享前请核对自定义名称和来源说明。外部模型、输入快照、联合回放与个人方案库不随工程导出。</p>
         <div className="project-files"><button className="link-action project-evidence" disabled={waiting} onClick={sources}>
           <Bookmark size={14}/>参数来源 · 已标注 {Object.keys(state.evidence).length} / 4 组</button>
           <button className="link-action" disabled={locked} onClick={()=>{cancel();stage(example())}}>预览交接示例<ChevronRight size={14}/></button></div>
@@ -206,14 +216,14 @@ export function Projects({close,restored,sources,sample}:{sample:boolean;close:(
             announce('已在本机存档')
           })}>{status.mode==='saving'?'保存中…':'立即存档'}</button>
         </div>
-        {!list.length&&<p className="project-empty">还没有本机存档</p>}
+        {!list.length&&!status.damagedSnapshots&&<p className="project-empty">还没有本机存档</p>}
         {list.map(rowView)}
       </>}
     </div>
     <footer className="sheet-tools">
       {error?<span role="alert" className="mac-error">{error}</span>:<span role="status" className="project-status">{message||(!pending&&status.mode==='queued'?'等待自动存档…':'')}</span>}
       {naming?<><button className="mac-plain" onClick={stop}>取消</button>
-        <button className="mac-primary" form="savepoint-form" type="submit" disabled={locked||!title.trim()}>保存副本</button></>:pending?<><button className="mac-plain" onClick={cancel}>返回</button>
+        <button className="mac-primary" form="savepoint-form" type="submit" disabled={locked||!hasVisibleText(title)}>保存副本</button></>:pending?<><button className="mac-plain" onClick={cancel}>返回</button>
         <button className="mac-primary" disabled={locked} onClick={replace}>确认切换</button></>:<button className="mac-plain" onClick={close}>完成</button>}
     </footer>
   </Sheet>

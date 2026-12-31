@@ -18,7 +18,7 @@ else:
 
 HERE = Path(__file__).resolve().parent
 SCRIPT = HERE/'build-macos.sh'
-VERSION = '0.24.0'
+VERSION = '0.25.0'
 
 
 def put(root, name, data=b'fixture'):
@@ -69,7 +69,8 @@ def probe(path, arch):
 def reports(path, observations=6):
     m.store(path/'relay-qa.json',{'backend':'Qt C++ v'+VERSION,'renderer':'test','issue':[],'status':'60 Hz'})
     m.store(path/'project-qa.json',{'ok':True,'frames':5,'recordingFrames':5,'inputCsv':True,'controllerCsv':True,
-                                     'savedPoint':True,'observationPoints':observations})
+                                     'savedPoint':True,'observationPoints':observations,
+                                     'cooperation':dict(sources=4,points=48,marks=25)})
     m.store(path/'cad-qa.json',{'model':'bracket.step','triangles':'264'})
     m.store(path/'loads-qa.json',{'ok':True,'csv':True,'profile':True})
 
@@ -165,6 +166,10 @@ class MacTests(unittest.TestCase):
         self.assertTrue(Path(env['HOME']).is_relative_to(self.folder))
         reports(self.folder)
         self.assertEqual(m.qa_results(self.folder,VERSION)['reports'],4)
+        project = self.folder/'project-qa.json'
+        m.store(project,{**m.read(project), 'cooperation':dict(sources=4,points=48,marks=0)})
+        with self.assertRaisesRegex(ValueError,'联合回放'):
+            m.qa_results(self.folder,VERSION)
         reports(self.folder,5)
         with self.assertRaisesRegex(ValueError,'合成快照'):
             m.qa_results(self.folder,VERSION)

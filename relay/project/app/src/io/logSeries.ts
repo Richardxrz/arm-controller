@@ -1,6 +1,6 @@
 import type {LogPoint} from './logCsv.ts'
 
-export type QualityFlag = '重复时刻' | '时间倒序' | '长间隔'
+export type QualityFlag = '重复时刻' | '时间倒序' | '长间隔' | '来源切点'
 export const formatLogNumber = (n: number) => String(Number(n.toPrecision(6)))
 
 // All decisions about order and continuity use one channel in file order.
@@ -24,10 +24,11 @@ export function inspectSeries(points: readonly (LogPoint & {cut?:boolean})[]) {
     high = Math.max(high, value)
     if (seen.has(time)) { duplicates++; mark(i, '重复时刻') }
     seen.add(time)
+    if (points[i].cut) mark(i, '来源切点')
     if (!i) return
     const delta = time - points[i-1].time
     if (delta < 0) { reversals++; mark(i, '时间倒序') }
-    if (delta > 0) positive.push(delta)
+    if (delta > 0 && !points[i].cut) positive.push(delta)
   })
   positive.sort((a, b) => a - b)
   const middle = positive.length >> 1

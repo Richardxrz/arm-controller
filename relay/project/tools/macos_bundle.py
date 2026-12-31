@@ -19,7 +19,7 @@ import xml.etree.ElementTree as ET
 PROJECT = Path(__file__).resolve().parents[1]
 ARCHES = ('arm64', 'x86_64')
 TESTS = {'load_test', 'input_csv_test', 'controller_csv_test', 'signal_test', 'mass_test',
-         'exchange_test', 'source_file_test', 'port_observer_test'}
+         'exchange_test', 'source_file_test', 'cooperation_test', 'port_observer_test'}
 NOTICES = (
     '说明.md', 'frontend/Third-party.txt', 'frontend/fflate-LICENSE.txt',
     'frontend/license.occt-import-js.txt', 'frontend/license.occt.txt',
@@ -251,7 +251,9 @@ def qa_results(folder, version):
     require(all(project.get(k) is True for k in ('ok','inputCsv','controllerCsv','savedPoint'))
             and project.get('observationPoints') == 6 and project['frames'] == project['recordingFrames'] >= 2,
             '临时工程或合成快照检查失败')
-    return {'reports':4, 'observations':project['observationPoints'], 'renderer':state['renderer']}
+    require(project.get('cooperation') == dict(sources=4, points=48, marks=25), '联合回放的四路交接结果不符')
+    return {'reports':4, 'observations':project['observationPoints'], 'renderer':state['renderer'],
+            'cooperation':project['cooperation']}
 
 
 def isolated_env(directory, build=False):

@@ -3,7 +3,7 @@ import {ChevronDown,ChevronLeft,ChevronRight,Download,LineChart,MoveRight,Trash2
 import {saveControllerCsv} from '../bridge.ts'
 import type {Reading,WireTrace} from './records.ts'
 import {SourcePin} from '../io/SourcePin.tsx'
-import {wireSource} from '../io/sourceData.ts'
+import {wireLog,wireSource,type ObservationLog} from '../io/sourceData.ts'
 
 const round=(x:number)=>Number.isInteger(x)?String(x):String(+x.toFixed(3))
 const num=(x:number)=>x.toLocaleString('zh-CN')
@@ -33,7 +33,7 @@ function curve(rows:Reading[],column:number){
   return {points,parts:parts.join(''),wash:wash.join(''),lo:compact(lo),hi:compact(hi)}
 }
 
-type Props={trace:WireTrace;live:boolean;onLog:(file:File)=>void;clear:()=>void;warn:(v:string)=>void}
+type Props={trace:WireTrace;live:boolean;onLog:(log:ObservationLog)=>void;clear:()=>void;warn:(v:string)=>void}
 export function TracePreview({trace,live,onLog,clear,warn}:Props){
   const gradient='wire'+useId().replace(/[^a-z0-9]/gi,'')
   const [channel,select]=useState(0)
@@ -51,9 +51,8 @@ export function TracePreview({trace,live,onLog,clear,warn}:Props){
   const errors=stats.duplicates+stats.backward+stats.long
   function send(log:boolean){
     try{
-      const csv=trace.csv()
-      if(log)onLog(new File([csv],'控制器-'+trace.kind+'.csv',{type:'text/csv'}))
-      else saveControllerCsv(csv)
+      if(log)onLog(wireLog(trace))
+      else saveControllerCsv(trace.csv())
     }catch(e){warn((e as Error).message)}
   }
   return <>

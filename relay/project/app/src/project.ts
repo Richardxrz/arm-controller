@@ -6,6 +6,7 @@ import {exportProfile,importProfile,type Settings} from './loadRig.ts'
 import {defaultLayout,parseLayout,type WorkbenchLayout} from './layout.ts'
 import {parseEvidence,parseViewpoint,type EvidenceMap,type Viewpoint} from './workspaceState.ts'
 import {maxRevisions,revisionBudget,reasons,type Trace,type Revision} from './captureContext.ts'
+import {hasVisibleText,parseFileJson,readUtf8File} from './fileValidation.ts'
 
 export type Recording={name:string;date:string;frames:Frame[];trace?:Trace}
 export type Workspace={layout:WorkbenchLayout;viewpoint:Viewpoint|null;evidence:EvidenceMap}
@@ -23,7 +24,7 @@ function object(x:unknown):x is Record<string,unknown>{
   return !!x&&typeof x==='object'&&!Array.isArray(x)
 }
 function label(x:unknown,max:number){
-  check(typeof x==='string'&&x.trim()&&x.length<=max&&!/[\u0000-\u001f\u007f\u202a-\u202e\u2066-\u2069]/.test(x),'项目中包含无效的名称或日期')
+  check(typeof x==='string'&&x.length<=max&&hasVisibleText(x)&&!/[\u0000-\u001f\u007f\u202a-\u202e\u2066-\u2069]/.test(x),'项目中包含无效的名称或日期')
   return x
 }
 function cleanLook(input:unknown):Look{
@@ -100,10 +101,16 @@ function time(value:unknown){
 function limit(text:string){
   check(text.length<=projectLimit&&(text.length<=projectLimit/3||new TextEncoder().encode(text).length<=projectLimit),'项目文件不能超过 32 MB')
 }
+export async function readProjectFile(file:Blob):Promise<Project>{
+  return unpackProject(await readUtf8File(file,projectLimit,'项目文件不能超过 32 MB'))
+}
 export function decodeProject(text:string):Project{
   limit(text)
-  let data:unknown
-  try{data=JSON.parse(text.replace(/^\uFEFF/,''))}catch{throw Error('文件不完整或不是 Relay 项目')}
+  return unpackProject(text)
+}
+// 文件入口已按原字节限量。共用正文校验时不再将大文件编码成另一份 UTF-8。
+function unpackProject(text:string):Project{
+  const data=parseFileJson(text,'文件不完整或不是 Relay 项目')
   check(object(data)&&data.format==='relay-project'&&(data.version===1||data.version===2),'请选择兼容的 Relay 项目文件（.relay）')
   const required=data.version===2?[...fields,'workspace']:fields
   check(Object.keys(data).length===required.length&&required.every(key=>Object.hasOwn(data,key)),'项目字段缺失或版本不匹配')
@@ -209,10 +216,15 @@ export function encodeRecording(clip:Recording){
   limitRecording(data)
   return data
 }
+export async function readRecordingFile(file:Blob):Promise<Recording>{
+  return unpackRecording(await readUtf8File(file,recordingLimit,'完整片段不能超过 5 MB'))
+}
 export function decodeRecording(value:string):Recording{
   limitRecording(value)
-  let row:unknown
-  try{row=JSON.parse(value.replace(/^\uFEFF/,''))}catch{throw Error('无法读取完整片段，请检查文件是否完整')}
+  return unpackRecording(value)
+}
+function unpackRecording(value:string):Recording{
+  const row=parseFileJson(value,'无法读取完整片段，请检查文件是否完整')
   check(object(row)&&Object.keys(row).length===3&&row.format==='relay-recording'&&row.version===1,'请选择兼容的 .relayclip 片段')
   return decodeClip(row.clip,true)
 }
