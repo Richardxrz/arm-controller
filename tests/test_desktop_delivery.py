@@ -12,12 +12,14 @@ import tempfile
 import unittest
 
 from relay.lab.stage_macos import package
+from relay.project.tools.macos_bundle import TESTS as MAC_TESTS
 
 BASE = Path(__file__).resolve().parents[1]
 LAB = BASE / "relay/lab"
 VIDEO = dict(width=960, height=540, bars=6, cameraHidden=True, recordDisabled=True)
 BAD_VIDEO = (None, dict(width=640), dict(height=480), dict(bars=5), dict(cameraHidden=False),
              dict(recordDisabled=False), dict(cameraHidden=1), dict(bars="6"))
+BAD_COUNTS = (None, 0, 2, 4, True, "3", 3.0, [3])
 
 
 class DistributionTest(unittest.TestCase):
@@ -31,19 +33,20 @@ class DistributionTest(unittest.TestCase):
         self.log.mkdir(parents=True)
         self.output = self.root / "download"
         self.arch = "arm64"
-        self.version = "0.26.0"
-        self.name = "Relay-0.26.0-macOS-arm64.dmg"
+        self.version = "0.27.0"
+        self.name = "Relay-0.27.0-macOS-arm64.dmg"
         (self.artifacts / self.name).write_bytes(b"synthetic")
         (self.artifacts / "private.txt").write_bytes(b"unlisted")
         self.proof = dict(complete=True, arch=self.arch, version=self.version, signing="ad-hoc",
                           signatureVerified=True, notarized=False, serialPort=True,
                           dmgCheck="hdiutil verify", zipVerified=True, profile=dict(qt="6.10.3",arch=self.arch),
-                          ctest=list(range(9)), verify=dict(reports=4, observations=6, graphics="software", renderer="cpu",
-                                                          cooperation=dict(sources=4,points=48,marks=25), videoPreview=VIDEO),
+                          ctest=sorted(MAC_TESTS), verify=dict(reports=4, observations=6, graphics="software", renderer="cpu",
+                                                              cooperation=dict(sources=4,points=48,marks=25),
+                                                              videoPreview=VIDEO, extensionCards=3),
                           sha256={self.name:sha256(b"synthetic").hexdigest()}, systemPath="unlisted")
         self.platform = dict(platform="macos",architecture="arm64",appVersion=self.version,qtVersion="6.10.3",serialPort=True)
         self.checked = dict(ok=True, platformChecked=True, platformInfo=self.platform,
-                            cooperation=dict(sources=4,points=48,marks=25), videoPreview=VIDEO)
+                            cooperation=dict(sources=4,points=48,marks=25), videoPreview=VIDEO, extensionCards=3)
         self.revision = "c" * 40
 
     def stage(self):
@@ -98,8 +101,28 @@ class DistributionTest(unittest.TestCase):
                 self.assertFalse(self.output.exists())
                 record["videoPreview"] = VIDEO
 
+    def test_mac_requires_card_test_and_both_export_counts(self):
+        tests = self.proof["ctest"]
+        self.assertIn("extension_manifest_test", tests)
+        replaced = [name for name in tests if name != "extension_manifest_test"] + ["stub_test"]
+        for invalid in (replaced, tests[:9], tests + ["extension_manifest_test"]):
+            self.proof["ctest"] = invalid
+            with self.subTest(tests=invalid), self.assertRaisesRegex(ValueError, "卡片模板解析"):
+                self.stage()
+        self.proof["ctest"] = tests
+        for label, record in (("receipt", self.proof["verify"]), ("native", self.checked)):
+            for bad in BAD_COUNTS:
+                if bad is None:
+                    del record["extensionCards"]
+                else:
+                    record["extensionCards"] = bad
+                with self.subTest(label=label, bad=bad), self.assertRaisesRegex(ValueError, "卡片模板导出"):
+                    self.stage()
+                self.assertFalse(self.output.exists())
+                record["extensionCards"] = 3
+
     @unittest.skipUnless(os.name == "nt" and shutil.which("pwsh"), "需要 Windows 和 PowerShell 7")
-    def test_windows_reports_require_video_preview(self):
+    def test_windows_reports_require_video_and_environment_cards(self):
         # 仅取便携脚本的报告读取函数，绝不执行解压、启动程序等顶层操作。
         root = self.root / "synthetic"
         project = dict(self.checked, platformInfo=dict(self.platform, platform="windows", architecture="x86_64"),
@@ -110,13 +133,19 @@ class DistributionTest(unittest.TestCase):
                        cad=dict(model="bracket.step", triangles="264", size="80"),
                        loads=dict(ok=True, csv=True, profile=True, status="ready", joint="IM6014",
                                   nm=list(range(6)), columns=6, cells=6), project=project)
-        for i, bad in enumerate(({}, *BAD_VIDEO)):
+        cases = [("ok", project)]
+        for kind, key, values in (("video", "videoPreview", BAD_VIDEO), ("cards", "extensionCards", BAD_COUNTS)):
+            for bad in values:
+                row = project.copy()
+                if bad is None:
+                    del row[key]
+                else:
+                    row[key] = {**VIDEO, **bad} if kind == "video" else bad
+                cases.append((kind, row))
+        for i, (_, row) in enumerate(cases):
             folder = root / str(i)
             folder.mkdir(parents=True)
-            if bad is None:
-                del project["videoPreview"]
-            else:
-                project["videoPreview"] = {**VIDEO, **bad}
+            reports["project"] = row
             for name, report in reports.items():
                 (folder / f"{name}-qa.json").write_text(json.dumps(report), encoding="utf8")
         script = r"""
@@ -134,8 +163,9 @@ foreach ($dir in Get-ChildItem -Directory) {
         $null = Test-RelayReports $dir.FullName $env:RELAY_TEST_VERSION '6.10.3'
         "ok $($dir.Name)"
     } catch {
-        if ($_.Exception.Message -notlike '*合成视频*') { throw }
-        "rejected $($dir.Name)"
+        if ($_.Exception.Message -like '*合成视频*') { "video $($dir.Name)" }
+        elseif ($_.Exception.Message -like '*环境卡片*') { "cards $($dir.Name)" }
+        else { throw }
     }
 }
 """
@@ -144,10 +174,10 @@ foreach ($dir in Get-ChildItem -Directory) {
                                                    RELAY_TEST_VERSION=self.version),
                                 capture_output=True, encoding="utf8", timeout=20)
         self.assertEqual(result.returncode, 0, result.stderr)
-        self.assertCountEqual(result.stdout.splitlines(), ["ok 0", *(f"rejected {i+1}" for i in range(len(BAD_VIDEO)))])
+        self.assertCountEqual(result.stdout.splitlines(), [f"{kind} {i}" for i,(kind,_) in enumerate(cases)])
 
     def test_invalid_sources(self):
-        for key, bad in [("revision","refs/heads/main"),("arch","../"),("version","0.26.0/../../")]:
+        for key, bad in [("revision","refs/heads/main"),("arch","../"),("version","0.27.0/../../")]:
             old=getattr(self,key)
             setattr(self,key,bad)
             with self.subTest(key=key), self.assertRaises(ValueError):

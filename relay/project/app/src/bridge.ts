@@ -15,6 +15,7 @@ type Native = {
   saveProject:(text:string)=>void
   saveRecording:(text:string)=>void
   saveObservation?:(text:string)=>void
+  saveExtension?:(text:string)=>void
   saveCooperation?:(text:string)=>void
   saveMapping:(text:string)=>void
   saveCsv:(csv:string)=>void
@@ -75,7 +76,7 @@ export function startBridge(ingest:(t:number,raw:number[])=>boolean, state:(s:st
         native.stream.connect(batch=>{
           if(ingestPacket(batch,ingest,invalid,malformed))receive()
         })
-        native.saved.connect(msg=>result(msg,!['CSV 已导出','负载参数已导出','项目已导出','片段已导出','映射已导出','诊断快照已导出','联合回放已导出'].includes(msg)))
+        native.saved.connect(msg=>result(msg,!['CSV 已导出','负载参数已导出','项目已导出','片段已导出','映射已导出','诊断快照已导出','联合回放已导出','卡片模板已导出'].includes(msg)))
         native.begin()
         state('Qt 6 · C++')
       })
@@ -135,6 +136,16 @@ export function saveObservation(text:string){
   }
   download(text,'Relay-IO-','relayio')
 }
+export function saveExtension(text:string){
+  if(typeof text!=='string'||!text.length||text.length>16384||new TextEncoder().encode(text).length>16384)
+    throw Error('卡片模板为空或超过 16 KiB。')
+  if(isDesktop){
+    if(typeof native?.saveExtension!=='function')throw Error('桌面端未就绪，暂时无法导出卡片模板。')
+    native.saveExtension(text)
+    return
+  }
+  download(text,'Relay-Cards-','relayext')
+}
 export function saveCooperation(text:string){
   if(!isDesktop||typeof native?.saveCooperation!=='function')
     throw Error('桌面端未就绪，请使用支持联合回放的版本。')
@@ -153,7 +164,7 @@ export function saveRecording(text:string){
   }
   download(text,'Relay-Clip-','relayclip')
 }
-function download(text:string,prefix:string,ext:'csv'|'json'|'relay'|'relayclip'|'relayio'){
+function download(text:string,prefix:string,ext:'csv'|'json'|'relay'|'relayclip'|'relayio'|'relayext'){
   const url=URL.createObjectURL(new Blob([text],{type:ext==='csv'?'text/csv;charset=utf-8;':'application/json'}))
   const link=document.createElement('a')
   link.href=url; link.download=prefix+new Date().toISOString().replace(/[:.]/g,'-')+'.'+ext

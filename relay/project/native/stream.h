@@ -23,6 +23,7 @@
 #include "exchange.hpp"
 #include "source_file.hpp"
 #include "cooperation.hpp"
+#include "extension_manifest.hpp"
 
 class Source final: public QObject {
     Q_OBJECT
@@ -186,6 +187,17 @@ public slots:
             emit saved(tr("诊断快照已导出"));return;
         }
         saveAs(bytes,tr("导出诊断快照"),QStringLiteral("relayio"),QStringLiteral("Relay-IO-"),tr("诊断快照已导出"));
+    }
+    void saveExtension(const QString &text){
+        if(saving_)return;
+        const bool bad=text.size()>relay::extension::maxBytes||!text.isValidUtf16();
+        const auto bytes=bad?QByteArray{}:text.toUtf8();
+        const auto count=relay::extension::inspect(bytes);
+        const bool verify=QCoreApplication::arguments().contains("--verify");
+        if(verify)qApp->setProperty("extensionCards",count.value_or(0));
+        if(!count){emit saved(tr("卡片模板格式或编码无效，未导出"));return;}
+        if(verify){emit saved(tr("卡片模板已导出"));return;}
+        saveAs(bytes,tr("导出卡片模板"),QStringLiteral("relayext"),QStringLiteral("Relay-Cards-"),tr("卡片模板已导出"));
     }
     void saveCooperation(const QString &text){
         if(saving_)return;

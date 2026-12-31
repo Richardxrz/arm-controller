@@ -19,7 +19,7 @@ import xml.etree.ElementTree as ET
 PROJECT = Path(__file__).resolve().parents[1]
 ARCHES = ('arm64', 'x86_64')
 TESTS = {'load_test', 'input_csv_test', 'controller_csv_test', 'signal_test', 'mass_test',
-         'exchange_test', 'source_file_test', 'cooperation_test', 'port_observer_test'}
+         'exchange_test', 'source_file_test', 'cooperation_test', 'extension_manifest_test', 'port_observer_test'}
 NOTICES = (
     '说明.md', 'frontend/Third-party.txt', 'frontend/fflate-LICENSE.txt',
     'frontend/license.occt-import-js.txt', 'frontend/license.occt.txt',
@@ -256,8 +256,10 @@ def qa_results(folder, version):
     expected = dict(width=960, height=540, bars=6, cameraHidden=True, recordDisabled=True)
     require(video == expected and all(type(video[k]) is type(v) for k, v in expected.items()),
             '合成视频画面或桌面限制不符')
+    require(type(project.get('extensionCards')) is int and project['extensionCards'] == 3,
+            '原生端未通过三张环境卡片的模板导出检查')
     return {'reports':4, 'observations':project['observationPoints'], 'renderer':state['renderer'],
-            'cooperation':project['cooperation'], 'videoPreview':video}
+            'cooperation':project['cooperation'], 'videoPreview':video, 'extensionCards':project['extensionCards']}
 
 
 def isolated_env(directory, build=False):

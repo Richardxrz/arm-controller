@@ -20,6 +20,7 @@
 #include <QStandardPaths>
 #include <QJsonDocument>
 #include <QJsonObject>
+#include <QVariant>
 #include <QCloseEvent>
 #include <QMessageBox>
 #include "stream.h"
@@ -81,7 +82,7 @@ protected:
         view->page()->runJavaScript(QStringLiteral("document.documentElement.dataset.hasRecordings==='yes'||document.documentElement.dataset.hasTemporaryData==='yes'"),[self](const QVariant &pending){
             if(!self||self->closing_)return;
             if(pending.toBool() && QMessageBox::question(self,QStringLiteral("结束本次会话"),
-                    QStringLiteral("未保存的录制和临时记录可能丢失。录制可随工程导出，采集快照和联合回放需单独导出。确定关闭 Relay 吗？"),
+                    QStringLiteral("未保存的录制和临时记录可能丢失。录制可随工程导出，采集快照、联合回放和卡片模板需单独导出。确定关闭 Relay 吗？"),
                     QMessageBox::Yes|QMessageBox::No,QMessageBox::No)!=QMessageBox::Yes)return;
             self->closing_=true;
             self->close();
@@ -141,10 +142,14 @@ static void projectResult(QPointer<Workbench> window,int attempts){
             const auto video=checked.value("videoPreview").toObject();
             const bool videoOk=video==QJsonObject{{"width",960},{"height",540},{"bars",6},
                 {"cameraHidden",true},{"recordDisabled",true}};
+            // 只认本轮原生保存端解析到的卡片数。未收到异步回调与收到拒绝结果（0）分开处理。
+            const auto savedCards=qApp->property("extensionCards");
+            const int extensionCards=savedCards.typeId()==QMetaType::Int?savedCards.toInt():0;
             qApp->setProperty("verifyLast",QJsonObject{{"state",state},{"bytes",bytes},{"inputCsv",input},
                 {"controllerCsv",controller},{"mappingBytes",mapping},{"recordingFrames",recorded},{"observationPoints",observation},
-                {"cooperation",joint},{"videoPreview",video}});
-            if(attempts>0&&(state=="pending"||(state=="ready"&&(!bytes||!input||!controller||!mapping||!recorded||!observation||!cooperation)))){
+                {"cooperation",joint},{"videoPreview",video},{"extensionCards",extensionCards}});
+            if(attempts>0&&(state=="pending"||(state=="ready"&&
+                (!bytes||!input||!controller||!mapping||!recorded||!observation||!cooperation||!savedCards.isValid())))){
                 QTimer::singleShot(120,window.data(),[window,attempts]{projectResult(window,attempts-1);});
                 return;
             }
@@ -157,21 +162,24 @@ static void projectResult(QPointer<Workbench> window,int attempts){
                 expected.value("appVersion").toString()==QStringLiteral(RELAY_VERSION) &&
                 expected.value("qtVersion").toString()==QString::fromLatin1(qVersion());
             // 上一步录制了一段，内置演示不应写进项目。
-            const bool ok=state=="ready"&&bytes>0&&clips==1&&frames>=2&&input&&controller&&mapping>0&&recorded==frames&&observation==6&&platformOk&&cooperation&&videoOk;
+            const bool ok=state=="ready"&&bytes>0&&clips==1&&frames>=2&&input&&controller&&mapping>0&&
+                recorded==frames&&observation==6&&platformOk&&cooperation&&videoOk&&extensionCards==3;
             const QJsonObject result{{"status",state},{"bytes",bytes},{"clips",clips},{"frames",frames},{"savedPoint",state=="ready"},
                 {"inputCsv",input},{"controllerCsv",controller},{"mappingBytes",mapping},{"recordingFrames",recorded},
-                {"observationPoints",observation},{"cooperation",joint},{"videoPreview",video},
+                {"observationPoints",observation},{"cooperation",joint},{"videoPreview",video},{"extensionCards",extensionCards},
                 {"platformChecked",platformOk},{"platformInfo",platformOk?expected:QJsonObject{}},{"ok",ok}};
             const auto report=QJsonDocument(result).toJson();
             QFile dump(QStringLiteral("project-qa.json"));
             const bool written=dump.open(QIODevice::WriteOnly)&&dump.write(report)==report.size();
             if(ok&&written)QCoreApplication::exit(0);
             else verifyFailure(10,!written?"project-report":!platformOk&&state=="ready"?"versions-platform-mismatch":
-                !cooperation&&state=="ready"?"cooperation-export-mismatch":!videoOk&&state=="ready"?"video-preview-mismatch":state);
+                !cooperation&&state=="ready"?"cooperation-export-mismatch":!videoOk&&state=="ready"?"video-preview-mismatch":
+                extensionCards!=3&&state=="ready"?"extension-export-mismatch":state);
         });
 }
 static void checkProject(Workbench &window){
     verifyStage("project");
+    qApp->setProperty("extensionCards",QVariant{});
     window.view->page()->runJavaScript(QStringLiteral(R"JS(
         (() => {
           const pause=()=>new Promise(resolve=>setTimeout(resolve,60))
@@ -263,6 +271,29 @@ static void checkProject(Workbench &window){
               if(requested)throw Error('video-unexpected-access')
               document.body.dataset.checkedVideo=JSON.stringify({width,height,bars,cameraHidden,recordDisabled})
             }finally{for(const reset of restore.reverse())reset()}
+          }
+          const checkExtensions=async()=>{
+            const launch=await waitFor(()=>document.querySelector('.device-page button[data-cmd="extensions"]:enabled'),'extension-button')
+            launch.click()
+            const board=await waitFor(()=>document.querySelector(
+              'dialog[data-panel="extensions"][open] [data-extension-view="view"] [data-ex-source="demo"]'),'extension-board',60)
+            const panel=board.closest('dialog'),cards=board.querySelectorAll('[data-ex-card]')
+            if(!panel.querySelector('[data-ex-preset="0"][aria-pressed="true"]')||cards.length!==3)
+              throw Error('extension-preset')
+            const expected=[['temperature','24.75'],['humidity','58.8'],['illuminance','400']]
+            cards.forEach((card,i)=>{
+              const value=card.querySelector('[data-ex-value="'+i+'"]')?.textContent.trim()
+              if(card.dataset.quantity!==expected[i][0]||card.dataset.stat!=='last'||value!==expected[i][1]||
+                !/(?:^|\D)195\s*条/.test(card.querySelector('.ex-foot')?.textContent||''))
+                throw Error('extension-reading-'+i)
+            })
+            const save=await waitFor(()=>panel.querySelector('[data-cmd="extension-export"]:enabled'),'extension-export')
+            save.click()
+            await pause()
+            if(panel.querySelector('.ex-footer [role="alert"]'))throw Error('extension-export-failed')
+            const close=await waitFor(()=>panel.querySelector('[data-cmd="extension-close"]:enabled'),'extension-close')
+            close.click()
+            await waitFor(()=>closed()&&!panel.isConnected,'extension-open')
           }
           const verify=async()=>{
             document.querySelector('dialog.load-dialog [aria-label="关闭负载分析"]')?.click()
@@ -357,6 +388,7 @@ static void checkProject(Workbench &window){
               document.querySelector('.input-lab [aria-label="关闭输入观察"]').click()
               await waitFor(closed,'inputs-open')
               await checkVideo()
+              await checkExtensions()
             }finally{delete navigator.getGamepads}
           }
           verify().then(()=>document.body.dataset.projectCheck='ready')

@@ -1,4 +1,4 @@
-import ObservationWorker from './observation.worker.ts?worker&inline'
+import workerCode from 'virtual:relay-observation-source'
 import {checkObservationSize,processObservation,type ObservationRequest,type ObservationReply} from './observation.worker.ts'
 import type {SourceSnapshot} from './sourceData.ts'
 import {sourceFileLimits} from './sourceFile.ts'
@@ -11,7 +11,9 @@ const failed=()=>new Error('无法处理快照，请重新选择后再试。')
 function run(request:ObservationRequest,signal:AbortSignal):Promise<ObservationReply>{
   return new Promise((resolve,reject)=>{
     let worker:Worker|undefined,timer:ReturnType<typeof setTimeout>|undefined,done=false
+    let address=''
     function release(){
+      if(address){URL.revokeObjectURL(address);address=''}
       if(!worker)return
       worker.removeEventListener('message',receive)
       worker.removeEventListener('error',blocked)
@@ -48,7 +50,11 @@ function run(request:ObservationRequest,signal:AbortSignal):Promise<ObservationR
     }
     if(signal.aborted)return abort()
     signal.addEventListener('abort',abort,{once:true})
-    try{worker=new ObservationWorker({name:'relayio'})}
+    try{
+      const script=new Blob([workerCode],{type:'text/javascript;charset=utf-8'})
+      address=URL.createObjectURL(script)
+      worker=new Worker(address,{name:'relayio'})
+    }
     catch{fallback();return}
     worker.addEventListener('message',receive)
     worker.addEventListener('error',blocked)

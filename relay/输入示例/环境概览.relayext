@@ -1,0 +1,28 @@
+{
+  "format": "relay-extension",
+  "schema": 1,
+  "name": "环境概览",
+  "cards": [
+    {
+      "title": "温度",
+      "quantity": "temperature",
+      "display": "line",
+      "stat": "last",
+      "tint": "teal"
+    },
+    {
+      "title": "相对湿度",
+      "quantity": "humidity",
+      "display": "line",
+      "stat": "last",
+      "tint": "blue"
+    },
+    {
+      "title": "光照",
+      "quantity": "illuminance",
+      "display": "line",
+      "stat": "last",
+      "tint": "amber"
+    }
+  ]
+}

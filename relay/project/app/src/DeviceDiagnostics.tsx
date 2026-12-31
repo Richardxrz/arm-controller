@@ -1,3 +1,4 @@
+import {ExtensionLaunch} from './extensions/ExtensionLaunch.tsx'
 import {VideoLaunch} from './media/VideoLaunch.tsx'
 import {DiagnosticLaunch} from './io/DiagnosticLaunch.tsx'
 import {useEffect, useReducer, useState, useSyncExternalStore} from 'react'
@@ -30,6 +31,7 @@ function SessionSummary({session,open}: {session: Snapshot['session'];open:()=>v
       <div><dt>时间戳跳过</dt><dd>{session.missing} 帧</dd></div>
       <div><dt>重复或倒序</dt><dd>{session.repeat} 帧</dd></div>
     </dl>
+    <ExtensionLaunch className="secondary"/>
     <VideoLaunch className="secondary"/>
     <DiagnosticLaunch className="secondary"/>
     <button type="button" className="secondary source-launch" onClick={open} aria-label="来源与历史">

@@ -1,4 +1,5 @@
 import test from 'node:test'
+import {resolveObjectURL} from 'node:buffer'
 import assert from 'node:assert/strict'
 import {getEventListeners} from 'node:events'
 import {setImmediate as tick} from 'node:timers/promises'
@@ -6,15 +7,15 @@ import {registerHooks} from 'node:module'
 import {processObservation,type ObservationRequest,type ObservationReply} from '../src/io/observation.worker.ts'
 import {decodeSourceFile,sourceFileLimits} from '../src/io/sourceFile.ts'
 
-// Node 不处理 Vite 查询参数。仅替换内联构造器，消息处理仍走产品中的校验器。
+// Node 不处理构建期虚拟模块。只替换 Worker 内容，消息处理仍走产品中的校验器。
 const hook=registerHooks({
   resolve(specifier,context,next){
-    if(specifier==='./observation.worker.ts?worker&inline')return {url:'relay:observation-test',shortCircuit:true}
+    if(specifier==='virtual:relay-observation-source')return {url:'relay:observation-test',shortCircuit:true}
     return next(specifier,context)
   },
   load(url,context,next){
     if(url==='relay:observation-test')return {shortCircuit:true,format:'module',
-      source:'export default class { constructor(){return new globalThis.Worker()} }'}
+      source:'export default "/* synthetic test */"' }
     return next(url,context)
   }
 })
@@ -24,12 +25,16 @@ const text='{"format":"relayio","version":1,"kind":"log","origin":"demo","channe
 const snapshot=decodeSourceFile(text)
 const file=(body:BlobPart=text,name='private.relayio')=>new File([body],name)
 const workers:LocalWorker[]=[]
+const addresses:string[]=[]
 let mode:'manual'|'blocked'|'throw'='manual'
 class LocalWorker extends EventTarget{
   request?:ObservationRequest
   stopped=0
-  constructor(){
+  address:string
+  constructor(address:string){
     super()
+    this.address=address
+    addresses.push(address)
     if(mode==='blocked')throw new DOMException('Worker unavailable','SecurityError')
     workers.push(this)
   }
@@ -45,11 +50,13 @@ const original=Object.getOwnPropertyDescriptor(globalThis,'Worker')
 test.beforeEach(()=>{
   mode='manual'
   workers.length=0
+  addresses.length=0
   Object.defineProperty(globalThis,'Worker',{value:LocalWorker,configurable:true})
 })
 test.afterEach(()=>{
   if(original)Object.defineProperty(globalThis,'Worker',original)
   else Reflect.deleteProperty(globalThis,'Worker')
+  for(const address of addresses)assert.equal(resolveObjectURL(address),undefined,'临时脚本未释放')
 })
 function released(worker:LocalWorker,signal:AbortSignal){
   assert.equal(worker.stopped,1)
@@ -202,4 +209,34 @@ test('离线文件读失败或截断时不发送任何 Worker 消息，也不会
   }
   const result=await processObservation({kind:'import',bytes:new ArrayBuffer(0)})
   assert.equal(result.kind,'error')
+})
+
+test('同页并发导出，取消尚未开始的解析器不影响另一任务的临时脚本',async()=>{
+  const a=new AbortController(),b=new AbortController()
+  const first=prepareExport(snapshot,a.signal)
+  const second=prepareExport(snapshot,b.signal)
+  assert.equal(addresses.length,2)
+  assert.notEqual(addresses[0],addresses[1])
+  for(const key of addresses){
+    const code=resolveObjectURL(key)
+    assert.equal(code?.type,'text/javascript;charset=utf-8')
+    assert.equal(await code?.text(),'/* synthetic test */')
+  }
+  a.abort()
+  await assert.rejects(first,{name:'AbortError'})
+  assert.equal(resolveObjectURL(addresses[0]),undefined)
+  assert.ok(resolveObjectURL(addresses[1]))
+  await workers[1].process()
+  assert.equal(await second,text)
+  assert.equal(resolveObjectURL(addresses[1]),undefined)
+  released(workers[0],a.signal)
+  released(workers[1],b.signal)
+})
+
+test('Worker 构造异常时，降级计算前也已释放脚本地址',async()=>{
+  mode='blocked'
+  const job=prepareExport(snapshot,new AbortController().signal)
+  assert.equal(addresses.length,1)
+  assert.equal(resolveObjectURL(addresses[0]),undefined)
+  assert.equal(await job,text)
 })

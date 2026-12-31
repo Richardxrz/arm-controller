@@ -228,6 +228,10 @@ function Test-RelayReports([string]$Proof, [string]$Version, [string]$QtVersion)
             throw 'project-qa.json 的合成视频画面或桌面限制不符。'
         }
     }
+    if ($project.PSObject.Properties.Name -cnotcontains 'extensionCards' -or
+        !(3L).Equals($project.extensionCards)) {
+        throw 'project-qa.json 缺少原生端核验的三张环境卡片。'
+    }
     return $project
 }
 
@@ -303,6 +307,7 @@ $receipt = [ordered]@{
     observationPoints = $project.observationPoints
     cooperation = $project.cooperation
     videoPreview = $project.videoPreview
+    extensionCards = $project.extensionCards
     frames = $project.frames
     reports = @('relay-qa.json','cad-qa.json','loads-qa.json','project-qa.json')
 }

@@ -18,7 +18,7 @@ else:
 
 HERE = Path(__file__).resolve().parent
 SCRIPT = HERE/'build-macos.sh'
-VERSION = '0.26.0'
+VERSION = '0.27.0'
 VIDEO = dict(width=960, height=540, bars=6, cameraHidden=True, recordDisabled=True)
 
 
@@ -71,7 +71,8 @@ def reports(path, observations=6):
     m.store(path/'relay-qa.json',{'backend':'Qt C++ v'+VERSION,'renderer':'test','issue':[],'status':'60 Hz'})
     m.store(path/'project-qa.json',{'ok':True,'frames':5,'recordingFrames':5,'inputCsv':True,'controllerCsv':True,
                                      'savedPoint':True,'observationPoints':observations,
-                                     'cooperation':dict(sources=4,points=48,marks=25), 'videoPreview':VIDEO})
+                                     'cooperation':dict(sources=4,points=48,marks=25), 'videoPreview':VIDEO,
+                                     'extensionCards':3})
     m.store(path/'cad-qa.json',{'model':'bracket.step','triangles':'264'})
     m.store(path/'loads-qa.json',{'ok':True,'csv':True,'profile':True})
 
@@ -187,6 +188,17 @@ class MacTests(unittest.TestCase):
                 m.store(path, project if bad is None else dict(project, videoPreview={**VIDEO, **bad}))
                 m.qa_results(self.folder, VERSION)
 
+    def test_environment_cards_require_native_export(self):
+        reports(self.folder)
+        path = self.folder/'project-qa.json'
+        project = m.read(path)
+        self.assertEqual(m.qa_results(self.folder, VERSION)['extensionCards'], 3)
+        del project['extensionCards']
+        for bad in (None, 0, 2, 4, True, '3', 3.0, [3]):
+            with self.subTest(bad=bad), self.assertRaisesRegex(ValueError, '环境卡片'):
+                m.store(path, project if bad is None else dict(project, extensionCards=bad))
+                m.qa_results(self.folder, VERSION)
+
     def test_optional_serial_module(self):
         bundle(self.app)
         m.audit(self.app,self.config,False,probe)
@@ -220,12 +232,13 @@ class MacTests(unittest.TestCase):
 
     def test_junit_requires_real_runs(self):
         names = sorted(m.TESTS)
+        self.assertIn('extension_manifest_test',names)
         tests = ['<testcase name="'+name+'" status="run"/>' for name in names]
         def check(items):
             path = put(self.folder,'report.xml','<testsuite>'+''.join(items)+'</testsuite>')
             return m.test_report(path)
         self.assertEqual(check(tests),names)
-        for bad in [tests[:-1],tests+[tests[0]],
+        for bad in [tests[:-1],tests+[tests[0]],[row for row in tests if 'extension_manifest_test' not in row],
                     tests[:-1]+[tests[-1].replace('/>','><skipped/></testcase>')],
                     tests[:-1]+[tests[-1].replace('run','notrun')]]:
             with self.assertRaises(ValueError):
@@ -384,6 +397,7 @@ class MacTests(unittest.TestCase):
                 self.assertTrue(receipt['signatureVerified'])
                 self.assertEqual(receipt['verify']['reports'],4)
                 self.assertEqual(receipt['verify']['videoPreview'], VIDEO)
+                self.assertEqual(receipt['verify']['extensionCards'], 3)
                 self.assertEqual('image-check.log' in log_names,dmg)
                 self.assertEqual(len(receipt['sha256']),1+int(dmg))
                 for line in (result/'SHA256SUMS.txt').read_text('utf8').splitlines():

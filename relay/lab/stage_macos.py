@@ -30,7 +30,10 @@ def package(source: Path, output: Path, version: str, arch: str, revision: str):
     need(item.get("signing") == "ad-hoc" and item.get("signatureVerified") is True and item.get("notarized") is False, "须为已校验的本机临时签名")
     need(item.get("serialPort") is True and item.get("dmgCheck") == "hdiutil verify" and item.get("zipVerified") is True, "模块或归档检查不完整")
     need(item["profile"]["qt"] == "6.10.3" and item["profile"]["arch"] == arch, "工具链不一致")
-    need(item["verify"].get("reports") == 4 and item["verify"].get("observations") == 6 and len(item["ctest"]) >= 9, "缺少 UI 或原生自测结果")
+    need(item["verify"].get("reports") == 4 and item["verify"].get("observations") == 6, "缺少 UI 自测结果")
+    tests = item.get("ctest")
+    need(isinstance(tests, list) and all(isinstance(name, str) for name in tests) and
+         len(set(tests)) == len(tests) >= 10 and "extension_manifest_test" in tests, "缺少原生自测或卡片模板解析测试")
     need(item["verify"].get("cooperation") == dict(sources=4, points=48, marks=25), "联合回放自测结果不符")
     graphics = item["verify"].get("graphics")
     renderer = item["verify"].get("renderer")
@@ -47,6 +50,8 @@ def package(source: Path, output: Path, version: str, arch: str, revision: str):
         video = report.get("videoPreview")
         need(video == expected_video and all(type(video[k]) is type(v) for k, v in expected_video.items()),
              "构建回执或原生报告的合成视频预览记录不符")
+        need(type(report.get("extensionCards")) is int and report["extensionCards"] == 3,
+             "构建回执或原生报告的卡片模板导出结果不符")
     name = f"Relay-{version}-macOS-{arch}.dmg"
     file = artifacts / name
     need(file.is_file() and file.resolve() == file and digest(file) == item["sha256"][name], "磁盘映像校验失败")

@@ -1,0 +1,218 @@
+{
+  "version": "0.27.0",
+  "environment": "Windows · 本机站点和离线文件 · 仅合成样本",
+  "scope": "Qt 结果来自本机，Playwright WebKit 运行于 Windows。未启动安装程序，未访问真实外设。",
+  "tests": {
+    "app": 498,
+    "web": 6,
+    "ctest": 10,
+    "deliveryIncluding8Desktop": 31,
+    "macPackaging": 24,
+    "pages": 9
+  },
+  "crossCheck": {
+    "mode": "ts-and-qt",
+    "total": 302,
+    "canonical": 94,
+    "normalize": 14,
+    "invalid": 194,
+    "tsPassed": true,
+    "qtPassed": true
+  },
+  "templateSha256": "b067a29abb3cdbf4d5bc61460e2bf1b46e1d333abc4d526028a7ccb0c6b54f7c",
+  "portable": {
+    "version": "0.27.0",
+    "windowsFiles": 330,
+    "extensionCards": 3,
+    "observationPoints": 6,
+    "videoPreview": {
+      "bars": 6,
+      "cameraHidden": true,
+      "height": 540,
+      "recordDisabled": true,
+      "width": 960
+    },
+    "frames": 32
+  },
+  "engines": {
+    "edge": {
+      "browser": "159.0.4402.78",
+      "hubWebAndOffline": true,
+      "sample": [
+        "24.75",
+        "58.8",
+        "400"
+      ],
+      "customHash": "d1cde990833d46d8b64cead3b5baeb2556501b9a216091c06e29b001bef107e3",
+      "rejectedPerRun": 8,
+      "latePerRun": 2,
+      "layouts": 51,
+      "navigationCases": 28,
+      "devices": 0,
+      "timing": {
+        "one": {
+          "firstMs": 428.4,
+          "runsMs": [
+            372.8,
+            316.9,
+            388.1,
+            317.1,
+            321.9
+          ],
+          "medianMs": 321.9
+        },
+        "mixed": {
+          "firstMs": 425.9,
+          "runsMs": [
+            398.9,
+            379.6,
+            379.7,
+            360.3,
+            389.9
+          ],
+          "medianMs": 379.7
+        },
+        "six": {
+          "firstMs": 313.5,
+          "runsMs": [
+            344.1,
+            318.8,
+            309.9,
+            315,
+            297.7
+          ],
+          "medianMs": 315
+        }
+      },
+      "timingUrls": {
+        "urlsCreated": 26,
+        "urlsRevoked": 26,
+        "liveUrls": 0
+      },
+      "worker": {
+        "clickAlreadyRevoked": 8,
+        "terminationAlreadyRevoked": 10,
+        "finalUnavailable": 11,
+        "fallback": true
+      },
+      "platformChecks": [
+        "devices",
+        "handoff",
+        "mapping",
+        "project",
+        "recovery",
+        "visuals",
+        "windows",
+        "workspaces"
+      ],
+      "recording": "recorded",
+      "sync": true,
+      "versions": 5,
+      "switches": 500,
+      "lost": 0
+    },
+    "webkit": {
+      "browser": "27.2",
+      "hubWebAndOffline": true,
+      "sample": [
+        "24.75",
+        "58.8",
+        "400"
+      ],
+      "customHash": "d1cde990833d46d8b64cead3b5baeb2556501b9a216091c06e29b001bef107e3",
+      "rejectedPerRun": 8,
+      "latePerRun": 2,
+      "layouts": 51,
+      "navigationCases": 28,
+      "devices": 0,
+      "timing": {
+        "one": {
+          "firstMs": 783,
+          "runsMs": [
+            739,
+            737,
+            698,
+            662,
+            670
+          ],
+          "medianMs": 698
+        },
+        "mixed": {
+          "firstMs": 741,
+          "runsMs": [
+            697,
+            720,
+            717,
+            716,
+            706
+          ],
+          "medianMs": 716
+        },
+        "six": {
+          "firstMs": 763,
+          "runsMs": [
+            853,
+            813,
+            805,
+            823,
+            750
+          ],
+          "medianMs": 813
+        }
+      },
+      "timingUrls": {
+        "urlsCreated": 26,
+        "urlsRevoked": 26,
+        "liveUrls": 0
+      },
+      "worker": {
+        "clickAlreadyRevoked": 8,
+        "terminationAlreadyRevoked": 10,
+        "finalUnavailable": 11,
+        "fallback": true
+      },
+      "platformChecks": [
+        "devices",
+        "handoff",
+        "mapping",
+        "project",
+        "recovery",
+        "visuals",
+        "windows",
+        "workspaces"
+      ],
+      "recording": "unavailable",
+      "sync": true,
+      "versions": 5,
+      "switches": 500,
+      "lost": 0
+    }
+  },
+  "offlineChecks": [
+    "edge-source",
+    "edge-standalone",
+    "edge-win",
+    "webkit-mac",
+    "webkit-source",
+    "webkit-standalone"
+  ],
+  "coverChecks": 48,
+  "method": [
+    "页面捕获文件 change 至正确数值、单位、条数、段数和路径出现后再等两帧。第二帧核对 SVG 几何，时间取 performance.now。",
+    "每组首轮另记，后五轮取中位数。含本地读文件、解码、统计与绘图，不含页面启动、样本生成、模板安装和自动化文件传递。",
+    "每轮从示例进入文件，各组复用同一个临时页面。首轮不等于冷机磁盘读取，无头浏览器两帧不代表显示器实际扫描时间。",
+    "合成温度单通道 30 万条，多通道各 10 万条，六卡共用单通道。复用计数额外测一次，不计入耗时。",
+    "Worker 检查在独立上下文内执行。终止调用及取消点击事件内即时发起内存读请求，并核对是否已经撤销。",
+    "仅检查由当前测试页面创建的内存 Blob，先验明有效和已撤销两种对照。若仍能读，记录后由测试脚本释放。"
+  ],
+  "inputDigest": {
+    "one": {
+      "bytes": 5777884,
+      "sha256": "fbd458840a2ffab153f1dccba22cefedbcc05663cd77718094d4ca1595ce600c"
+    },
+    "mixed": {
+      "bytes": 5433805,
+      "sha256": "ba91e9d655b1b4ea31fd416b24aaf4fa39b181807054f6f6ec73f2fda0a762f9"
+    }
+  }
+}

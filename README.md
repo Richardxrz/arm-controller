@@ -1,12 +1,14 @@
-# Relay 0.26.0 · 六轴机械臂工作台
+# Relay 0.27.0 · 六轴机械臂工作台
 
-**[打开在线工作台](https://richardxrz.github.io/arm-controller/relay/)**　·　[试录合成画面](https://richardxrz.github.io/arm-controller/relay/#video)　·　[试用联合回放](https://richardxrz.github.io/arm-controller/relay/#sync)　·　[预览一份交接工程](https://richardxrz.github.io/arm-controller/relay/#handoff)　·　[核对双方版本](https://richardxrz.github.io/arm-controller/relay/#versions)　·　[Mac 原生试用构建](https://github.com/Richardxrz/arm-controller/actions/workflows/relay-desktop.yml)　·　[0.21.0 历史下载](https://github.com/Richardxrz/arm-controller/releases/tag/relay-v0.21.0)
+**[打开在线工作台](https://richardxrz.github.io/arm-controller/relay/)**　·　[定制数据卡片](https://richardxrz.github.io/arm-controller/relay/#extensions)　·　[试录合成画面](https://richardxrz.github.io/arm-controller/relay/#video)　·　[试用联合回放](https://richardxrz.github.io/arm-controller/relay/#sync)　·　[预览一份交接工程](https://richardxrz.github.io/arm-controller/relay/#handoff)　·　[核对双方版本](https://richardxrz.github.io/arm-controller/relay/#versions)　·　[Mac 原生试用构建](https://github.com/Richardxrz/arm-controller/actions/workflows/relay-desktop.yml)　·　[0.21.0 历史下载](https://github.com/Richardxrz/arm-controller/releases/tag/relay-v0.21.0)
 
 Windows 和 Mac 可以用浏览器打开同一版工作台。查看只读输入，给六轴预览设置键鼠映射，录一段动作，再将工程交给队友。试用内置示例不需要连接任何设备。
 
-[![Relay 0.26.0 工作台、六轴预览与实时波形](pages/asset/relay-0.26.0.jpg)](https://richardxrz.github.io/arm-controller/relay/)
+[![Relay 0.27.0 工作台、六轴预览与实时波形](pages/asset/relay-0.27.0.jpg)](https://richardxrz.github.io/arm-controller/relay/)
 
 ## 从哪里开始
+
+**把观察方法交给队友。** 打开[扩展中心](https://richardxrz.github.io/arm-controller/relay/#extensions)，点「复制编辑」，选择温度最大值，预览会显示 25.44 °C。可导出 .relayext 供队友复用，不会带上本机读数。模板只保留在当前页面。[试用说明](relay/使用说明.md#扩展中心) · [卡片示例](relay/检查图/扩展中心.jpg) · [验证记录](relay/验证/扩展中心0.27.md)
 
 **不接设备，试录几秒。** 打开[视频观察](https://richardxrz.github.io/arm-controller/relay/#video)，点「体验合成画面」→「录制短片」→「结束并回看」。视频静音、单独下载，不写进工程。摄像头需手动点击并授权。[使用说明](relay/使用说明.md#视频观察) · [界面截图](relay/检查图/视频观察.jpg) · [验证记录](relay/验证/视频观察0.26.md)
 
@@ -20,6 +22,7 @@ Windows 和 Mac 可以用浏览器打开同一版工作台。查看只读输入�
 
 | 任务 | 操作 |
 | --- | --- |
+| [扩展中心](https://richardxrz.github.io/arm-controller/relay/#extensions) | 用 1 到 6 张卡片观察温度、湿度和光照。可导入模板预览、停用、撤销与重做。只接受固定格式的显示配置。 |
 | [视频观察](https://richardxrz.github.io/arm-controller/relay/#video) | 预览合成画面，打开本地 WebM 或 MP4。在支持的浏览器中录制约一分钟以内的无声短片，最大 32 MiB。 |
 | [联合回放](https://richardxrz.github.io/arm-controller/relay/#sync) | 用共同事件对齐温度、湿度、光照。记录分段检查，最多 30 万条。分享前先预览，临时对时结果需另存 .relaycoop。 |
 | [核对版本与交接](https://richardxrz.github.io/arm-controller/relay/#versions) | 查看当前版本、网页及正式版，复制交接信息，或导出清单发给队友。详细操作见[版本说明](relay/使用说明.md#交接前核对版本) |
@@ -39,7 +42,7 @@ Windows 和 Mac 可以用浏览器打开同一版工作台。查看只读输入�
 
 ## 下载与打开
 
-本次 0.26.0 首选网页版。仓库快照中也可直接打开 `relay/Relay.html`，请保留同目录的 `project` 文件夹。独立的 Windows 试用版没有替换 GitHub 上的正式安装包。
+本次 0.27.0 首选网页版。仓库快照中也可直接打开 `relay/Relay.html`，请保留同目录的 `project` 文件夹。独立的 Windows 试用版没有替换 GitHub 上的正式安装包。
 
 以下文件属于 **0.21.0**。与新版本协作时请从新版导出兼容工程，旧版本不能读取新版录制上下文。
 

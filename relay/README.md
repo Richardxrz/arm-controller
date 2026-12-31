@@ -1,8 +1,12 @@
-# Relay 0.26.0 · 六轴机械臂工作台
+# Relay 0.27.0 · 六轴机械臂工作台
 
-[在线工作台](https://richardxrz.github.io/arm-controller/relay/) · [历史下载 0.21.0](https://github.com/Richardxrz/arm-controller/releases/tag/relay-v0.21.0) · [离线图文入口](先读我.html) · [项目及快捷操作](使用说明.md) · [视频观察复核](验证/视频观察0.26.md) · [联合回放复核](验证/联合回放0.25.md) · [Mac 原生试用核验](验证/Mac原生复验0.24.md) · [采集诊断复核](验证/采集诊断0.23.md) · [0.22 平台复核](验证/工作平台0.22.md)
+[在线工作台](https://richardxrz.github.io/arm-controller/relay/) · [历史下载 0.21.0](https://github.com/Richardxrz/arm-controller/releases/tag/relay-v0.21.0) · [离线图文入口](先读我.html) · [项目及快捷操作](使用说明.md) · [扩展中心复核](验证/扩展中心0.27.md) · [视频观察复核](验证/视频观察0.26.md) · [联合回放复核](验证/联合回放0.25.md) · [Mac 原生试用核验](验证/Mac原生复验0.24.md) · [采集诊断复核](验证/采集诊断0.23.md) · [0.22 平台复核](验证/工作平台0.22.md)
 
-**0.26 在线试用**　[视频观察](https://richardxrz.github.io/arm-controller/relay/#video) · [联合回放](https://richardxrz.github.io/arm-controller/relay/#sync) · [版本与更新](https://richardxrz.github.io/arm-controller/relay/#versions) · [采集诊断](https://richardxrz.github.io/arm-controller/relay/#diagnostics) · [设备与来源](https://richardxrz.github.io/arm-controller/relay/#devices) · [节点映射](https://richardxrz.github.io/arm-controller/relay/#mapping) · [工作台布局](https://richardxrz.github.io/arm-controller/relay/#layout) · [交接示例](https://richardxrz.github.io/arm-controller/relay/#handoff)
+**0.27 在线试用**　[扩展中心](https://richardxrz.github.io/arm-controller/relay/#extensions) · [视频观察](https://richardxrz.github.io/arm-controller/relay/#video) · [联合回放](https://richardxrz.github.io/arm-controller/relay/#sync) · [版本与更新](https://richardxrz.github.io/arm-controller/relay/#versions) · [采集诊断](https://richardxrz.github.io/arm-controller/relay/#diagnostics) · [设备与来源](https://richardxrz.github.io/arm-controller/relay/#devices) · [节点映射](https://richardxrz.github.io/arm-controller/relay/#mapping) · [工作台布局](https://richardxrz.github.io/arm-controller/relay/#layout) · [交接示例](https://richardxrz.github.io/arm-controller/relay/#handoff)
+
+[扩展中心](Relay.html#extensions) · [卡片指南](使用说明.html#extensions) · [示例模板](输入示例/环境概览.relayext) · [卡片截图](检查图/扩展中心.jpg)
+
+在「环境概览」点「复制编辑」，把温度主数值改成最大值。点「预览」核对 25.44 °C，确认后单独导出 .relayext。模板只保留在本页，不带读数。
 
 [视频观察](Relay.html#video) · [试录指南](使用说明.html#video) · [预览截图](检查图/视频观察.jpg)
 

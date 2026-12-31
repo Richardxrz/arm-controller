@@ -83,7 +83,7 @@ class PagesTest(unittest.TestCase):
         pages.build_site()
         home = (self.out / "index.html").read_text(encoding="utf8")
         self.assertIn('class="action primary" href="relay/"', home)
-        for key in ("video", "sync", "versions", "project", "handoff", "diagnostics", "devices", "mapping", "layout", "library", "replay", "smooth", "gamepad-demo", "controller-demo", "logs-demo"):
+        for key in ("extensions", "video", "sync", "versions", "project", "handoff", "diagnostics", "devices", "mapping", "layout", "library", "replay", "smooth", "gamepad-demo", "controller-demo", "logs-demo"):
             self.assertIn(f'href="relay/#{key}"', home)
         self.assertNotIn(".exe", home)
         self.assertNotIn("archive/refs/heads", home)
@@ -103,7 +103,7 @@ class PagesTest(unittest.TestCase):
     def test_require_diagnostic_and_cooperation_chunks_and_current_cover(self) -> None:
         folder = self.out.parent / "missing-panel"
         shutil.copytree(web.WEB, folder)
-        for group in ("Diagnostics", "Cooperation", "VideoPanel"):
+        for group in ("Diagnostics", "Cooperation", "VideoPanel", "ExtensionCenter"):
             for kind in ("js", "css"):
                 with self.subTest(group=group, kind=kind):
                     chunk = next(folder.glob("assets/" + group + "-*." + kind))

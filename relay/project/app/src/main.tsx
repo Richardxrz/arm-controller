@@ -30,6 +30,7 @@ import {Scenery} from './mac/Scenery.tsx'
 import {Backdrop} from './mac/Backdrop.tsx'
 import {deferred} from './mac/Deferred.tsx'
 import {DiagnosticSheet} from './io/DiagnosticLaunch.tsx'
+import {ExtensionSheet} from './extensions/ExtensionLaunch.tsx'
 import {VideoSheet} from './media/VideoLaunch.tsx'
 import {CooperationSheet} from './coop/Launch.tsx'
 import {hasTemporaryData} from './sessionStatus.ts'
@@ -120,7 +121,7 @@ function WorkspaceTab({active,children}:{active:boolean;children:ReactNode}){
 // 地址只允许打开指定面板和示例，不应用设置，不请求设备权限。
 const entry=!isDesktop?location.hash:''
 const landing=!isDesktop?(
-  entry==='#video'?'video':entry==='#sync'?'sync':entry==='#versions'?'versions':entry==='#diagnostics'?'diagnostics':
+  entry==='#extensions'?'extensions':entry==='#video'?'video':entry==='#sync'?'sync':entry==='#versions'?'versions':entry==='#diagnostics'?'diagnostics':
   location.hash==='#controller-demo'?'demo-controller':
   location.hash==='#gamepad-demo'?'demo-pad':
   location.hash==='#logs-demo'?'logs':entry==='#project'?'project':entry==='#handoff'?'handoff':''
@@ -222,7 +223,7 @@ function App(){
     }
     present('')
     if(Object.hasOwn(navigate,id))setPage(navigate[id])
-    else if(id==='video'||id==='sync'||id==='versions'||id==='diagnostics'||id==='performance'||id==='controller'||id==='inputs'||id==='logs'||id==='project'||id==='evidence'||id==='theme'||id==='edit'||id==='spot'||action==='wall')present(id)
+    else if(id==='extensions'||id==='video'||id==='sync'||id==='versions'||id==='diagnostics'||id==='performance'||id==='controller'||id==='inputs'||id==='logs'||id==='project'||id==='evidence'||id==='theme'||id==='edit'||id==='spot'||action==='wall')present(id)
     else if(id==='prefs'||id==='health'||id==='mode')modal(id)
     else if(id==='center')requestAnimationFrame(()=>window.dispatchEvent(new Event('relay:center')))
     else if(action==='device')open(value)
@@ -263,6 +264,7 @@ function App(){
         <WorkspaceTab active={page===4}><Library/></WorkspaceTab>
       </div>
       <Footer versions={()=>run('versions')} inspect={()=>modal('health')} project={()=>run('project')} display={()=>run('performance')}/>
+      {sheet==='extensions'&&<ExtensionSheet close={closeSheet}/>}
       {sheet==='video'&&<VideoSheet close={closeSheet}/>}
       {sheet==='sync'&&<CooperationSheet close={closeSheet}/>}
     {sheet==='versions'&&<Versions close={closeSheet}/>}

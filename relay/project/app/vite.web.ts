@@ -1,4 +1,5 @@
 import {defineConfig} from 'vite'
+import {observationSource} from './observationSource.mjs'
 import {versionMarker} from './versionMarker.mjs'
 import {pagesAssets, preloadStartup} from './web/pipeline.mjs'
 
@@ -7,7 +8,7 @@ export default defineConfig({
   mode: 'web',
   base: './',
   publicDir: false,
-  plugins: [versionMarker(),pagesAssets(), preloadStartup()],
+  plugins: [versionMarker(),observationSource(),pagesAssets(), preloadStartup()],
   build: {
     outDir: 'dist-web',
     target: 'es2022',
