@@ -98,6 +98,16 @@ def needed(text):
     return set(re.findall(r'\(NEEDED\)\s+Shared library: \[([^\]]+)\]',text))
 
 
+def library_names(text, name):
+    # ICU 的纯数据共享对象可以没有 DT_NEEDED。校验 SONAME，避免误接收其他空依赖或损坏的输出。
+    names=needed(text)
+    pure_data=(re.fullmatch(r'libicudata\.so\.\d+', name)
+               and re.findall(r'\(SONAME\)\s+Library soname: \[([^\]]+)\]',text)==[name]
+               and '(NEEDED)' not in text)
+    require((names or pure_data) and all('/' not in item for item in names),'存在无效的运行库路径 '+name)
+    return names
+
+
 def check_abi(text, release):
     versions={tuple(map(int,v.split('.'))) for v in re.findall(r'\bGLIBC_(\d+\.\d+(?:\.\d+)?)\b',text)}
     require(not versions or max(versions)<=TARGETS[release], '存在高于目标系统版本的 glibc 依赖')
@@ -132,8 +142,7 @@ def runtime(qt, installed, dest):
     while pending:
         path=pending.pop()
         files.append(path)
-        dependencies=needed(run('readelf','-W','-d',path,capture=True))
-        require(dependencies and all('/' not in d for d in dependencies),'存在无效的运行库路径 '+path.name)
+        dependencies=library_names(run('readelf','-W','-d',path,capture=True),path.name)
         for name in sorted(dependencies):
             target=dest/'lib'/name
             if LOCAL_SONAME.fullmatch(name) and not target.is_file():

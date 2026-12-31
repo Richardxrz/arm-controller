@@ -57,6 +57,18 @@ class UbuntuDelivery(TestCase):
         self.assertEqual(pkg.needed('0x (NEEDED) Shared library: [libQt6Core.so.6]\n  (NEEDED) Shared library: [libc.so.6]'),
                          {'libQt6Core.so.6','libc.so.6'})
 
+    def test_icu_data_without_needed(self):
+        data='  0x000000000000000e (SONAME)  Library soname: [libicudata.so.73]'
+        self.assertEqual(pkg.library_names(data,'libicudata.so.73'),set())
+        normal=' (NEEDED) Shared library: [libicudata.so.73]'
+        self.assertEqual(pkg.library_names(normal,'libicuuc.so.73'),{'libicudata.so.73'})
+        for row,name in [('', 'libicudata.so.73'),(data,'libicudata.so.72'),(data,'Relay'),
+                         (data+'\n (NEEDED) unknown','libicudata.so.73'),
+                         (data+'\n (NEEDED) Shared library: [/tmp/a.so]','libicudata.so.73'),
+                         (' (NEEDED) Shared library: [../lib/a.so]','Relay')]:
+            with self.assertRaises(ValueError):
+                pkg.library_names(row,name)
+
     def test_no_external_kit_path(self):
         kit=self.root/'Qt'
         kit.mkdir()
