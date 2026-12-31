@@ -1,0 +1,96 @@
+/* 预览与“打开”的按钮互为同级，键盘和触控都可直接使用。 */
+.ql-row{display:flex;position:relative;align-items:center;min-width:0}
+.ql-row .ib.ql-eye{position:absolute;right:5px;width:28px;height:28px;color:var(--soft);border-radius:50%;opacity:.83}
+.ql-row .ql-eye:is(:hover,:focus-visible):enabled{background:var(--control);box-shadow:var(--silver);color:var(--accent);opacity:1}
+.ql-row .clip{margin-bottom:0;padding-right:36px}
+.clips .ql-row+.ql-row{margin-top:5px}
+.lib-rows .ql-row .lib-row{padding-right:36px}
+.lib-rows .ql-row.ql-custom .lib-row{padding-right:63px}
+.lib-rows .ql-custom .ql-eye{right:32px}
+.ql-row [data-ql-choice]:focus-visible{outline-offset:-2px}
+.ql-window{
+  padding:0;margin:auto;color:var(--text);border-radius:26px;
+  width:min(calc(100vw - 36px),780px);height:min(calc(100dvh - 40px),556px);
+  max-width:none;max-height:none;overflow:hidden;
+  background:color-mix(in srgb,var(--panel) 80%,var(--frost));
+  border:1px solid var(--glass-line);box-shadow:var(--lens),0 28px 86px -17px #130e2647,0 8px 25px #110d2112;
+}
+.ql-window::backdrop{background:#120c2238;backdrop-filter:blur(9px) saturate(.88);-webkit-backdrop-filter:blur(9px) saturate(.88)}
+.ql-window .ql-content{height:100%;display:grid;grid-template-rows:auto minmax(0,1fr) auto;outline:none}
+.ql-top,.ql-nav,.ql-footer,.ql-footer span,.ql-transport,.ql-facts,.ql-model-notes p,.ql-loading{display:flex;align-items:center}
+.ql-top{padding:11px 16px;display:grid;grid-template-columns:68px minmax(0,1fr) 68px;gap:8px;min-width:0;border-bottom:1px solid var(--edge-soft)}
+.ql-nav{gap:2px}
+.ql-window .ib{height:31px;width:31px;border-radius:50%;color:var(--medium)}
+.ql-window .ib:not(:disabled):hover{background:var(--active);color:var(--accent)}
+.ql-top>.ib{justify-self:end;background:var(--subtle)}
+.ql-title{text-align:center;min-width:0}
+.ql-title h2{font-size:15px;font-weight:600;display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ql-title span{font-size:11.5px;color:var(--soft)}
+.ql-body{overflow:auto;min-height:0;min-width:0;animation:ql-appear .19s var(--ease)}
+@keyframes ql-appear{from{opacity:.45;transform:scale(.994)}}
+.ql-footer{min-width:0;gap:15px;justify-content:flex-end;border-top:1px solid var(--edge-soft);padding:10px 19px;color:var(--soft);font-size:12px}
+.ql-footer>span:first-child{margin-right:auto;font-weight:550}
+.ql-footer span{gap:4px;white-space:nowrap}
+.ql-footer kbd{
+  min-width:20px;text-align:center;padding:2px 5px;border-radius:5px;border:1px solid var(--line);
+  color:var(--medium);background:var(--keycap);font:500 11px/1.25 var(--ui);
+}
+.ql-model{height:100%;min-height:148px;position:relative;display:grid;grid-template-rows:minmax(0,1fr) auto;overflow:hidden;
+  background:radial-gradient(ellipse at 43% 48%,color-mix(in srgb,var(--panel) 65%,transparent),transparent 70%),var(--stage)}
+.ql-stage{position:relative;cursor:grab;touch-action:none;min-height:0}
+.ql-stage:active{cursor:grabbing}
+.ql-stage canvas{position:absolute;inset:0;display:block;width:100%;height:100%;outline:none}
+.ql-model>.ib{position:absolute;top:13px;right:15px;background:var(--frost);box-shadow:var(--lens)}
+.ql-model-notes{min-width:0;display:flex;align-items:center;flex-direction:column;gap:6px;margin:0 10px 14px}
+.ql-facts,.ql-model-notes p{
+  max-width:100%;background:var(--frost);border-radius:17px;padding:7px 15px;
+  gap:4px 12px;flex-wrap:wrap;justify-content:center;color:var(--medium);font-size:12px;box-shadow:var(--lens)
+}
+.ql-model-notes p{font-size:11.5px;overflow-wrap:anywhere;gap:5px;color:var(--warn);max-height:56px;overflow:auto}
+.ql-facts strong{color:var(--text);user-select:text;text-align:center;overflow-wrap:anywhere}
+.ql-loading{justify-content:center;min-height:125px;height:100%;padding:15px;gap:10px;color:var(--soft);font-size:13px;overflow-wrap:anywhere}
+.ql-loading[role=status] svg{animation:ql-spin 1.2s linear infinite}
+.ql-loading[role=alert]{color:var(--warn)}
+@keyframes ql-spin{to{transform:rotate(360deg)}}
+.ql-clip{height:100%;min-height:210px;display:grid;grid-template-rows:auto minmax(0,1fr) auto;gap:16px;padding:16px 24px 12px}
+.ql-stats{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:8px}
+.ql-stats span{min-width:0;padding:7px 10px;border-radius:14px;background:color-mix(in srgb,currentColor 7%,transparent);display:flex;flex-direction:column;gap:1px}
+.ql-stats b{font-size:11px;font-weight:600}
+.ql-stats output{font-size:17px;font-weight:560;letter-spacing:-.3px}
+.ql-plot{min-height:0;display:grid;grid-template-columns:40px minmax(0,1fr);gap:7px;margin-right:6px}
+.ql-axis{display:flex;flex-direction:column;justify-content:space-between;padding:3px 0;color:var(--soft);font-size:11px;text-align:right}
+.ql-plot-inner{position:relative;border-bottom:1px solid var(--edge-soft);border-right:1px solid var(--edge-soft);
+  background-size:100% 16.666667%,12.5% 100%;background-image:linear-gradient(var(--edge-soft) 1px,transparent 1px),linear-gradient(90deg,var(--edge-soft) 1px,transparent 1px)}
+.ql-plot-inner svg{position:absolute;inset:0;height:100%;width:100%}
+.ql-head{position:absolute;width:1px;top:0;bottom:0;background:var(--medium)}
+.ql-head::before{position:absolute;top:0;left:-3px;content:"";width:7px;height:7px;border-radius:50%;background:var(--medium)}
+.ql-transport{padding:0 3px 0 0;gap:14px;min-width:0}
+.ql-transport .ib{background:var(--primary);color:var(--on-primary)}
+.ql-transport input{min-width:0;flex:1;width:100%;accent-color:var(--accent)}
+.ql-transport span{font:500 12px var(--mono);white-space:nowrap}
+.ql-transport i{color:var(--soft)}
+@media(max-width:710px){
+  .ql-window{width:calc(100vw - 20px);height:min(calc(100dvh - 24px),530px);border-radius:22px}
+  .ql-top{padding:10px 9px;grid-template-columns:64px minmax(0,1fr) 64px}
+  .ql-title h2{font-size:14px}
+  .ql-clip{gap:12px;padding:12px;min-height:243px}
+  .ql-stats{grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
+  .ql-stats span{padding:5px 7px;gap:1px}
+  .ql-stats output{font-size:15px}
+  .ql-footer{gap:9px;padding:8px 12px;font-size:11px}
+  .ql-transport{gap:8px}
+  .ql-transport span{font-size:11px}
+  .ql-facts,.ql-model-notes p{padding:6px 10px;font-size:11px}
+}
+@media(max-width:425px){
+  .ql-footer .ql-or{display:none}
+  .ql-plot{grid-template-columns:31px minmax(0,1fr)}
+  .ql-facts strong{width:100%}
+}
+@media(max-height:485px){
+  .ql-window{height:calc(100dvh - 12px)}
+  .ql-top{padding-top:6px;padding-bottom:6px}
+  .ql-model-notes{margin-bottom:6px}
+  .ql-footer{padding-top:6px;padding-bottom:6px}
+  .ql-clip{gap:7px;padding:6px 12px;min-height:200px}
+}

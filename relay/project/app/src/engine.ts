@@ -3,6 +3,7 @@ import {modelKey,restore,readModel,type Settings} from './loadRig.ts'
 import {useSyncExternalStore} from 'react'
 import {Hz,home, type Route,type Device,type Frame, type Input, mapped,initialDevices,sourceValues,blankInput,defaults,clockText,asCSV,parseCSV,sensorFrame,clipDemo,durationLimit,fmt} from './signal.ts'
 import {normalKey,drive,pairOf} from './bindings.ts'
+import {isViewerWheel} from './gestures.ts'
 import {Reception} from './measure.ts'
 import {DisplayClock} from './display.ts'
 import {saveCSV,startBridge} from './bridge.ts'
@@ -10,6 +11,8 @@ import {saveCSV,startBridge} from './bridge.ts'
 type Entry={ id:number; time:string; msg:string; kind:'ok'|'info'|'warn'|'record' }
 type Capture={ id:number; name:string; frames:Frame[]; date:string }
 import {isFinish,storedFinish} from './finish.ts'
+import type {Project} from './project.ts'
+import {readLook,appearanceKey,darkFor,type Look} from './appearance.ts'
 const readSettings=()=>{
   try{
     const s=JSON.parse(localStorage.getItem('relay.v1.preferences')||'{}')||{}
@@ -33,14 +36,33 @@ class Engine{
   mostRecent=0
   backend='启动中'
   prefs=readSettings()
-  finish=storedFinish()
+  private systemDark=globalThis.matchMedia?.('(prefers-color-scheme: dark)')
+  look=readLook(this.prefs.dark,this.prefs.sky,storedFinish())
+  private committed=this.look
+  get finish(){return this.look.finish}
+  projectRevision=0
+  projectChanged=()=>{this.projectRevision++;this.update()}
   assemblyFinish=this.finish==='樱铠'?'粉晶':this.finish
-  setFinish=(name:string)=>{
-    if(!isFinish(name)||name===this.finish)return
-    if(name!=='樱铠')this.assemblyFinish=name
-    this.finish=name
-    try{localStorage.setItem('relay.visual.finish',name)}catch{/* Optional only. */}
+  constructor(){
+    this.prefs={...this.prefs,sky:this.look.sky,dark:darkFor(this.look,!!this.systemDark?.matches)}
+  }
+  setLook=(look:Look,commit=true)=>{
+    this.look=look
+    this.prefs={...this.prefs,sky:look.sky,dark:darkFor(look,!!this.systemDark?.matches)}
+    if(commit){
+      this.committed=look
+      if(look.finish!=='樱铠')this.assemblyFinish=look.finish
+      try{
+        localStorage.setItem(appearanceKey,JSON.stringify(look))
+        localStorage.setItem('relay.visual.finish',look.finish)
+        localStorage.setItem('relay.v1.preferences',JSON.stringify(this.prefs))
+      }catch{this.toast('外观仅在本次打开时生效，无法写入本机',true);return false}
+    }
     this.update()
+    return true
+  }
+  setFinish=(name:string)=>{
+    if(isFinish(name)&&name!==this.finish)this.setLook({...this.look,finish:name})
   }
   loadStudy=new LoadStudy(restore())
   configureLoad=(s:Settings)=>{
@@ -48,7 +70,7 @@ class Engine{
     this.loadStudy=new LoadStudy(next)
     let saved=true
     try{localStorage.setItem(modelKey,JSON.stringify(next))}catch{saved=false}
-    this.update();this.signal()
+    this.projectChanged();this.signal()
     return saved
   }
   private nextCut=false
@@ -103,6 +125,8 @@ class Engine{
     this.timeout=window.setTimeout(()=>{this.notice='';this.update()},2600)
   }
   setting=(k:keyof Engine['prefs'])=>{
+    if(k==='dark'){this.setLook({...this.look,scheme:this.prefs.dark?'light':'dark'});return}
+    if(k==='sky'){this.setLook({...this.look,sky:!this.prefs.sky});return}
     this.prefs={...this.prefs,[k]:!this.prefs[k]}
     try{localStorage.setItem('relay.v1.preferences',JSON.stringify(this.prefs))}catch{/* Local preferences are optional. */}
     this.update()
@@ -111,9 +135,9 @@ class Engine{
     const d=this.devices.find(dev=>dev.id===id)
     if(!d)return
     this.nextCut=true
+    this.projectRevision++
     d.active=!d.active
     if(!d.active){
-      if(id==='keys')this.pressedCodes.clear()
       if(id==='keys'){this.input.keys.clear();this.pressedCodes.clear()}
       if(id==='mouse'){this.input.wheel=0;this.input.buttons=0;this.input.x=this.input.y=0}
     }
@@ -122,6 +146,7 @@ class Engine{
   }
   add=(name:string)=>{
     const d:Device={type:'node',id:'node'+(++this.seq),name,info:'Virtual · 2 CH',active:true}
+    this.projectRevision++
     this.devices.push(d)
     this.log('添加了 '+name,'ok')
     return d.id
@@ -129,6 +154,7 @@ class Engine{
   remove=(id:string)=>{
     if(this.devices.find(d=>d.id===id)?.type!=='node')return
     this.nextCut=true
+    this.projectRevision++
     this.devices=this.devices.filter(d=>d.id!==id)
     this.routes=this.routes.map((r,i)=>r.source.startsWith(id+'.')?defaults()[i]:r)
     this.log('移除了虚拟节点','warn')
@@ -153,6 +179,7 @@ class Engine{
   apply=(routes:Route[])=>{
     this.clearInput()
     const current=this.last.v
+    this.projectRevision++
     this.routes=routes.map((r,i)=>this.devices.some(d=>d.id===r.source.split('.')[0])?{...r}:defaults()[i])
     this.manual.fill(null)
     this.nextCut=true
@@ -175,19 +202,60 @@ class Engine{
     const name='工作台录制 '+clockText(now)
     const id=++this.seq
     this.captures.unshift({id,name,date:now.toLocaleDateString('zh-CN'),frames:this.record})
+    this.projectRevision++
     this.mostRecent=id
     const duration=fmt(this.elapsed)
     this.record=null
     this.log('录制完成 · '+duration,'ok')
     this.toast('录制已加入「数据回放」 · '+duration)
   }
+  private projectEpoch=0
+  snapshot=():Project=>({
+    created:new Date().toISOString(),look:{...this.committed},
+    profile:this.loadStudy.settings,
+    devices:this.devices.map(d=>({...d})),routes:this.routes.map(r=>({...r})),
+    // 完成的片段是不可变的，避免重复复制整段记录。
+    clips:this.captures.filter(c=>c.id!==0).map(({name,date,frames})=>({name,date,frames}))
+  })
+  restoreProject=(project:Project)=>{
+    if(this.record)throw Error('请先停止录制，再打开项目')
+    const study=new LoadStudy(project.profile)
+    const demo=this.captures.find(c=>c.id===0)!
+    this.projectEpoch++
+    this.pressedCodes.clear()
+    this.input=blankInput()
+    this.devices=project.devices.map(d=>({...d}))
+    for(const d of this.devices)if(d.type==='node')this.seq=Math.max(this.seq,Number(d.id.slice(4)))
+    this.routes=project.routes.map(r=>({...r}))
+    this.manual.fill(null)
+    this.plotPaused=false
+    this.hiddenMotors=0
+    this.captures=[...project.clips.map(c=>({...c,id:++this.seq})),demo]
+    this.mostRecent=this.captures[0].id
+    const t=this.last.t
+    this.sources=sourceValues(t,sensorFrame(t),this.devices,this.input)
+    this.last={t,v:mapped(this.routes,this.sources,this.manual),cut:true}
+    this.samples=[this.last]
+    this.nextCut=true
+    this.loadStudy=study
+    let retained=this.setLook(project.look)
+    try{localStorage.setItem(modelKey,JSON.stringify(study.settings))}catch{retained=false}
+    this.projectRevision++
+    this.log('已切换项目 · '+project.clips.length+' 个片段','ok')
+    this.signal()
+    window.dispatchEvent(new Event('relay:project-change'))
+    return retained
+  }
   importClip=async(file:File)=>{
+    const epoch=this.projectEpoch
     try{
       if(file.size>2000000)throw Error('片段文件过大，请选择小于 2 MB 的 CSV')
       const frames=parseCSV(await file.text())
+      if(this.projectEpoch!==epoch)return
       if(this.captures.length+(this.record?1:0)>=13)throw Error('片段已满，请先删除一条')
       const id=++this.seq
-      const name=file.name.replace(/\.csv$/i,'').slice(0,48)
+      const name=file.name.replace(/\.csv$/i,'').replace(/[\u0000-\u001f\u007f\u202a-\u202e\u2066-\u2069]/g,' ').trim().slice(0,48)
+      this.projectRevision++
       this.captures.unshift({id,name:name||'导入片段',date:'已导入',frames})
       this.mostRecent=id
       this.log('已导入回放片段','ok')
@@ -230,16 +298,21 @@ class Engine{
     this.log('3 个虚拟设备已接入','ok')
     this.log('键鼠输入仅在窗口内生效')
     startBridge(this.ingest,s=>{this.backend=s;this.update()},this.toast,this.arrive)
+    this.systemDark?.addEventListener('change',()=>{if(this.look.scheme==='auto')this.setLook(this.look,false)})
     const pressedCodes=this.pressedCodes
-    const inactive=()=>!!document.querySelector('dialog[open],.tab-host:not([hidden]) .lib-layout')
+    const inactive=()=>!!document.querySelector('dialog[open],.island.expanded,.tab-host:not([hidden]) .lib-layout')
+    let keyboardNavigation=false
+    window.addEventListener('pointerdown',()=>{keyboardNavigation=false},true)
     const setKey=(e:KeyboardEvent,on:boolean)=>{
+      if(e.code==='Tab')keyboardNavigation=true
       const k=normalKey(e.code)
       if(!k||!this.connected('keys'))return
       if(on){
-        if(e.isComposing||inactive()||(e.target as HTMLElement)?.closest?.('input,textarea,select,dialog,[contenteditable=true],[role=dialog]')||e.metaKey||e.ctrlKey||e.altKey)return
+        if(e.defaultPrevented||e.isComposing||inactive()||(e.target as HTMLElement)?.closest?.('input,textarea,select,dialog,[contenteditable=true],[role=dialog],[data-capture-keys]')||e.metaKey||e.ctrlKey||e.altKey)return
         const used=this.routes.some(r=>r.source.startsWith('keys.')&&pairOf(r).includes(k))
+        if(e.code==='Space'&&(!used||keyboardNavigation)&&(e.target as HTMLElement)?.closest?.('button,[role=button]'))return
         if(used&&e.cancelable)e.preventDefault()
-        if(e.repeat||!used&&e.code==='Space'&&(e.target as HTMLElement)?.closest?.('button'))return
+        if(e.repeat)return
         pressedCodes.add(e.code);this.input.keys.add(k)
       }else{
         pressedCodes.delete(e.code)
@@ -251,7 +324,10 @@ class Engine{
     const leave=()=>{this.input.buttons=0;this.input.x=0;this.input.y=0;this.input.wheel=0;this.signal()}
     const pointer=(e:PointerEvent)=>{
       if(!this.connected('mouse')||e.pointerType!=='mouse')return
-      if(inactive()){if(this.input.buttons)leave();return}
+      if(inactive()||(e.target as HTMLElement)?.closest?.('[data-capture-keys],.topbar,.status')){
+        if(this.input.buttons||this.input.x||this.input.y)leave()
+        return
+      }
       if(e.type==='pointerdown'&&(e.target as HTMLElement)?.closest?.('button,select,input,textarea,a,.tools'))return
       // Only the first mouse button triggers pointerdown. Subsequent
       // buttons are reported as changes to the complete pointermove mask.
@@ -269,9 +345,10 @@ class Engine{
     window.addEventListener('pointerdown',pointer,true)
     window.addEventListener('pointerup',pointer,true)
     window.addEventListener('wheel',e=>{
+      if(isViewerWheel(e,this.connected('mouse')&&this.routes.some(r=>r.source==='mouse.5')))return
       if(!this.connected('mouse')||!e.deltaY||e.ctrlKey||e.metaKey||e.altKey||inactive())return
       if(!(e.target as HTMLElement)?.closest?.('.workspace,.device-page,.mapping'))return
-      if((e.target as HTMLElement)?.closest?.('input,select,dialog'))return
+      if((e.target as HTMLElement)?.closest?.('input,select,dialog,[data-capture-keys],.topbar'))return
       if(this.routes.some(r=>r.source==='mouse.5')&&(e.target as HTMLElement)?.closest?.('.workspace .viewport')){
         e.preventDefault();e.stopPropagation()
       }
@@ -283,7 +360,7 @@ class Engine{
     const clear=this.clearInput
     window.addEventListener('blur',clear)
     document.addEventListener('focusin',e=>{
-      if((e.target as HTMLElement)?.closest?.('input,textarea,select,dialog,[contenteditable=true],[role=dialog]'))clear()
+      if((e.target as HTMLElement)?.closest?.('input,textarea,select,dialog,[contenteditable=true],[role=dialog],[data-capture-keys]'))clear()
     })
     document.addEventListener('visibilitychange',()=>{if(document.hidden)clear();else{this.update();this.signal()}})
     document.documentElement.addEventListener('pointerleave',leave)

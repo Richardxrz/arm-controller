@@ -2,6 +2,7 @@ import {Hz, sensorFrame} from './signal.ts'
 type Native = {
   stream: {connect:(cb:(batch:number[][])=>void)=>void}
   begin:()=>void
+  saveProject:(text:string)=>void
   saveCsv:(csv:string)=>void
   saveLoads:(csv:string)=>void
   saveLoadProfile:(profile:string)=>void
@@ -26,7 +27,7 @@ export function startBridge(ingest:(t:number,raw:number[])=>void, state:(s:strin
           for(const row of batch) if(row.length===11 && row.every(Number.isFinite))ingest(row[0],row.slice(1))
           receive()
         })
-        native.saved.connect(msg=>result(msg,msg!=='CSV 已导出'&&msg!=='负载参数已导出'))
+        native.saved.connect(msg=>result(msg,!['CSV 已导出','负载参数已导出','项目已导出'].includes(msg)))
         native.begin()
         state('Qt 6 · C++')
       })
@@ -57,7 +58,15 @@ export function saveProfile(text:string){
   if(native){native.saveLoadProfile(text);return}
   download(text,'Relay-Load-Settings-','json')
 }
-function download(text:string,prefix:string,ext:'csv'|'json'){
+export function saveProject(text:string){
+  if(isDesktop){
+    if(!native?.saveProject)throw Error('当前桌面端未就绪或版本过早，请使用配套桌面程序')
+    native.saveProject(text)
+    return
+  }
+  download(text,'Relay-Project-','relay')
+}
+function download(text:string,prefix:string,ext:'csv'|'json'|'relay'){
   const url=URL.createObjectURL(new Blob([text],{type:ext==='csv'?'text/csv;charset=utf-8;':'application/json'}))
   const link=document.createElement('a')
   link.href=url; link.download=prefix+new Date().toISOString().replace(/[:.]/g,'-')+'.'+ext

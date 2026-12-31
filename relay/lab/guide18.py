@@ -3,7 +3,8 @@ from pathlib import Path
 import os,re,html,sys,json
 from urllib.parse import unquote
 root=Path(sys.argv[1] if len(sys.argv)>1 else '.').resolve()
-documents=['负载公式与校核.md','电机负载说明.md','使用说明.md','键鼠与模型库.md','Mac 构建.md','验证/复核结果.md','电机模型/安装说明.md']
+version=json.loads((root/'project/app/package.json').read_text(encoding='utf-8'))['version']
+documents=['验证/工作台复核.md','负载公式与校核.md','电机负载说明.md','使用说明.md','键鼠与模型库.md','Mac 构建.md','验证/复核结果.md','电机模型/安装说明.md']
 def h(s):return html.escape(str(s))
 def put(name,text):
  (root/name).write_text(text,encoding='utf8',newline='\n')
@@ -47,7 +48,7 @@ footer{padding:23px 0 50px;margin-top:45px;border-top:1px solid var(--line);disp
 .lead p{margin:1em 0 1.5em}
 .kicker{color:var(--rose);font-size:14px;font-weight:650;letter-spacing:.075em}
 figure{min-width:0;margin:0}
-#viewer{border-radius:23px;overflow:hidden;box-shadow:0 10px 32px #61273f12;background:#f1e9ee;display:block;aspect-ratio:5/3}
+#viewer{border-radius:23px;overflow:hidden;box-shadow:0 10px 32px #61273f12;background:#f1e9ee;display:block;aspect-ratio:8/5}
 #viewer img{display:block;width:100%;height:100%;object-fit:contain}
 .tabs{display:flex;gap:4px;flex-wrap:wrap;margin:14px 0 0;justify-content:center}
 button{color:#584e59;font:inherit;font-size:14px;font-weight:600;border:1px solid transparent;background:transparent;padding:6px 15px;border-radius:22px;cursor:pointer}
@@ -67,11 +68,11 @@ button:hover{border-color:#d6bac9}
 """
 def shell(title,body,base=''):
  return f"""<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="referrer" content="no-referrer"><title>{h(title)} · Relay 0.18.0</title><style>{css}</style></head>
-<body><header><a href="{base}先读我.html"><strong>Relay</strong><small>0.18.0　/　机械臂工作台</small></a>
-<nav><a href="{base}使用说明.html">使用说明</a><a href="{base}负载公式与校核.html">计算公式</a><a href="{base}验证/复核结果.html">验证记录</a><a class="cta" href="{base}Relay.html">打开工作台 ↗</a></nav></header>
+<meta name="referrer" content="no-referrer"><title>{h(title)} · Relay {h(version)}</title><style>{css}</style></head>
+<body><header><a href="{base}先读我.html"><strong>Relay</strong><small>{h(version)}　/　机械臂工作台</small></a>
+<nav><a href="{base}使用说明.html">使用说明</a><a href="{base}负载公式与校核.html">计算公式</a><a href="{base}验证/工作台复核.html">验证记录</a><a class="cta" href="{base}Relay.html">打开工作台 ↗</a></nav></header>
 <main>{body}</main>
-<footer><span>Relay 0.18.0　·　离线模型预览与估算　·　未连接实机</span><a href="{base}先读我.html">返回图文入口 ↑</a></footer></body></html>"""
+<footer><span>Relay {h(version)}　·　离线模型预览与估算　·　未连接实机</span><a href="{base}先读我.html">返回图文入口 ↑</a></footer></body></html>"""
 def render_doc(path):
  base='../' if '/' in path else ''
  def link(m):
@@ -122,27 +123,27 @@ def render_doc(path):
  put(path[:-3]+'.html',shell(lines[0][2:],'\n'.join(stack),base))
 for doc in documents:render_doc(doc)
 gallery=[
- ('腕部关节与打印接口','腕部标注','模型中 J3、J4、J5 和上部打印件的位置'),
- ('顶部打印接口','顶部接口','按照片视角显示的三辐开口和顶部接口'),
- ('三种朝向','三种朝向','同一安装基准的前侧、侧向、后侧三个预览'),
- ('对照照片','界面位置','末端载荷页的对照照片选项'),
- ('计算公式','扭矩明细','分项计算与零件贡献')]
+ ('工作台外观','工作台','浅青灰背景与钛银材质'),
+ ('主题与玻璃','主题库','浅色柔光和玻璃高光设置'),
+ ('快捷搜索','搜索','使用快捷键搜索工作台命令'),
+ ('输入映射方案','映射','本机输入方案和关节预览'),
+ ('项目存档','存档','项目导出及本机存档')]
 buttons=''.join(f'<button aria-pressed="{str(i==0).lower()}" data-img="检查图/{h(file)}.jpg" data-alt="{h(alt)}">{h(name)}</button>' for i,(file,name,alt) in enumerate(gallery))
 intro="""<section class="lead"><div>
-<div class="kicker">ARM 2　/　上部接口复核</div>
-<h1>从腕部看六轴负载</h1>
-<p>J4 在前臂双板之间，J5 是靠近 M2006 的横向电机。5.0 组件以顶部黑色三辐打印件为基准，预估质量 <b>1.231 kg</b>。</p>
-<div class="buttons"><a class="cta" href="Relay.html">打开工作台　↗</a><a href="负载示例/六轴负载对照.html">对照空载与挂载</a></div>
+<div class="kicker">RELAY　/　工作台指南</div>
+<h1>从主题库开始</h1>
+<p>在工作台右上角切换外观。用「液态玻璃」调整工具条的透明度，让高光跟随鼠标。按 <b>Ctrl K</b> 或 <b>⌘ K</b> 查找关节、视角与命令。</p>
+<div class="buttons"><a class="cta" href="Relay.html">打开工作台　↗</a><a href="检查图/六套主题.jpg">对比六套主题</a></div>
 </div>
-<figure><a id="viewer" href="检查图/腕部关节与打印接口.jpg" aria-label="查看当前检查图原图"><img src="检查图/腕部关节与打印接口.jpg" alt="模型中 J3、J4、J5 和上部打印件的位置"></a>
+<figure><a id="viewer" href="检查图/工作台外观.jpg" aria-label="查看当前检查图原图"><img src="检查图/工作台外观.jpg" alt="柔光背景下的机械臂工作台"></a>
 <div class="tabs" role="group" aria-label="切换检查图">"""+buttons+"""</div></figure></section>
 <div class="shelf">
-<div><h2>核对打印接口</h2><p>点关节面板底部的质量，打开「接口与朝向 → 对照照片」。前侧是默认预览，另可切换侧向或后侧。实机零位待确认。</p><a href="检查图/顶部打印接口.jpg">放大顶部打印件 ↗</a></div>
-<div><h2>核对材料与质心</h2><p>原装配的 35 个计重实例共 18 组。可替换分组质量，查看局部质心和惯量。M2006 只计随动质量与惯量。</p><a href="电机负载说明.html">查看参数依据 →</a></div>
-<div><h2>查看各轴受力</h2><p>在「负载分析 → 计算公式」切换 J0 至 J5。IM6014 按方向显示不同峰值，持续额定扭矩保留待标定状态。</p><a href="负载公式与校核.html">查看公式和算例 →</a></div>
+<div><h2>调节玻璃和底色</h2><p>先试「松林雾」和「钛银」。保留材质后切换底色，用按住对比和收起面板检查轮廓。小组件的交互高光可以单独关闭。</p><a href="使用说明.html">查看外观和快捷操作 →</a></div>
+<div><h2>检查输入</h2><p>选择一个关节查看实际输入和波形。为不同演示保存多套按键方案，点「应用映射」后再回到工作台。</p><a href="键鼠与模型库.html">查看按键和模型库 →</a></div>
+<div><h2>在另一台电脑继续</h2><p>按 Ctrl S 或 ⌘ S，导出 .relay 文件。新电脑使用相同版本，预览片段和输入来源后确认切换。外部模型请另行保留。</p><a href="验证/工作台复核.html">查看本版复核 →</a></div>
 </div>
-<div class="subnav"><a href="键鼠与模型库.html">键鼠与模型库</a><a href="电机模型/装配检视.html">电机检视</a><a href="电机模型/安装说明.html">电机型号</a><a href="负载示例/零件质量图册.html">质量图册</a><a href="动力学校核/关节扭矩分项.csv">六轴参考表</a><a href="负载示例/07-上部打印接口.json">默认参数</a><a href="Mac 构建.html">Mac 打开方式</a></div>
-<p class="note">安装版可从开始菜单打开 Relay。ZIP 请先解压，Windows 便携版打开 Windows 文件夹里的 Relay.exe，Mac 打开 Relay.html。图中只展示 CAD，组件按静止刚体计重，数据用于离线比较。</p>
+<div class="subnav"><a href="电机负载说明.html">负载说明</a><a href="检查图/腕部关节与打印接口.jpg">历史装配图</a><a href="键鼠与模型库.html">键鼠与模型库</a><a href="电机模型/装配检视.html">电机检视</a><a href="电机模型/安装说明.html">电机型号</a><a href="负载示例/零件质量图册.html">质量图册</a><a href="动力学校核/关节扭矩分项.csv">六轴参考表</a><a href="负载示例/07-上部打印接口.json">默认参数</a><a href="Mac 构建.html">Mac 打开方式</a></div>
+<p class="note">安装版可从开始菜单打开 Relay。ZIP 请先解压，Windows 便携版打开 Windows 文件夹里的 Relay.exe，Mac 打开 Relay.html。本机存档只保留最近三份。界面使用本地模拟输入，未连接真实设备。</p>
 <script>
 const view=document.getElementById('viewer'),image=view.querySelector('img'),all=document.querySelectorAll('[data-img]')
 for (const b of all) b.addEventListener('click',()=>{

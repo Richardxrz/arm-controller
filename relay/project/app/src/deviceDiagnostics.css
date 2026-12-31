@@ -1,0 +1,71 @@
+.device-page .telemetry-grid {
+  grid-template-columns:minmax(0,1.24fr) minmax(284px,1fr);
+}
+.telemetry-grid .panel {min-width:0}
+.telemetry-grid .panel-head {flex-shrink:0}
+.telemetry-label,.telemetry-state {font-size:12px;color:var(--soft);white-space:nowrap}
+.telemetry-state {border-radius:20px;padding:4px 9px;background:var(--subtle)}
+.telemetry-state:is([data-status=sampled],[data-status=zero]) {background:var(--active);color:var(--accent)}
+.device-page .telemetry-note {margin:12px var(--inner) 0;color:var(--soft);font-size:12px;line-height:1.55}
+.telemetry-rows {
+  list-style:none;display:flex;flex:1;flex-direction:column;
+  margin:0 var(--inner);padding:6px 0 12px;overflow-y:auto;min-height:0;
+}
+.telemetry-rows li {display:grid;align-items:center;gap:12px;flex:1 0 auto;max-height:82px;color:var(--medium)}
+.telemetry-rows li+li {border-top:1px solid var(--edge-soft)}
+.telemetry-input li {grid-template-columns: minmax(76px,1fr) minmax(28px,2.5fr) minmax(54px,auto);min-height:40px}
+.telemetry-input li>span {overflow-wrap:anywhere;font-size:13px;line-height:1.35}
+.telemetry-input li>b,.telemetry-links .telemetry-angle strong {
+  font:500 14px/1.4 var(--mono);color:var(--text);text-align:right;white-space:nowrap
+}
+.telemetry-bar {height:6px;position:relative;border-radius:6px;background:var(--inset)}
+.telemetry-bar::before {content:"";position:absolute;left:50%;height:12px;top:-3px;border-left:1px solid var(--line-strong)}
+.telemetry-bar i {position:absolute;top:0;bottom:0;border-radius:6px;background:var(--accent)}
+.telemetry-links .telemetry-rows {padding:0}
+.telemetry-links li {grid-template-columns:auto minmax(0,1fr) auto;min-height:55px;line-height:1.4}
+.telemetry-links li>b {font:600 12px var(--mono);color:var(--tint);padding:7px;border-radius:9px;background:color-mix(in srgb,var(--tint) 10%,transparent)}
+.telemetry-links strong {font-size:13px;color:var(--text);font-weight:540}
+.telemetry-links li>div {display:flex;flex-direction:column;gap:1px}
+.telemetry-links li span {font-size:11.5px;color:var(--soft);overflow-wrap:anywhere}
+.telemetry-angle {text-align:right}
+.telemetry-links>.secondary {margin:var(--inner);flex-shrink:0}
+.telemetry-empty {padding:20px 12px;display:grid;text-align:center;justify-items:center;align-content:center;gap:6px;flex:1;color:var(--soft);font-size:12px}
+.telemetry-empty svg {margin-bottom:5px;color:var(--faint)}
+.device-page .telemetry-session {display:flex;flex-direction:row;align-items:center;flex-shrink:0;padding:12px var(--inner);gap:var(--inner)}
+.telemetry-session h2 {font-size:13px;color:var(--medium);display:flex;align-items:center;gap:8px}
+.telemetry-session h2 svg {color:var(--soft)}
+.telemetry-session dl {display:grid;grid-template-columns:repeat(4,minmax(0,1fr));flex:1;margin:0;gap:6px}
+.telemetry-session dl>div {display:flex;flex-direction:column;gap:3px;border-left:1px solid var(--edge-soft);padding-left:var(--inner)}
+.telemetry-session dd {margin:0;font:500 13px/1.35 var(--mono);font-variant-numeric:tabular-nums;color:var(--text)}
+.telemetry-session dt {font-size:11.5px;color:var(--soft)}
+@media (max-height:765px) and (min-width:741px) {
+  .device-page .telemetry-session {padding-block:8px}
+  .telemetry-links li {min-height:47px}
+  .telemetry-input li {min-height:33px}
+  .device-page .telemetry-note {margin-top:8px}
+  .telemetry-links>.secondary {margin-block:9px}
+}
+@media (max-width:990px) {
+  .device-page .telemetry-grid {grid-template-columns:minmax(0,1.04fr) minmax(231px,1fr)}
+  .telemetry-rows li {gap:7px}
+  .telemetry-input li {grid-template-columns:minmax(62px,1fr) minmax(24px,1.5fr) minmax(48px,auto)}
+  .telemetry-links li>b {padding:5px}
+  .telemetry-input li>b,.telemetry-links .telemetry-angle strong {font-size:12px}
+  .telemetry-links li span {font-size:11px}
+  .telemetry-session dl>div {padding-left:8px}
+  .telemetry-session dd {font-size:12px}
+}
+@media (min-width:741px) and (max-width:990px) {
+  .device-page .summary:has(.danger) {flex-wrap:wrap;gap:8px 12px}
+  .device-page .summary:has(.danger) .actions {width:100%;justify-content:flex-end}
+}
+@media (max-width:740px) {
+  .device-page .telemetry-grid {grid-template-columns:minmax(0,1fr);grid-template-rows:auto auto}
+  .device-page .telemetry-session {align-items:stretch;flex-direction:column}
+  .telemetry-session dl {grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+  .telemetry-session dl>div {border:none;padding-left:0}
+  .telemetry-input li {min-height:42px}
+  .device-page .summary .actions {flex-wrap:wrap}
+  .device-page .summary>div:nth-child(2) {max-width:100%}
+  .device-page .summary p {flex-wrap:wrap;gap:4px}
+}

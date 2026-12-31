@@ -4,17 +4,23 @@ import type {LibraryModel} from './types.ts'
 type Solid={p:Float32Array;n?:Float32Array;i:Uint32Array;color?:number[];name:string}
 type Payload={code:string;wasm:string}
 const host=window as Window&{RelayCAD?:Payload}
-// Load the engine lazily so the rest of the application is self-contained.
+// Quick Look sessions can overlap the first local parser load.
+let pending:Promise<Payload>|undefined
 function loadCAD():Promise<Payload>{
   if(host.RelayCAD)return Promise.resolve(host.RelayCAD)
-  return new Promise((resolve,reject)=>{
+  if(!pending)pending=new Promise<Payload>((resolve,reject)=>{
     const el=document.createElement('script')
-    const fail=()=>reject(Error('找不到 STEP 组件，请将 Relay-CAD.js 和 Relay.html 放在同一目录。'))
+    const fail=()=>{el.remove();reject(Error('找不到 STEP 组件，请将 Relay-CAD.js 和 Relay.html 放在同一目录。'))}
     el.src='./Relay-CAD.js'
-    el.onload=()=>host.RelayCAD?resolve(host.RelayCAD):fail()
+    el.onload=()=>{
+      if(!host.RelayCAD)return fail()
+      el.remove()
+      resolve(host.RelayCAD)
+    }
     el.onerror=fail
     document.head.appendChild(el)
-  })
+  }).finally(()=>{pending=undefined})
+  return pending
 }
 const program=`
 self.onmessage=async ({data})=>{
@@ -39,25 +45,34 @@ self.onmessage=async ({data})=>{
   }catch(e){self.postMessage({error:e.message?.match(/[一-龥]/)?e.message:'STEP 解析失败，请检查文件是否完整'})}
 }
 `
-async function triangulate(file:File):Promise<Solid[]>{
+async function triangulate(file:File,signal?:AbortSignal):Promise<Solid[]>{
   const data=new Uint8Array(await file.arrayBuffer())
   if(!new TextDecoder().decode(data.subarray(0,1024)).includes('ISO-10303-21;'))throw Error('无效的 STEP 文件，需要 ISO-10303-21 格式')
+  signal?.throwIfAborted()
   const {code,wasm}=await loadCAD()
+  signal?.throwIfAborted()
   const binary=unzlibSync(Uint8Array.from(atob(wasm),s=>s.charCodeAt(0)))
   const url=URL.createObjectURL(new Blob([code,'\n',program],{type:'text/javascript'}))
   let worker:Worker|undefined,timeout=0
+  let abort:(()=>void)|undefined
   try{
     const w=worker=new Worker(url)
     return await new Promise<Solid[]>((ok,fail)=>{
+      abort=()=>fail(signal?.reason)
+      signal?.addEventListener('abort',abort,{once:true})
       timeout=window.setTimeout(()=>fail(Error('STEP 解析超过 45 秒，请先简化模型')),45000)
       w.onmessage=({data})=>data.parts?ok(data.parts):fail(Error(data.error))
       w.onerror=e=>{e.preventDefault();fail(Error('无法运行 STEP 解析器，请检查浏览器是否支持 WebAssembly'))}
       w.postMessage({file:data,binary},[data.buffer,binary.buffer])
     })
-  }finally{window.clearTimeout(timeout);worker?.terminate();URL.revokeObjectURL(url)}
+  }finally{
+    if(abort)signal?.removeEventListener('abort',abort)
+    window.clearTimeout(timeout);worker?.terminate();URL.revokeObjectURL(url)
+  }
 }
-export async function readSTEP(file:File):Promise<LibraryModel>{
-  const root=new T.Group(),parts=await triangulate(file)
+export async function readSTEP(file:File,signal?:AbortSignal):Promise<LibraryModel>{
+  const root=new T.Group(),parts=await triangulate(file,signal)
+  signal?.throwIfAborted()
   for(const s of parts){
     const g=new T.BufferGeometry()
     g.setAttribute('position',new T.BufferAttribute(s.p,3))

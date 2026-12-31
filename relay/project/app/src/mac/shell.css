@@ -1,0 +1,96 @@
+@import './sheet.css';
+@import './themes.css';
+@import './center.css';
+
+.desk-art{position:absolute;inset:0;z-index:-1;overflow:hidden;pointer-events:none}
+.desk-art.muted{opacity:.43}
+.mac-art,.mac-art svg{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+.desk-art .mac-art{height:calc(100% - var(--bottom) * .4);opacity:.59;mask-image:linear-gradient(#000e,#000b 62%,transparent 99%)}
+.desk-art .wall-aurora{opacity:.75}.desk-art .wall-graphite{opacity:.71}
+.haze-line{filter:blur(14px)}.northern-light{filter:blur(42px)}
+:root[data-scenery=graphite] .scene .tools{box-shadow:var(--cast)}
+:root[data-material=mist] .application .panel:not(.scene){border-radius:17px;backdrop-filter:blur(34px) saturate(.93);-webkit-backdrop-filter:blur(34px) saturate(.93)}
+:root[data-material=solid] .application :is(.panel:not(.scene),.scene .tools,.topbar nav,.devices,.ib.pinned){border-radius:12px;box-shadow:var(--cast);backdrop-filter:none;-webkit-backdrop-filter:none}
+:root[data-material=solid] .topbar nav button,:root[data-material=solid] .topbar nav button i{border-radius:9px}
+:root[data-material=solid] .topbar .primary{border-radius:12px}
+:root[data-scenery] .application .panel :is(.subnote,.hint,.tag-live){text-shadow:none}
+:root[data-scenery] .application .scene .tools :is(.ib:hover,.swatch:hover){background:var(--hover)}
+.topbar .top-actions .pinned{gap:6px;font-size:12px;font-weight:530}
+.topbar .top-actions .pinned:is(.tool-theme,.tool-spot){width:auto;border-radius:22px;padding:0 11px}
+.topbar .pinned kbd{font:500 10.5px/1.3 var(--ui);letter-spacing:-.08px;color:var(--soft);background:var(--subtle);border-radius:5px;padding:1px 4px}
+.topbar .pinned.tool-theme svg{color:var(--accent)}
+.topbar .top-actions .pinned:hover{box-shadow:var(--cast),0 0 0 1px var(--glass-line);transform:translateY(-1px)}
+@media(min-width:741px){
+ .topbar{display:flex;gap:clamp(9px,1.3vw,25px)}
+ .topbar .island-rail{position:relative;left:auto;top:0;transform:none;margin:auto;flex:1;align-self:center}
+ .island-rail .island{top:50%;transform:translateY(calc(-.5 * var(--il)))}
+ .topbar .top-actions{gap:6px;flex:none}
+ .topbar nav{margin:0;gap:0;position:static;transform:none}
+ .topbar nav button{padding-inline:clamp(9px,.82vw,15px)}
+}
+@media(max-width:1330px){
+ .topbar .top-actions .ib.pinned.tool-spot{padding:0;width:34px}
+ .topbar .pinned.tool-spot kbd{display:none}
+}
+@media(min-width:741px) and (max-width:1200px){
+ .topbar nav button{padding-inline:8px}
+ .topbar .top-actions{gap:5px}
+ .topbar nav button svg{display:none}
+}
+@media(max-width:1080px){
+ .topbar .top-actions .ib.pinned.tool-theme,.topbar .top-actions .ib.pinned.tool-spot,.topbar .top-actions .ib.pinned{padding:0;width:31px;height:31px}
+ .topbar .pinned.tool-theme>span{display:none}
+}
+@media(min-width:741px) and (max-width:965px){
+ .topbar{gap:6px;padding-inline:11px}
+ .topbar nav button{font-size:11.5px;padding-inline:6px}
+ .topbar .top-actions{gap:4px}
+ .topbar .primary,.topbar .primary.recording{width:32px!important;height:32px;padding:0!important;min-width:32px!important}
+ .topbar .primary span{display:none}
+ .topbar .top-actions .ib.pinned{width:28px;height:28px}
+ .topbar .wordmark svg{width:26px}
+}
+@media(min-width:741px) and (max-width:805px){
+ .topbar .top-actions .ib.pinned[data-order="4"]{display:none}
+}
+@media(max-width:740px){
+ .topbar{display:grid;grid-template-columns:auto 1fr;grid-template-rows:44px 40px;gap:0;padding-inline:12px}
+ .topbar nav{grid-column:1/-1;grid-row:2}
+ .topbar .island-rail{top:6px;left:38%}
+ .topbar .top-actions .ib.pinned[data-order="4"]{display:none}
+ .topbar .top-actions .ib.pinned{width:28px;height:28px}
+}
+@media(max-width:610px){
+ .topbar .identity b{display:none}
+ .topbar .island-rail{left:36%}
+ .topbar .top-actions .ib.pinned[data-order="3"]{display:none}
+}
+@media(max-width:460px){
+ .topbar .island-rail{left:37%}
+ .topbar .top-actions .ib.pinned[data-order="2"]{display:none}
+ .topbar{padding-inline:8px}
+ .topbar .primary,.topbar .primary.recording{width:32px!important;height:30px;padding:0!important;min-width:32px!important}
+ .topbar .primary span{display:none}
+}
+@media(max-width:372px){
+ .topbar .top-actions .ib.pinned.tool-theme,.topbar .top-actions .ib.pinned.tool-spot,.topbar .top-actions .ib.pinned{width:25px;height:26px}
+ .topbar .island-rail{left:37%}
+ .topbar .island{--iw:139px}
+ .topbar .island .environment,.topbar .island .island-toggle{padding-inline:4px;gap:3px;font-size:10px}
+ .topbar .island-line{padding-inline:3px}
+ .topbar .top-actions{gap:3px}
+}
+@media(prefers-reduced-motion:no-preference){
+ .application:not(.reduce) .desk-art{animation:mac-wall .32s ease-out}
+ .application:not(.reduce) .mac-sheet[open]{animation:sheet-pop .23s cubic-bezier(.22,.8,.35,1)}
+ .application:not(.reduce) .mac-sheet[open]::backdrop{animation:mac-wall .2s ease-out}
+ .application:not(.reduce) .mac-sheet.look-panel[open]{animation:slide-look .28s cubic-bezier(.18,.8,.25,1)}
+}
+@keyframes mac-wall{from{opacity:0}}
+@keyframes sheet-pop{from{opacity:0;transform:translateY(-6px) scale(.98)}}
+@keyframes slide-look{from{opacity:0;transform:translateX(16px) scale(.99)}}
+@media(prefers-reduced-transparency:reduce){
+ .desk-art{display:none}
+ .application,.application[data-glass][data-theme]{--frost:var(--panel);--crystal:var(--panel);--sheet:var(--panel)}
+ .application .mac-sheet,.application .island{backdrop-filter:none!important;-webkit-backdrop-filter:none!important}
+}

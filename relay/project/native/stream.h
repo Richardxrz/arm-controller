@@ -8,10 +8,60 @@
 #include <QSaveFile>
 #include <QJsonDocument>
 #include <QJsonObject>
+#include <QJsonArray>
+#include <QScopedValueRollback>
+#include <optional>
 #include <QFileDialog>
 #include <QApplication>
 #include <QPointer>
 #include <QRegularExpression>
+
+namespace relay::project {
+inline constexpr qsizetype maxBytes=32*1024*1024;
+struct Summary {int clips;int frames;};
+
+// 原生边界只验证项目结构和数量上限。数值范围、字段关联由项目编辑器负责。
+inline std::optional<Summary> inspect(const QByteArray &data){
+    if(data.size()>maxBytes)return {};
+    const auto root=QJsonDocument::fromJson(data).object();
+    const auto created=root.value("created").toString();
+    if(root.size()!=8||root.value("format").toString()!="relay-project"||root.value("version").toInt()!=1||
+       !created.contains('T')||!QDateTime::fromString(created,Qt::ISODateWithMs).isValid()||
+       !root.value("look").isObject()||!root.value("profile").isObject()||!root.value("clips").isArray())return {};
+    const auto devices=root.value("devices").toArray(),routes=root.value("routes").toArray(),clips=root.value("clips").toArray();
+    if(devices.size()<5||devices.size()>17||routes.size()!=6||clips.size()>12)return {};
+    for(const auto item:devices){
+        const auto device=item.toObject();
+        if(!device.value("id").isString()||!device.value("active").isBool()||
+           (device.contains("name")&&!device.value("name").isString()))return {};
+    }
+    for(const auto item:routes){
+        const auto route=item.toObject();
+        if(!route.value("source").isString()||!route.value("gain").isDouble()||!route.value("flip").isBool()||
+           (route.contains("rate")&&!route.value("rate").isBool()))return {};
+        if(route.contains("pair")){
+            const auto pair=route.value("pair").toArray();
+            if(pair.size()!=2||!pair.at(0).isString()||!pair.at(1).isString())return {};
+        }
+    }
+    Summary summary{int(clips.size()),0};
+    for(const auto item:clips){
+        const auto clip=item.toObject();
+        const auto frames=clip.value("frames").toArray();
+        if(clip.size()!=3||!clip.value("name").isString()||!clip.value("date").isString()||
+           frames.size()<2||frames.size()>12001)return {};
+        for(const auto row:frames){
+            const auto values=row.toArray();
+            if(values.size()!=8)return {};
+            for(int i=0;i<7;i++)if(!values.at(i).isDouble())return {};
+            const auto cut=values.at(7).toInt(-1);
+            if(cut!=0&&cut!=1)return {};
+        }
+        summary.frames+=int(frames.size());
+    }
+    return summary;
+}
+}
 
 class Source final: public QObject {
     Q_OBJECT
@@ -103,6 +153,23 @@ public slots:
         }
         writeFile(QString::fromUtf8(profile.toJson(QJsonDocument::Compact)),false,true);
     }
+    void saveProject(const QString &text){
+        if(saving_)return;
+        if(text.size()>relay::project::maxBytes){emit saved(tr("项目文件超过 32 MiB"));return;}
+        // 不重新序列化 JSON，保留前端写出的数值精度和原始 UTF-8 字节。
+        const auto data=text.toUtf8();
+        if(data.size()>relay::project::maxBytes){emit saved(tr("项目文件超过 32 MiB"));return;}
+        const auto summary=relay::project::inspect(data);
+        if(!summary||!text.isValidUtf16()){emit saved(tr("项目格式有误，未导出"));return;}
+        if(qApp->arguments().contains("--verify")){
+            qApp->setProperty("projectBytes",int(data.size()));
+            qApp->setProperty("projectClips",summary->clips);
+            qApp->setProperty("projectFrames",summary->frames);
+            emit saved(tr("项目已导出"));
+            return;
+        }
+        saveAs(data,tr("导出项目文件"),QStringLiteral("relay"),QStringLiteral("Relay-Project-"),tr("项目已导出"));
+    }
 private:
     void writeFile(const QString &csv,bool loads,bool profile=false){
         // QA exercises the entire bridge validation without displaying a file dialog.
@@ -111,21 +178,25 @@ private:
             if(profile)qApp->setProperty("loadProfileChecked",csv.contains("relay-arm2-load-v2") && csv.contains(relay::load::stepSignature));
             return;
         }
-        saving_=true;
-        QFileDialog dialog(QApplication::activeWindow(),profile?tr("导出负载参数"):loads?tr("导出电机负载"):tr("导出关节角度"));
+        saveAs(csv.toUtf8(),profile?tr("导出负载参数"):loads?tr("导出电机负载"):tr("导出关节角度"),
+               profile?QStringLiteral("json"):QStringLiteral("csv"),
+               profile?QStringLiteral("Relay-Load-Settings-"):loads?QStringLiteral("Relay-Loads-"):QStringLiteral("Relay-"),
+               profile?tr("负载参数已导出"):tr("CSV 已导出"));
+    }
+    void saveAs(const QByteArray &data,const QString &title,const QString &suffix,const QString &prefix,const QString &done){
+        const QScopedValueRollback<bool> busy(saving_,true);
+        QFileDialog dialog(QApplication::activeWindow(),title);
         dialog.setAcceptMode(QFileDialog::AcceptSave);
-        dialog.setDefaultSuffix(profile?QStringLiteral("json"):QStringLiteral("csv"));
-        dialog.setNameFilter(profile?QStringLiteral("JSON (*.json)"):QStringLiteral("CSV (*.csv)"));
-        dialog.selectFile((profile?QStringLiteral("Relay-Load-Settings-%1.json"):loads?QStringLiteral("Relay-Loads-%1.csv"):QStringLiteral("Relay-%1.csv")).arg(QDateTime::currentDateTime().toString(QStringLiteral("yyyyMMdd-HHmmss"))));
-        const auto accepted=dialog.exec()==QDialog::Accepted;
-        saving_=false;
-        if(!accepted || dialog.selectedFiles().isEmpty())return;
-        const QString file=dialog.selectedFiles().constFirst();
-        if(!file.endsWith(profile?".json":".csv",Qt::CaseInsensitive)){emit saved(tr("文件扩展名有误"));return;}
+        dialog.setDefaultSuffix(suffix);
+        dialog.setNameFilter(QStringLiteral("%1 (*.%2)").arg(suffix.toUpper(),suffix));
+        const auto extension=QLatin1Char('.')+suffix;
+        dialog.selectFile(prefix+QDateTime::currentDateTime().toString(QStringLiteral("yyyyMMdd-HHmmss"))+extension);
+        if(dialog.exec()!=QDialog::Accepted||dialog.selectedFiles().isEmpty())return;
+        const auto file=dialog.selectedFiles().constFirst();
+        if(!file.endsWith(extension,Qt::CaseInsensitive)){emit saved(tr("文件扩展名有误"));return;}
         QSaveFile output(file);
-        const auto data=csv.toUtf8();
         const bool ok=output.open(QIODevice::WriteOnly)&&output.write(data)==data.size()&&output.commit();
-        emit saved(ok?(profile?tr("负载参数已导出"):tr("CSV 已导出")):tr("无法保存文件"));
+        emit saved(ok?done:tr("无法保存文件"));
     }
 signals:
     void ready();

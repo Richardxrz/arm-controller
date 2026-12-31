@@ -1,4 +1,10 @@
-# Relay 0.18.0 · 六轴机械臂工作台
+# Relay 0.19.0 · 六轴机械臂工作台本地预览
+
+[打开新版工作台](relay/Relay.html) · [界面与存档操作](relay/使用说明.md) · [本地验证](relay/验证/工作台复核.md)
+
+新版支持半透明工具条、主题库、命令搜索、关节检查器和 .relay 文件。修改只在当前开发分支。以下下载和在线演示指向公开的历史版本。
+
+## 已发布的 Relay 0.18.0
 
 **[下载 Windows 安装包](https://github.com/Richardxrz/arm-controller/releases/latest/download/Relay-Setup-x64.exe)**　·　**[直接在线使用](https://richardxrz.github.io/arm-controller/relay/)**　·　[所有版本与下载](https://github.com/Richardxrz/arm-controller/releases)　·　[原版演示](https://richardxrz.github.io/arm-controller/demo/)
 

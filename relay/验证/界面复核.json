@@ -1,0 +1,178 @@
+{
+  "build": "0.19.0",
+  "base": "relay-v0.18.0",
+  "node": 73,
+  "ctest": 3,
+  "windowsQt": {
+    "project-qa": {
+      "bytes": 23939,
+      "clips": 1,
+      "frames": 187,
+      "ok": true,
+      "status": "ready"
+    },
+    "loads-qa": {
+      "cells": 6,
+      "columns": 6,
+      "csv": true,
+      "grams": "1230.910119977",
+      "joint": "IM6014",
+      "mode": "1",
+      "nm": [
+        -0.006715821839230048,
+        -9.568794807261556,
+        -7.401922361204646,
+        -1.5472532559282504,
+        -0.4000833812239698,
+        0.8294852508257294
+      ],
+      "ok": true,
+      "profile": true,
+      "residual": "3.552713678800501e-15",
+      "status": "ready",
+      "step": "1.5"
+    },
+    "relay-qa": {
+      "backend": "项目与存档\nQt 6 · C++\nv0.19.0\n15:41:15",
+      "status": "运行正常\n设备\n5/5\n采样\n99 Hz",
+      "renderer": "webgl",
+      "joints": [
+        "-19.1°",
+        "19.9°",
+        "7.7°",
+        "-17.5°",
+        "0.1°",
+        "1.4°"
+      ],
+      "cards": 5,
+      "driveInfo": true,
+      "inner": [
+        1440,
+        900
+      ],
+      "dpr": 1.5,
+      "issue": []
+    },
+    "cad-qa": {
+      "model": "bracket.step",
+      "size": "80 × 45 × 12 mm",
+      "triangles": "264",
+      "status": "模型库\n4\n导入模型\n六轴机械臂\n内置原臂 · URDF\n已挂载 5.0\n六轴机械臂 · 上部接口\n发射机构 5.0\n内置 STEP · 静态组件\nbracket.step\nSTEP · 本地副本\n拖放文件到这里\nURDF · STEP / STP · STL\n\n导入 URDF 时，请一并选中它引用的 STL 文件。"
+    },
+    "slot-result": {
+      "checks": 46,
+      "status": "pass",
+      "version": "6.10.3"
+    },
+    "save-result": {
+      "checks": 12,
+      "chooser": "fixed local path",
+      "status": "pass",
+      "version": "6.10.3",
+      "writer": "QSaveFile"
+    }
+  },
+  "browser": {
+    "webkit": {
+      "result": {
+        "engine": "webkit",
+        "file": "Relay-Offline.html",
+        "sha256": "e3dee7e5277b027b8020816dcf707f42b4c69616d3ce0667e01408e26e7eee0c",
+        "checked": "all",
+        "ok": true
+      },
+      "shell": {
+        "done": [
+          "主题预览与对比，取消不写入",
+          "六套主题、自定义颜色、保留材质、系统外观与持久化",
+          "控制中心开关、我的主题存删、恢复原版",
+          "搜索跨页、关节、视角、诊断、主题及空结果",
+          "自定义工具栏，五项重排与持久化",
+          "24 种尺寸，无工具栏重叠，抽检抽屉与控制中心"
+        ],
+        "errors": [],
+        "issues": []
+      },
+      "glass": {
+        "tests": [
+          "悬停高光跟踪、按压",
+          "交互高光关闭、记忆、系统减弱动态、三种面板与底色深浅",
+          "六套外观同姿态与 320px 收起"
+        ],
+        "errors": []
+      },
+      "projects": {
+        "done": [
+          "录制中保护、真实下载、保留切换标记与自动存档",
+          "拒绝损坏项目且原录制未变",
+          "预览取消、切换项目、来源与映射重建、参数与录制往返、撤回",
+          "最近三份轮换、重启按需恢复、独立开关、确认删除单份",
+          "窄屏、控制中心与快捷键"
+        ],
+        "errors": []
+      }
+    },
+    "edge": {
+      "result": {
+        "engine": "edge",
+        "file": "Relay-Offline.html",
+        "sha256": "e3dee7e5277b027b8020816dcf707f42b4c69616d3ce0667e01408e26e7eee0c",
+        "checked": "all",
+        "ok": true
+      },
+      "shell": {
+        "done": [
+          "主题预览与对比，取消不写入",
+          "六套主题、自定义颜色、保留材质、系统外观与持久化",
+          "控制中心开关、我的主题存删、恢复原版",
+          "搜索跨页、关节、视角、诊断、主题及空结果",
+          "自定义工具栏，五项重排与持久化",
+          "24 种尺寸，无工具栏重叠，抽检抽屉与控制中心"
+        ],
+        "errors": [],
+        "issues": []
+      },
+      "glass": {
+        "tests": [
+          "悬停高光跟踪、按压",
+          "交互高光关闭、记忆、系统减弱动态、三种面板与底色深浅",
+          "六套外观同姿态与 320px 收起"
+        ],
+        "errors": []
+      },
+      "projects": {
+        "done": [
+          "录制中保护、真实下载、保留切换标记与自动存档",
+          "拒绝损坏项目且原录制未变",
+          "预览取消、切换项目、来源与映射重建、参数与录制往返、撤回",
+          "最近三份轮换、重启按需恢复、独立开关、确认删除单份",
+          "窄屏、控制中心与快捷键"
+        ],
+        "errors": []
+      }
+    }
+  },
+  "webkitMacKeys": {
+    "platform": "Windows / WebKit / Meta 键模拟",
+    "page": "Relay-Offline.html",
+    "sha256": "e3dee7e5277b027b8020816dcf707f42b4c69616d3ce0667e01408e26e7eee0c",
+    "checks": [
+      "⌘ K、搜索与手势面板可用",
+      "⌘ S 打开项目面板，Esc 返回",
+      "系统深浅色切换，取消预览可还原",
+      "停用 IndexedDB 时显示提示，仍可导出 .relay"
+    ],
+    "errors": []
+  },
+  "desktopTest": "Windows x64",
+  "physicalMac": false,
+  "hardware": false,
+  "builtPageSha256": "d8e45b6d8d9c5ae4a6de03cb1f9565af309df7cf9e88ed3a3abf8c08189f2b58",
+  "frameFidelity": {
+    "frames": 121,
+    "cutAtIndex": 60,
+    "modeDifferenceCSV": 16,
+    "modeDifferenceProject": 0,
+    "maxFrames": 144012
+  }
+}

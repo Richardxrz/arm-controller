@@ -3,7 +3,8 @@ import {OrbitControls} from 'three/examples/jsm/controls/OrbitControls.js'
 import {useGPU} from './studio.ts'
 import {finishes,sheetOpacity} from './finish.ts'
 import {bounds,model} from './model.ts'
-import {orbitPath,progress} from './orbit.ts'
+import {expandFrame,orbitPath,progress} from './orbit.ts'
+import {bindGestures} from './gestures.ts'
 import {oblique,projection} from './framing.ts'
 import {bus} from './engine.ts'
 import {home} from './signal.ts'
@@ -12,13 +13,13 @@ import {software} from './software.ts'
 
 export type CameraView='斜视'|'正视'|'侧视'|'俯视'
 export type CameraState={
-  position:T.Vector3;target:T.Vector3;extent:T.Vector3;zoom:number
+  position:T.Vector3;target:T.Vector3;extent:T.Vector3;zoom:number;adaptive:boolean
 }
 export type StageParams={
   saved:CameraState|null;
   payload:SVGSVGElement; showPayload:()=>boolean;
-  root:HTMLDivElement; overlay:HTMLDivElement; gizmo:SVGSVGElement; position:HTMLDivElement;
-  pose:(now:number)=>number[]; live:()=>boolean; selected:()=>number; onPick:(i:number)=>void
+  root:HTMLDivElement; overlay:HTMLElement; gizmo:SVGSVGElement; position:HTMLDivElement;
+  pose:(now:number)=>number[]; live:()=>boolean; selected:()=>number; onPick:(i:number)=>void; onCenter:()=>void
 }
 const cameraDirections:Record<CameraView,number[]>={
   斜视:oblique,正视:[0,.045,1],侧视:[1,.08,.001],俯视:[0,1,.0001]
@@ -70,31 +71,40 @@ export function createViewer(params:StageParams){
   controls.zoomSpeed=.8
   let w=0,h=0,size=new T.Vector3(),req=0,alive=true,previous=-100
   let force=true,cameraChanged=true
+  let adaptive=params.saved?.adaptive??true,dragging=false
+  let scale=0,rulerRoom=104,topTools=false
+  const toolbar=root.parentElement?.querySelector<HTMLElement>('.scene-head .tools')
+  const layout=()=>{
+    const top=(toolbar?.parentElement?.offsetTop??0)<h/2
+    const room=top?104:Math.max(0,(w-(toolbar?.offsetWidth??370))/2-105)
+    if(top!==topTools||room!==rulerRoom)scale=0
+    topTools=top;rulerRoom=room
+  }
   const schedule=()=>{if(alive&&!req&&!document.hidden)req=requestAnimationFrame(tick)}
   const invalidate=()=>{force=true;schedule()}
-  const changed=()=>{cameraChanged=true;schedule()}
+  const changed=()=>{if(dragging)adaptive=false;cameraChanged=true;schedule()}
   controls.addEventListener('change',changed)
   const frame=()=>{
     const width=Math.max(1,root.clientWidth),heightPx=Math.max(1,root.clientHeight)
     if(width<2||heightPx<2)return
     if(w!==width||h!==heightPx){
-      w=width;h=heightPx
+      w=width;h=heightPx;scale=0;layout()
       engine.resize(w,h)
     }
     const aspect=w/h
-    projection(camera,aspect,size,h,!!root.closest('.replay,.scene.full')||w<514&&w>346&&window.innerWidth>740)
+    projection(camera,aspect,size,h,topTools)
     controls.update()
     changed()
   }
-  let scale=0
   const scaleBar=()=>{
     const height=camera.top-camera.bottom
     if(scale===h*camera.zoom/height)return
     scale=h*camera.zoom/height
     const gauge=root.parentElement?.querySelector<HTMLElement>('.measure')
     if(gauge){
+      gauge.style.visibility=rulerRoom<42?'hidden':''
       const unit=h*camera.zoom/height
-      const mm=[1,2,5,10,20,50,100,200,500,1000].filter(n=>n*unit<=Math.min(104,w*.2)).at(-1)??1
+      const mm=[1,2,5,10,20,50,100,200,500,1000].filter(n=>n*unit<=Math.min(104,w*.2,rulerRoom)).at(-1)??1
       gauge.style.width=String(unit*mm)+'px'
       gauge.querySelector('span')!.textContent=mm+' mm'
     }
@@ -102,8 +112,20 @@ export function createViewer(params:StageParams){
   type Tween={path:ReturnType<typeof orbitPath>,clock:ReturnType<typeof progress>,center:T.Vector3,target:T.Vector3,
     fromSize:T.Vector3,toSize:T.Vector3,startZoom:number,finalZoom:number,zoomClock?:ReturnType<typeof progress>}
   let transition:Tween|null=null
-  const stopMove=()=>{transition=null}
-  controls.addEventListener('start',stopMove)
+  const stopMove=()=>{if(transition)adaptive=false;transition=null}
+  const dragStart=()=>{dragging=true;stopMove()}
+  const dragEnd=()=>{dragging=false}
+  // Discard any remaining drag momentum before a preset or direct manipulation.
+  // Do not let a previous orbit continue underneath the user's next gesture.
+  const steady=()=>{
+    const held=camera.position.clone(),pivot=controls.target.clone()
+    controls.enableDamping=false;controls.update()
+    controls.target.copy(pivot);camera.position.copy(held);controls.update()
+    controls.enableDamping=!bus.reduced
+    camera.updateMatrixWorld()
+  }
+  controls.addEventListener('start',dragStart)
+  controls.addEventListener('end',dragEnd)
   const moveTo=(destination:T.Vector3,direction:T.Vector3,extent:T.Vector3,zoom:number,duration:number)=>{
     const from=camera.position.clone().sub(controls.target).normalize()
     const center=controls.target.clone()
@@ -169,10 +191,8 @@ export function createViewer(params:StageParams){
   }
   const view=(mode:CameraView,useCurrent=false,animate=true)=>{
     const direction=new T.Vector3().fromArray(cameraDirections[mode]).normalize()
-    // Flush old drag momentum without applying it to the new start position.
-    const held=camera.position.clone(),pivot=controls.target.clone()
-    controls.enableDamping=false;controls.update()
-    controls.target.copy(pivot);camera.position.copy(held);controls.update();controls.enableDamping=!bus.reduced
+    steady()
+    adaptive=true
     const aim=camera.clone()
     aim.position.copy(direction).multiplyScalar(1300)
     aim.lookAt(0,0,0);aim.updateMatrixWorld()
@@ -187,6 +207,23 @@ export function createViewer(params:StageParams){
     const center=box.getCenter(new T.Vector3()).applyMatrix4(aim.matrixWorld)
     arm.pose(params.pose(performance.now()))
     moveTo(center,direction,box.getSize(new T.Vector3()),1,animate?-1:0)
+  }
+  // Project the eight cached corners of each part instead of scanning the
+  // complete mesh on every pose change. Manual navigation always takes priority.
+  const visible=new T.Box3(),partBox=new T.Box3(),local=new T.Matrix4()
+  const keepInFrame=()=>{
+    if(!adaptive||dragging||transition||camera.zoom!==1)return
+    visible.makeEmpty()
+    camera.updateMatrixWorld()
+    for(const part of arm.parts)if(part.visible){
+      if(!part.geometry.boundingBox)part.geometry.computeBoundingBox()
+      local.multiplyMatrices(camera.matrixWorldInverse,part.matrixWorld)
+      visible.union(partBox.copy(part.geometry.boundingBox!).applyMatrix4(local))
+    }
+    const fit=expandFrame(camera,size,visible,topTools)
+    if(!fit)return
+    moveTo(controls.target.clone().add(fit.offset),
+      camera.position.clone().sub(controls.target).normalize(),fit.size,1,220)
   }
   const point=new T.Vector3(),quat=new T.Quaternion()
   const unit=[new T.Vector3(1,0,0),new T.Vector3(0,0,-1),new T.Vector3(0,1,0)]
@@ -237,6 +274,7 @@ export function createViewer(params:StageParams){
     prevPose=pose
     layers()
     surface()
+    keepInFrame()
     engine.draw(bus.prefs.grid,skin==='樱铠'||!(lastMask&1))
     if(bus.prefs.coords && (force||bus.manual.every(v=>v!==null)||now-lastPosition>126||lastPosition<0)){
       // J5 origin in the URDF base frame, in millimetres, not a calibrated TCP.
@@ -277,29 +315,85 @@ export function createViewer(params:StageParams){
     camera.zoom=s.zoom;size.copy(s.extent)
     frame()
   }else view('斜视',false,false)
-  const resize=new ResizeObserver(frame);resize.observe(root)
+  const resize=new ResizeObserver(()=>{layout();frame()})
+  resize.observe(root)
+  if(toolbar)resize.observe(toolbar)
   const ray=new T.Raycaster()
-  const start=new T.Vector2()
-  const down=(e:PointerEvent)=>start.set(e.clientX,e.clientY)
-  const up=(e:PointerEvent)=>{
-    if(e.button!==0||start.distanceTo(new T.Vector2(e.clientX,e.clientY))>5)return
+  const screenPoint=(clientX?:number,clientY?:number)=>{
     const rect=canvas.getBoundingClientRect()
-    ray.setFromCamera(new T.Vector2((e.clientX-rect.left)/w*2-1,1-(e.clientY-rect.top)/h*2),camera)
-    const hit=ray.intersectObjects(arm.parts,false).find(x=>x.object.visible)
-    const idx=hit?(hit.object.userData.attachment?5:hit.object.userData.drive??hit.object.userData.shell??Math.max(0,arm.parts.indexOf(hit.object as T.Mesh)-1)):-1
-    params.onPick(idx===params.selected()?-1:idx)
+    const x=((clientX??(rect.left+rect.width/2))-rect.left)/Math.max(1,rect.width)
+    const y=((clientY??(rect.top+rect.height/2))-rect.top)/Math.max(1,rect.height)
+    return new T.Vector2(2*T.MathUtils.clamp(x,0,1)-1,1-2*T.MathUtils.clamp(y,0,1))
   }
-  canvas.addEventListener('pointerdown',down);canvas.addEventListener('pointerup',up)
+  const hitAt=(x:number,y:number)=>{
+    camera.updateMatrixWorld()
+    ray.setFromCamera(screenPoint(x,y),camera)
+    return ray.intersectObjects(arm.parts,false).find(hit=>hit.object.visible)?.object as T.Mesh|undefined
+  }
+  const shift=(offset:T.Vector3)=>{
+    camera.position.add(offset)
+    controls.target.add(offset)
+    controls.update()
+    camera.updateMatrixWorld()
+    changed()
+  }
+  const unbind=bindGestures(root,canvas,{
+    mapped:()=>bus.connected('mouse')&&bus.routes.some(r=>r.source==='mouse.5'),
+    interrupt:stopMove,
+    select:(x,y)=>{
+      const hit=hitAt(x,y)
+      const index=hit?(hit.userData.attachment?5:hit.userData.drive??hit.userData.shell??Math.max(0,arm.parts.indexOf(hit)-1)):-1
+      params.onPick(index>=0&&index<6?index:-1)
+    },
+    focus:(x,y)=>{
+      const hit=hitAt(x,y)
+      if(!hit){params.onCenter();return}
+      adaptive=false;steady()
+      const box=new T.Box3().setFromObject(hit)
+      if(box.isEmpty())return
+      const center=box.getCenter(new T.Vector3())
+      const diameter=box.getSize(new T.Vector3()).length()
+      const zoom=.62*Math.min(camera.right-camera.left,camera.top-camera.bottom)/Math.max(1,diameter)
+      const dir=camera.position.clone().sub(controls.target).normalize()
+      moveTo(center,dir,size.clone(),T.MathUtils.clamp(zoom,1,controls.maxZoom),330)
+    },
+    pan:(dx,dy)=>{
+      adaptive=false;stopMove();steady()
+      const rect=canvas.getBoundingClientRect()
+      // Match native scroll direction and translate exactly in CSS pixels at any zoom.
+      shift(new T.Vector3(dx*(camera.right-camera.left)/Math.max(1,rect.width),
+        -dy*(camera.top-camera.bottom)/Math.max(1,rect.height),0)
+        .multiplyScalar(1/camera.zoom).applyQuaternion(camera.quaternion))
+    },
+    zoomAt:(ratio,turn,x,y)=>{
+      adaptive=false;stopMove();steady()
+      const ndc=screenPoint(x,y)
+      // Anchor the point under the user's fingers on the camera target plane.
+      const depth=controls.target.clone().project(camera).z
+      const point=new T.Vector3(ndc.x,ndc.y,depth)
+      const before=point.clone().unproject(camera)
+      camera.zoom=T.MathUtils.clamp(camera.zoom*ratio,controls.minZoom,controls.maxZoom)
+      camera.updateProjectionMatrix()
+      if(turn){
+        const dir=camera.position.clone().sub(controls.target)
+        dir.applyAxisAngle(camera.up,-turn)
+        camera.position.copy(controls.target).add(dir)
+        controls.update();camera.updateMatrixWorld()
+      }
+      shift(before.sub(point.unproject(camera)))
+    }
+  })
   return {
     view,invalidate,
     snapshot:():CameraState=>{
       // Each workspace owns its viewpoint, even though they share a renderer.
       // A preset chosen just before navigating resolves to its destination.
-      if(transition)return {position:transition.target.clone().addScaledVector(transition.path.at(1),1300),
+      if(transition)return {adaptive,position:transition.target.clone().addScaledVector(transition.path.at(1),1300),
         target:transition.target.clone(),zoom:transition.finalZoom,extent:transition.toSize.clone()}
-      return {position:camera.position.clone(),target:controls.target.clone(),zoom:camera.zoom,extent:size.clone()}
+      return {adaptive,position:camera.position.clone(),target:controls.target.clone(),zoom:camera.zoom,extent:size.clone()}
     },
     zoom:(k:number)=>{
+      adaptive=false
       // A button zoom takes over the visible scale while a preset finishes its orbit.
       // Additional clicks accumulate against the button target only.
       const m=transition
@@ -318,9 +412,10 @@ export function createViewer(params:StageParams){
     dispose:()=>{
       alive=false;cancelAnimationFrame(req)
       resize.disconnect()
-      controls.removeEventListener('start',stopMove)
+      controls.removeEventListener('start',dragStart)
+      controls.removeEventListener('end',dragEnd)
       controls.removeEventListener('change',changed);controls.dispose()
-      canvas.removeEventListener('pointerdown',down);canvas.removeEventListener('pointerup',up)
+      unbind()
       canvas.removeEventListener('webglcontextrestored',invalidate)
       document.removeEventListener('visibilitychange',invalidate)
       canvas.remove()

@@ -1,0 +1,73 @@
+import {Activity,Box,ChevronLeft,Command,Settings2,Workflow,ChartNoAxesCombined,Layers,History,Palette,Search,SunMoon,PanelsTopLeft,Grid2X2,Cable,Rotate3D,Move3D,Hand,PanelTop,Upload,Sun,Monitor,MousePointer2,FolderOpen,type LucideIcon} from 'lucide-react'
+import {collection,skies} from '../appearance.ts'
+import {joints} from '../signal.ts'
+
+export type RunCommand=(id:string)=>void
+export type Action={id:string;name:string;group:string;tags:string;icon:LucideIcon}
+export const toolKeys=['theme','spot','prefs','dark','grid','health','gesture','edit','project'] as const
+export type Tool=typeof toolKeys[number]
+export const defaultBar:Tool[]=['spot','theme','dark','prefs']
+export const entry=(id:string,name:string,group:string,tags:string,icon:LucideIcon):Action=>({id,name,group,tags,icon})
+export const tools:Record<Tool,Action>={
+  project:entry('project','项目与存档','文件','保存 导出项目 另存为 备份 自动存档 恢复 打开文件 project save relay file',FolderOpen),
+  spot:entry('spot','全局搜索','工具','聚焦 聚合 spotlight search find 查找',Search),
+  theme:entry('theme','主题库','外观','换肤 风格 外观 皮肤 配色 主题 外观颜色 库 玻璃 液态 高光 透明度 背景色 theme palette color glass',Palette),
+  prefs:entry('prefs','工作台设置','工具','设置 偏好 preferences settings',Settings2),
+  dark:entry('dark','切换主题','外观','白天 黑夜 夜间 日间 浅色 深色 light dark',SunMoon),
+  grid:entry('grid','地面网格','视图','参考线 grid',Grid2X2),
+  health:entry('health','采样诊断','工具','采样率 帧率 延迟 统计 性能 诊断 health fps hz',Activity),
+  gesture:entry('gesture','手势设置','视图','触控板 鼠标 缩放 旋转 gestures trackpad',Hand),
+  edit:entry('edit','自定义工具栏','工具','按钮 排序 隐藏 导航 拖动 toolbar bar',PanelTop)
+}
+export const apple=typeof navigator!=='undefined'&&/Mac|iPhone|iPad|iPod/i.test(navigator.platform)
+export const combo=apple?'⌘ K':'Ctrl K'
+export const toolKey='relay.toolbar.v1'
+export function parseTools(raw:unknown):Tool[]{
+  if(!Array.isArray(raw))return defaultBar
+  const valid=raw.filter(id=>toolKeys.includes(id))
+  const list=[...new Set(valid)] as Tool[]
+  return list.length?list.slice(0,5):defaultBar
+}
+export function readTools(){
+  try{return parseTools(JSON.parse(localStorage.getItem(toolKey)||'null'))}catch{return defaultBar}
+}
+export function actions(dark:boolean):Action[]{
+  const group='打开页面'
+  return [
+    tools.theme,tools.project,
+    entry('library','模型库',group,'CAD 预览 URDF STEP STL library models 模型库 mxk',Box),
+    entry('mapping','输入映射',group,'键盘 鼠标 键位 配置 方案 按键 绑定 key mapping',Workflow),
+    entry('playback','数据回放',group,'录制 记录 replay CSV playback 历史 曲线',History),
+    entry('devices','设备中心',group,'输入 源 设备 devices STM32 ESP32',Cable),
+    entry('home','工作台',group,'主界面 首页 home dashboard',PanelsTopLeft),
+    entry('center','控制中心','工具','状态岛 灵动岛 控制中心 panel',Command),
+    tools.prefs,tools.health,tools.edit,
+    {...tools.dark,name:dark?'切换至浅色':'切换至深色'},
+    entry('importModel','导入模型','模型库','打开 拖入 文件 STEP STL URDF import',Upload),
+    entry('importClip','导入 CSV','数据回放','导入历史动作 回放 import csv',FolderOpen),
+    entry('mode','查看模拟环境','工具','数据来源 环境 模拟',Monitor),
+    ...joints.map((name,i)=>entry('j:'+i,'J'+i+'  '+name,'关节检查器','关节 检查器 定位 电机 轴 '+(i+1)+' joint',Move3D)),
+    ...['斜视','正视','侧视','俯视','居中适配','重置视角','放大视图'].map((view,i)=>entry('view:'+view,view,'模型视图','镜头 摄像机 视角 视图 camera '+['iso','front','side','top','center','reset','full'][i],Rotate3D)),
+    tools.gesture,tools.grid,
+    entry('marks','关节标注','视图','标记 标注 label',Layers),
+    entry('coords','末端坐标','视图','坐标 XYZ',MousePointer2),
+    entry('reduce','减少动效','外观','动画 过渡 motion',ChevronLeft),
+    entry('sky','主题背景','外观','壁纸 风景 天空 背景图案 background',Sun),
+    ...skies.map(s=>entry('wall:'+s,collection[s].name,'预览主题','颜色 '+s+' '+collection[s].desc,Palette)),
+    entry('wave','暂停或继续波形','工作台','冻结 暂停 曲线 恢复 wave',ChartNoAxesCombined)
+  ]
+}
+const clean=(t:string)=>t.toLowerCase().normalize('NFKC').replace(/[\s._-]+/g,'')
+export function matching(items:Action[],q:string,history:string[]){
+  const query=clean(q)
+  if(!query){
+    const options=history.map(id=>items.find(x=>x.id===id)).filter((v):v is Action=>!!v)
+    return [...options,...items.filter(x=>!options.includes(x))]
+  }
+  return items.map(x=>{
+    const label=clean(x.name)
+    const rank=label===query?0:label.startsWith(query)?1:label.includes(query)?2:clean(x.tags).includes(query)?3:
+      clean(x.group).includes(query)?4:clean(x.id)===query?5:6
+    return {x,rank}
+  }).filter(v=>v.rank<6).sort((a,b)=>a.rank-b.rank).map(v=>v.x)
+}

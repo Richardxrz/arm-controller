@@ -1,5 +1,5 @@
 <!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="referrer" content="no-referrer"><title>Relay 0.18.0 · 使用说明 · Relay 0.18.0</title><style>
+<meta name="referrer" content="no-referrer"><title>Relay 0.19.0 · 使用说明 · Relay 0.19.0</title><style>
 *{box-sizing:border-box}
 :root{color-scheme:light;--line:#e8dee3;--base:#2b2630;--muted:#665e6a;--rose:#972959;--pink:#f9e8ef;--bg:#fbf9fb}
 body{margin:0;color:var(--base);font:16px/1.78 -apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif;font-variant-numeric:tabular-nums;background:radial-gradient(ellipse 90vw 59vh at 86% -19%,#fae2ec,transparent),var(--bg);overflow-wrap:anywhere}
@@ -39,7 +39,7 @@ footer{padding:23px 0 50px;margin-top:45px;border-top:1px solid var(--line);disp
 .lead p{margin:1em 0 1.5em}
 .kicker{color:var(--rose);font-size:14px;font-weight:650;letter-spacing:.075em}
 figure{min-width:0;margin:0}
-#viewer{border-radius:23px;overflow:hidden;box-shadow:0 10px 32px #61273f12;background:#f1e9ee;display:block;aspect-ratio:5/3}
+#viewer{border-radius:23px;overflow:hidden;box-shadow:0 10px 32px #61273f12;background:#f1e9ee;display:block;aspect-ratio:8/5}
 #viewer img{display:block;width:100%;height:100%;object-fit:contain}
 .tabs{display:flex;gap:4px;flex-wrap:wrap;margin:14px 0 0;justify-content:center}
 button{color:#584e59;font:inherit;font-size:14px;font-weight:600;border:1px solid transparent;background:transparent;padding:6px 15px;border-radius:22px;cursor:pointer}
@@ -57,10 +57,10 @@ button:hover{border-color:#d6bac9}
 @media(max-width:500px){body{font-size:15px}header,main,footer{width:92%}nav{gap:12px}nav a{font-size:13px}header strong{font-size:23px;margin-right:0}header .cta{display:none!important}button{padding:6px 8px;font-size:13px}pre{font-size:13px;padding:16px}h2{font-size:22px}.shelf{gap:20px}td{font-size:14px}th,td{padding:10px}.tabs{gap:1px}article{margin-top:26px}}
 @media print{header,footer,nav,.tabs,.buttons,.subnav{display:none}main{width:100%}body,td{font-size:10pt;background:white;color:black}article{margin:0}table,pre{font-size:9pt}tr,pre{break-inside:avoid}h1,h2,h3{break-after:avoid}a{color:inherit;text-decoration:none}pre{color:black;background:#fafafa;border:1px solid #ccc;white-space:pre-wrap}th,td{padding:6px;min-width:0!important}.scroll{border-radius:0;overflow:visible}h2{font-size:16pt}}
 </style></head>
-<body><header><a href="先读我.html"><strong>Relay</strong><small>0.18.0　/　机械臂工作台</small></a>
-<nav><a href="使用说明.html">使用说明</a><a href="负载公式与校核.html">计算公式</a><a href="验证/复核结果.html">验证记录</a><a class="cta" href="Relay.html">打开工作台 ↗</a></nav></header>
+<body><header><a href="先读我.html"><strong>Relay</strong><small>0.19.0　/　机械臂工作台</small></a>
+<nav><a href="使用说明.html">使用说明</a><a href="负载公式与校核.html">计算公式</a><a href="验证/工作台复核.html">验证记录</a><a class="cta" href="Relay.html">打开工作台 ↗</a></nav></header>
 <main><article>
-<h1>Relay 0.18.0 · 使用说明</h1>
+<h1>Relay 0.19.0 · 使用说明</h1>
 <p>可直接查看 <a href="电机负载说明.html">电机负载说明</a> 和 <a href="键鼠与模型库.html">键鼠与模型库</a>。</p>
 <h2>打开</h2>
 <ul>
@@ -70,6 +70,24 @@ button:hover{border-color:#d6bac9}
 <li>浏览器版与 Qt 版显示相同界面。浏览器使用 TypeScript 模拟时钟，Qt 使用 C++ 工作线程，经 QWebChannel 成批发送数据。显示的 Hz 是采样速率，独立于屏幕帧率。</li>
 <li>在不支持 WebGL 2 的设备上，程序会尝试 CPU 绘制。材质、玻璃、高光、阴影和帧率都可能有差别。</li>
 </ul>
+<h2>主题和小组件</h2>
+<p>在右上角打开「主题库」，点一张卡片可在当前视图上试色。按住「按住对比」查看更换之前的效果。眼睛按钮能收起面板，左右箭头可让面板暂时移到窗口另一边。「应用主题」确认搭配，取消或 Esc 回到进入面板时的外观。</p>
+<ul>
+<li>浅色默认「柔光」。把底色浓度调低可以突出透明连杆。选择「素灰」可消去色调，「风景」可找回原来的图案。极光夜和石墨灰保留各自的深色背景。</li>
+<li>「液态玻璃」用于导航、工具条和悬浮控件。移动指针时局部高光跟随，按下时短暂收拢。背景始终静止。图表和读数区有更高的不透明度下限。</li>
+<li>只想保留玻璃感时，关闭「交互高光」。选择「柔雾玻璃」会增加遮挡，选择「实色面板」关闭半透明效果。应用或系统启用减少动效时，高光和回弹也会停用。</li>
+<li>勾选「换主题时保留材质」可单独比较底色。「存为新主题」可在本机保留 16 套搭配。项目文件只携带当前应用的主题。</li>
+</ul>
+<h2>快捷操作</h2>
+<div class="scroll"><table><thead><tr><th scope="col">入口</th><th scope="col">操作</th></tr></thead><tbody><tr><td>Ctrl + K 或 ⌘ K</td><td>搜索页面、主题、设备和片段。输入 J4 可直接打开对应关节的检查器</td></tr><tr><td>Ctrl + S 或 ⌘ S</td><td>打开「项目与存档」，选择导出、恢复或读取文件</td></tr><tr><td>顶部状态区</td><td>在控制中心切换网格、标注、坐标、深浅色、减少动效和面板不透明度</td></tr><tr><td>右击顶部工具栏</td><td>拖动或用箭头调整顺序，可固定 1 至 5 项。窄窗口会把显示不下的项目收进控制中心</td></tr><tr><td>关节名称或模型关节</td><td>在工作台查看实际输入来源、按键与波形，可固定检查器并跳转到映射设置</td></tr><tr><td>片段或模型列表的预览按钮</td><td>用空格打开或收起快速查看，左右键切换，Esc 返回。预览不会替换当前所选条目</td></tr><tr><td>视图右侧手势设置</td><td>在自动识别、触控板和鼠标间切换，支持双指平移和捏合缩放。浏览器可能接管部分手势</td></tr></tbody></table></div>
+<h2>项目与存档</h2>
+<ol>
+<li>在「输入映射」点「应用映射」，录制结束后再打开「项目与存档」。选择「导出 .relay」，在系统对话框或浏览器下载列表里确认文件已保存。</li>
+<li>在另一台电脑的 0.19.0 中选「打开文件」，核对片段、帧数、主题和设备数。点「确认切换」后才会替换当前配置。有录制时自动进入数据回放。该动作不会把回放内容发给设备。</li>
+<li>想切换回去，可在当前会话内选「撤回上次项目切换」。切换时未应用的输入草稿和手动角度会被清空。要长期保留两个项目，请各自导出。</li>
+</ol>
+<p>项目文件上限为 32 MiB。文件保存六路已应用的映射、输入来源与启用状态、虚拟节点、当前外观、负载参数，以及已完成录制的原始时间、角度和不连续点。文件不会嵌入外部模型、键盘事件历史、个人主题库、其他映射方案、日志或本地路径。导出的文件是可以读取的 JSON，分享前请检查片段和节点名称。</p>
+<p>录制列表、已应用映射、输入来源或负载参数变化后，默认在本机自动保留最近 3 份存档。可在面板中关闭、手动存档或删除指定存档。重新打开程序后需要主动选择存档。移动网页、更换浏览器或清理本机数据可能影响恢复。重要内容请另存为 .relay 文件。</p>
 <h2>先核对接口和关节</h2>
 <p>首次启动默认挂载 5.0 组件。点右侧关节面板底部的质量，选择「接口与朝向 → 对照照片」，可单独查看顶部黑色三辐打印件。切回「轴侧」或「俯视」，用「前侧」「侧向」「后侧」比较三种朝向，改动后点「应用参数」。前侧为预览假设，实机零位待核。<a href="检查图/顶部打印接口.jpg">顶部接口</a>和<a href="检查图/三种朝向.jpg">同一视角的三种朝向</a>可直接放大查看。</p>
 <p>J4 是双板间的纵向 4340，J5 是靠近 M2006 的横向 4340。查看电机时点击相应关节名称可定位。M2006 只随 J5 计重。末端组件随腕部运动，内部保持静止。</p>
@@ -84,9 +102,9 @@ button:hover{border-color:#d6bac9}
 </ul>
 <p>六轴计算使用内置 arm2 与当前外载配置，临时导入模型只用于预览。无连续轨迹时会暂时只显示重力。参考峰值占比无法反映允许持续负载。</p>
 <h2>调整画面</h2>
-<p>点击模型工具栏的视角名称可切换斜视、正视、侧视和俯视。转向中再次选择会从当前镜头继续。按住左键拖动旋转，滚轮调整远近，右键拖动平移。双击模型区域按当前姿态居中。点击重置返回初始构图。大图和弹窗可按 Esc 退出。回放页和工作台各自记住镜头，刷新后恢复初始视角。</p>
+<p>点击模型工具栏的视角名称可切换斜视、正视、侧视和俯视。转向中再次选择会从当前镜头继续。按住左键拖动旋转，滚轮调整远近，右键拖动平移。双击模型可以聚焦，双击空白可以重新构图。点击重置返回初始构图。大图和弹窗可按 Esc 退出。回放页和工作台各自记住镜头，刷新后恢复初始视角。</p>
 <p>粉晶、烟晶、冰晶为三种半透明材质，钛银、岩黑、琥珀、原色为实色。「樱铠」保留前一版机甲的造型，使用分件烤漆与金属反射。它是独立展示层，沿用同一套六轴姿态。查看电机时会回到上次使用的基础材质。选择皮肤不会改动角度、CSV、URDF 或惯量。部分浏览器会记住外观偏好。</p>
-<p>点顶部黑色状态区可展开诊断。右上角可切换深浅色，在设置中管理背景、网格、标记与动效。若启用了系统或应用的减少动效偏好，镜头直接定位。</p>
+<p>点顶部黑色状态区展开控制中心，点下方「诊断」查看整体数据流。右上角可切换深浅色，在设置中管理背景、网格、标记与动效。若启用了系统或应用的减少动效偏好，镜头直接定位。</p>
 <h2>试一次输入映射</h2>
 <ol>
 <li>在「设备中心」检查五个初始输入源。六轴控制器、STM32、ESP32 为虚拟设备，键盘和鼠标仅读取工作窗口内的事件。</li>
@@ -97,7 +115,7 @@ button:hover{border-color:#d6bac9}
 <p>J5 坐标以毫米表示模型中末端关节原点，工具中心未标定。±90° 是演示范围，不能用来设定实体关节的限位。</p>
 <h2>录制、导入和保存</h2>
 <p>点「开始录制」，操作关节，再点「停止录制」。切到「数据回放」可以选择片段、暂停、拖动时间轴和导出。使用「导入」可打开随附的 Relay-demo.csv。内置演示为 12 秒，外部示例为 16 秒。导入只用于回放。</p>
-<p>一次会话最多保留 12 个用户片段，另外保留内置示例。<b>退出或刷新会清空内存里的片段，重要录制请先导出。</b> 每段最多 120 秒、2 至 12001 帧、文件不超过 2 MB。UTF-8 CSV 首行应为</p>
+<p>可同时保留 12 个用户片段，另外保留内置示例。单段最多 120 秒，2 至 12001 帧。七列 CSV 文件上限为 2 MB，适合表格分析。CSV 不保留不连续点，时间和角度精度为三位小数。原精度回放请使用项目文件。UTF-8 CSV 首行应为</p>
 <pre>time_s,J0_deg,J1_deg,J2_deg,J3_deg,J4_deg,J5_deg
 0,0,0,0,0,0,0
 0.01,0.1,0,0,0,0,0</pre>
@@ -106,4 +124,4 @@ button:hover{border-color:#d6bac9}
 <p>装配检视为单独离线工具。点「四台」查看一台 8009 加三台 4340，点「五台含 J1」可加入交接记录的肩部 8009。切换分解后，质心仍按装配位置计算。壳体和惯量是近似值。</p>
 <p>目前没有串口、CAN、实际 USB HID 采集、跨机同步、摄像头或执行器输出。后续可把设备适配、时间戳和队列放入原生层，共用映射与回放界面。目前已对照独立数学模型核算扭矩，只核对过三个预设下末端显示网格的静态穿插。未做实机测量、真实控制闭环或运动过程碰撞检查。</p>
 </article></main>
-<footer><span>Relay 0.18.0　·　离线模型预览与估算　·　未连接实机</span><a href="先读我.html">返回图文入口 ↑</a></footer></body></html>
+<footer><span>Relay 0.19.0　·　离线模型预览与估算　·　未连接实机</span><a href="先读我.html">返回图文入口 ↑</a></footer></body></html>

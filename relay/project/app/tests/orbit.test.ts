@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {Vector3} from 'three'
-import {orbitPath,progress} from '../src/orbit.ts'
+import {Box3,OrthographicCamera,Vector3} from 'three'
+import {expandFrame,orbitPath,progress} from '../src/orbit.ts'
 
 test('四个视角的 12 条路径保持单位半径，俯视终点的方位角没有突跳',()=>{
   const dirs=[[.325,.475,1],[0,.045,1],[1,.08,.001],[0,1,.0001]].map(q=>new Vector3().fromArray(q).normalize())
@@ -51,4 +51,20 @@ test('中途反向起点连续，转动走短弧',()=>{
   const mid=path.at(.5).clone()
   assert.ok(mid.z<-.9999)
   assert.ok(orbitPath(mid,a).at(0).distanceTo(mid)<1e-9)
+})
+
+test('预设构图只在接近边缘时扩展，手臂收回后不反复推拉镜头',()=>{
+  const c=new OrthographicCamera(-450,450,240,-260),size=new Vector3(570,375,145)
+  const inside=new Box3(new Vector3(-298,-207,-1300),new Vector3(350,190,-1100))
+  assert.equal(expandFrame(c,size,inside,false),null)
+  assert.ok(expandFrame(c,size,inside,true))
+  const raised=new Box3(new Vector3(-259,-181,-1420),new Vector3(480,330,-1160))
+  const next=expandFrame(c,size,raised,false)!
+  assert.deepEqual(next.offset.toArray(),[97.5,71.25,0])
+  assert.deepEqual(next.size.toArray(),[765,517.5,145])
+  const centered=raised.clone().translate(next.offset.clone().negate())
+  c.top=320;c.bottom=-360
+  assert.equal(expandFrame(c,next.size,centered,false),null)
+  assert.equal(expandFrame(c,next.size,inside,false),null)
+  assert.deepEqual(size.toArray(),[570,375,145])
 })

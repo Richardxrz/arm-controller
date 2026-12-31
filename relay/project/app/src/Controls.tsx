@@ -1,9 +1,9 @@
 import {useEffect,useRef,useState} from 'react'
-import {Check,X,Keyboard,Mouse,Settings2,Bookmark,FolderOpen} from 'lucide-react'
+import {Check,X,Settings2} from 'lucide-react'
 import {Picker,IconBtn} from './ui.tsx'
 import {useLive,bus} from './engine.ts'
 import {channels,joints,type Device,type Route,mapped} from './signal.ts'
-import {pairOf,pairText,normalKey,keyName,preset,pairs,overlaps,label,isLocal,validSaved,type Pair} from './bindings.ts'
+import {pairOf,pairText,normalKey,keyName,pairs,label,isLocal,type Pair} from './bindings.ts'
 
 type Edit=(r:Partial<Route>)=>void
 function Configure({i,r,save,close}:{i:number;r:Route;save:Edit;close:()=>void}){
@@ -63,39 +63,6 @@ export function SourceControl({i,r,d,change}:{i:number;r:Route;d:Device;change:E
     }}/>
     {isLocal(r)&&<button className="binding" title="自定义按键与响应方式" aria-label={'配置 J'+i+' 键鼠'} onClick={()=>show(true)}><Settings2 size={15}/></button>}
     {open&&<Configure i={i} r={r} save={change} close={()=>show(false)}/>}
-  </div>
-}
-const slot='relay.keymap.1'
-export function Profiles({routes,edit}:{routes:Route[];edit:(a:Route[])=>void}){
-  const save=()=>{
-    try{
-      if(!validSaved(routes)){bus.toast('临时节点无法跨会话保存，请换成常驻设备',true);return}
-      localStorage.setItem(slot,JSON.stringify(routes));bus.toast('方案已保存在本机，载入后可重新应用')
-    }catch{bus.toast('当前窗口无法使用本机存储',true)}
-  }
-  const load=()=>{
-    try{
-      const rows=JSON.parse(localStorage.getItem(slot)??'null')
-      if(!validSaved(rows))throw Error()
-      edit(rows)
-    }catch{bus.toast('本机还没有有效的保存方案',true)}
-  }
-  return <div className="profiles">
-    <button onClick={()=>edit(preset(false))}><Keyboard size={16}/>六轴键盘</button>
-    <button onClick={()=>edit(preset(true))}><Mouse size={15}/>键鼠联控</button>
-    <span>修改后点「应用映射」</span>
-    <button onClick={save}><Bookmark size={15}/>保存方案</button>
-    <button onClick={load}><FolderOpen size={15}/>载入方案</button>
-  </div>
-}
-export function HelpLine({routes}:{routes:Route[]}){
-  const shared=overlaps(routes)
-  const off=routes.map((r,i)=>!bus.connected(r.source.split('.')[0])?'J'+i:'').filter(Boolean)
-  return <div className="notice-line" role="status">
-    {off.length?off.join('、')+' 的输入设备已停用，请在设备中心启用。':
-    shared.length?'多个关节共用 '+shared.join('、')+'，按下会一起响应。':
-    routes.some(isLocal)?'点通道旁的调节图标换键或切换响应方式。°/s 表示连续调节，° 表示直接映射。仅限模拟。':
-    '选择键盘或鼠标可配置按键和响应方式。应用后解除手动接管。'}
   </div>
 }
 export function SourceBadge({i}:{i:number}){

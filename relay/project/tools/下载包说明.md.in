@@ -1,18 +1,21 @@
-# Relay 0.18.0 · 六轴机械臂工作台
+# Relay 0.19.0 · 机械臂工作台
 
-[打开图文指南](先读我.html)　[打开工作台](Relay.html)　[对比空载和挂载](负载示例/六轴负载对照.html)
+[打开工作台](Relay.html)　[图文指南](先读我.html)　[完整操作说明](使用说明.html)
 
 ## 打开程序
 
-- **Windows 安装版**　从开始菜单打开「Relay 机械臂工作台」。软件安装在你选择的目录，支持当前用户安装。退出后可从 Windows 设置的「已安装的应用」中卸载。
-- **Windows 免安装版**　完整解压，双击 Windows 文件夹里的 `Relay.exe`。请保留其他文件。
-- **Mac 版**　完整解压，双击 `Relay.html`。如需本机构建 Qt 程序，请查看[Mac 构建步骤](Mac%20构建.html)。包内没有已签名的 .app。
-- **通用浏览器版**　双击本包的 `Relay.html`，请让 `Relay-CAD.js` 和它留在一起。还可单独下载[内置 STEP 解析器的单文件版](https://github.com/Richardxrz/arm-controller/releases/download/relay-v0.18.0/Relay-Offline.html)。
+- Windows 免安装版请先完整解压，运行 Windows 文件夹中的 Relay.exe。保留整个文件夹。建议用新目录体验，以便保留之前的版本。
+- Windows 安装版适用于当前用户，会沿用原来的安装信息。预览版建议优先使用免安装包。
+- Mac 版请完整解压，用 Safari 或 Chrome 打开 Relay.html。请保留同目录中的 Relay-CAD.js。如需在本机编译 Qt 程序，请查看[Mac 构建步骤](Mac%20构建.html)。当前包未包含签名的 .app。
+- 单文件版直接双击 Relay-Offline.html。计算和模型预览都在本机运行。
 
 ## 首次体验
 
-在「模型库」选择「已挂载 5.0」，查看腕部关节。回到工作台，点击关节面板底部的质量可核对上部打印接口。打开「负载 → 负载分析 → 计算公式」可查看六轴力矩的各项贡献。计算使用模拟或导入数据。模型与重量均需实测校准。
+1. 点右上角「主题库」。浅色可选素灰、柔光、风景。选择「液态玻璃」，在小组件上移动指针试试高光和按压效果。
+2. 按 Ctrl + K 或 ⌘ K，输入 J2，查看关节对应的来源和曲线。「设备中心」可查看模拟源和本窗口键鼠状态。
+3. 在录制列表或模型库中选中条目后按空格，可预览相邻条目。
+4. 按 Ctrl + S 或 ⌘ S 导出 .relay 项目文件。换电脑后用同一版本打开，先核对内容再确认切换。外部模型、其他映射方案和本机主题库请另行保留。
 
-关闭程序或刷新网页前，请先导出需要保留的动作与参数。Windows 应用保存在 RelayData 中的个人模型和偏好会在常规卸载后保留。浏览器的数据由对应浏览器管理。
+本版用于离线预览，未接入真实执行器。已发布的[历史版本 0.18.0](https://github.com/Richardxrz/arm-controller/releases/tag/relay-v0.18.0)不包括本次界面和项目功能。
 
-[使用说明](使用说明.html) · [参数依据](电机负载说明.html) · [计算公式](负载公式与校核.html) · [第三方声明](notices/说明.md) · [项目与源码](https://github.com/Richardxrz/arm-controller/tree/relay-v0.18.0/relay)
+[键鼠与模型库](键鼠与模型库.html) · [软件复核](验证/工作台复核.html) · [第三方声明](notices/说明.md)

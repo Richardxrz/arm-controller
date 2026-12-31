@@ -77,7 +77,7 @@ protected:
         view->page()->runJavaScript(QStringLiteral("document.documentElement.dataset.hasRecordings==='yes'"),[self](const QVariant &pending){
             if(!self||self->closing_)return;
             if(pending.toBool() && QMessageBox::question(self,QStringLiteral("结束本次会话"),
-                    QStringLiteral("关闭后，本次录制的片段会被清空。确定关闭 Relay 吗？"),
+                    QStringLiteral("仍在录制或尚未导出项目的片段可能丢失。建议先停止录制并导出项目文件。确定关闭 Relay 吗？"),
                     QMessageBox::Yes|QMessageBox::No,QMessageBox::No)!=QMessageBox::Yes)return;
             self->closing_=true;
             self->close();
@@ -85,6 +85,66 @@ protected:
         // If the renderer has terminated its JavaScript callback returns an invalid QVariant.
     }
 };
+
+// 在旧检查通过后再演练项目导出。仅记录结构摘要，不在磁盘生成项目副本。
+static void projectResult(QPointer<Workbench> window,int attempts){
+    if(!window)return;
+    window->view->page()->runJavaScript(QStringLiteral("document.body.dataset.projectCheck||'pending'"),
+        [window,attempts](const QVariant &value){
+            if(!window)return;
+            const auto state=value.toString();
+            const auto bytes=qApp->property("projectBytes").toInt();
+            if(attempts>0&&(state=="pending"||(state=="ready"&&!bytes))){
+                QTimer::singleShot(120,window.data(),[window,attempts]{projectResult(window,attempts-1);});
+                return;
+            }
+            const auto clips=qApp->property("projectClips").toInt();
+            const auto frames=qApp->property("projectFrames").toInt();
+            // 上一步录制了一段，内置演示不应写进项目。
+            const bool ok=state=="ready"&&bytes>0&&clips==1&&frames>=2;
+            const QJsonObject result{{"status",state},{"bytes",bytes},{"clips",clips},{"frames",frames},{"ok",ok}};
+            const auto report=QJsonDocument(result).toJson();
+            QFile dump(QStringLiteral("project-qa.json"));
+            const bool written=dump.open(QIODevice::WriteOnly)&&dump.write(report)==report.size();
+            QCoreApplication::exit(ok&&written?0:10);
+        });
+}
+static void checkProject(Workbench &window){
+    window.view->page()->runJavaScript(QStringLiteral(R"JS(
+        (() => {
+          const pause=()=>new Promise(resolve=>setTimeout(resolve,60))
+          const waitFor=async (find,reason)=>{
+            for(let i=0;i<20;i++){
+              const result=find()
+              if(result)return result
+              await pause()
+            }
+            throw Error(reason)
+          }
+          const key=(key,code,combo=false)=>(document.activeElement||document.body).dispatchEvent(
+            new KeyboardEvent('keydown',{key,code,ctrlKey:combo,shiftKey:combo,bubbles:true,cancelable:true}))
+          const closed=()=>!document.querySelector('dialog[open]')
+          const verify=async()=>{
+            document.querySelector('dialog.load-dialog [aria-label="关闭负载分析"]')?.click()
+            await waitFor(closed,'loads-open')
+            key('S','KeyS',true)
+            const button=await waitFor(()=>document.querySelector('button[aria-label="导出项目文件"]:enabled'),'project-unavailable')
+            const dialog=button.closest('dialog')
+            button.click()
+            await pause()
+            // 合成键盘事件没有浏览器默认动作，原生对话框需显式发起取消。
+            if(!closed()&&key('Escape','Escape')&&dialog?.open){
+              if(dialog.requestClose)dialog.requestClose()
+              else dialog.dispatchEvent(new Event('cancel',{cancelable:true}))
+            }
+            await waitFor(closed,'project-open')
+          }
+          verify().then(()=>document.body.dataset.projectCheck='ready')
+                  .catch(error=>document.body.dataset.projectCheck=error.message)
+        })()
+    )JS"));
+    projectResult(&window,40);
+}
 
 // 在已有 --verify 的独立临时配置内，通过真实页面触发回放、负载估算和两个导出入口。
 static void checkLoads(Workbench &window) {
@@ -102,7 +162,7 @@ static void checkLoads(Workbench &window) {
             }
             throw new Error(selector)
           }
-          await choose('.tab .clips .clip:last-child')
+          await choose('.tab .clips .clip[data-clip="0"]')
           await choose('.tab .joint-tabs button:last-child')
           const input=document.querySelector('.tab .transport input')
           Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,'value').set.call(input,'1.50')
@@ -121,13 +181,15 @@ static void checkLoads(Workbench &window) {
           await choose('.profile-actions button:last-child')
           await choose('.load-views button:first-child')
         }
-        step().then(()=>document.body.dataset.loads='ready').catch(()=>document.body.dataset.loads='error')
+        step().then(()=>document.body.dataset.loads='ready').catch(error=>{
+          document.body.dataset.loads='error';document.body.dataset.loadError=error.message
+        })
       })()
     )JS"));
     QTimer::singleShot(4200,&window,[&window,page]{
         page->runJavaScript(QStringLiteral(R"JS(
            JSON.stringify({
-             status:document.body.dataset.loads,
+             status:document.body.dataset.loads,error:document.body.dataset.loadError,
              grams:document.body.dataset.loadGrams,
              residual:document.body.dataset.loadResidual,
              columns:document.querySelectorAll('.load-dialog .load-hd span').length,
@@ -150,7 +212,8 @@ static void checkLoads(Workbench &window) {
             QFile dump(QStringLiteral("loads-qa.json"));
             if(dump.open(QIODevice::WriteOnly))dump.write(QJsonDocument(result).toJson());
             window.view->grab().save(QStringLiteral("loads-qa.png"));
-            QCoreApplication::exit(ok?0:9);
+            if(!ok){QCoreApplication::exit(9);return;}
+            checkProject(window);
         });
     });
 }
@@ -159,7 +222,7 @@ int main(int argc,char **argv){
     QApplication::setAttribute(Qt::AA_ShareOpenGLContexts);
     QApplication app(argc,argv);
     app.setApplicationName(QStringLiteral("Relay"));
-    app.setApplicationVersion(QStringLiteral("0.18.0"));
+    app.setApplicationVersion(QStringLiteral("0.19.0"));
     app.setWindowIcon(QIcon(QStringLiteral(":/brand/relay.png")));
     LocalResources resources;
     const bool verifying=app.arguments().contains("--verify");

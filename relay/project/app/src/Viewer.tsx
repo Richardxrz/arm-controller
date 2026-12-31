@@ -1,12 +1,14 @@
 import {useLayoutEffect,useRef,useState} from 'react'
 import {SkinLibrary} from './SkinLibrary.tsx'
 import {MotorDialog} from './MotorDialog.tsx'
-import {Cog,Box,Expand,Minimize,Grid2x2,RotateCcw,Plus,Minus,Scan,Mouse} from 'lucide-react'
+import {Cog,Box,Expand,Minimize,Grid2x2,RotateCcw,Plus,Minus,Scan,Mouse,Touchpad,X,Move,ZoomIn,Focus} from 'lucide-react'
 import {createViewer,type CameraView,type CameraState} from './world.ts'
 import {useStateBus,useLive,bus} from './engine.ts'
 import {IconBtn,Picker,tint} from './ui.tsx'
 import {finishes} from './finish.ts'
 import {palette} from './signal.ts'
+import {chooseGestureStyle,gestureStyle,inputStyles} from './gestures.ts'
+import './gestures.css'
 
 type ViewerProps={loads?:boolean;angles?:number[];selected?:number; pick?:(i:number)=>void}
 function Tag({i,angles}:{i:number;angles?:number[]}){
@@ -16,8 +18,67 @@ function Tag({i,angles}:{i:number;angles?:number[]}){
     <b>J{i} <em>{(angles||live.last.v)[i].toFixed(1)}°</em></b></>
 }
 
+const presets:CameraView[]=['斜视','正视','侧视','俯视']
+
+function GesturePanel({anchor,close,current,choose,mapped}:{
+  anchor:HTMLElement|null;close:()=>void;current:CameraView;choose:(value:CameraView)=>void;mapped:boolean
+}){
+  const ref=useRef<HTMLDialogElement>(null)
+  const [mode,setMode]=useState(gestureStyle)
+  useLayoutEffect(()=>{
+    const el=ref.current!
+    el.showModal()
+    const align=()=>{
+      const box=anchor?.getBoundingClientRect()
+      const left=(box?.left??innerWidth)-el.offsetWidth-12
+      const y=(box?box.top+box.height/2:innerHeight/2)-el.offsetHeight/2
+      // Keep the popover on-screen even between the resize and the next frame.
+      el.style.left='clamp(10px,'+left+'px,calc(100vw - '+(el.offsetWidth+10)+'px))'
+      el.style.top='clamp(10px,'+y+'px,calc(100dvh - '+(el.offsetHeight+10)+'px))'
+    }
+    const observer=new ResizeObserver(align)
+    observer.observe(el)
+    if(anchor)observer.observe(anchor)
+    window.addEventListener('resize',align)
+    align()
+    if(!bus.reduced&&el.animate)el.animate([
+      {opacity:0,transform:'translateX(6px) scale(.963)'},
+      {opacity:1,transform:'none'}],{duration:185,easing:'cubic-bezier(.2,.76,.22,1)'})
+    return ()=>{observer.disconnect();window.removeEventListener('resize',align);el.close()}
+  },[anchor])
+  return <dialog ref={ref} className="gesture-panel" aria-label="视角与手势" data-capture-keys
+    onCancel={e=>{e.preventDefault();close()}} onClick={e=>{if(e.target===ref.current)close()}}>
+    <section>
+      <header><Touchpad size={17}/><h2>视角与手势</h2><IconBtn icon={X} label="关闭手势设置" onClick={close}/></header>
+      <div className="gesture-views" role="group" aria-label="标准视角">
+        {presets.map((value,i)=><button key={value} title={'切换到'+value} aria-pressed={current===value}
+          onClick={()=>{choose(value);close()}}>
+          <svg aria-hidden="true" viewBox="0 0 28 30" strokeLinejoin="round">
+            {['M2 8 14 14 14 28 2 21Z','M26 8 14 14 14 28 26 21Z','M2 8 14 2 26 8 14 14Z'].map((path,face)=>
+              <path key={path} d={path} fill="currentColor" stroke="currentColor" strokeWidth="1.15"
+                fillOpacity={i===0?[.34,.62,.15][face]:i===face+1 ? .65 : .036}/>)}
+          </svg>
+          {value}
+        </button>)}
+      </div>
+      <div className="gesture-modes" role="group" aria-label="滚动方式">
+        {inputStyles.map(item=><button key={item} aria-pressed={mode===item}
+          onClick={()=>{chooseGestureStyle(item);setMode(item)}}>{item}</button>)}
+      </div>
+      <dl>
+        <dt><Move size={14}/>平移</dt><dd>{mode==='鼠标'?'右键拖动':'双指滚动或右键拖动'}</dd>
+        <dt><ZoomIn size={14}/>缩放</dt><dd>{mode==='触控板'||mapped?'捏合，或 Alt + 滚轮':'捏合或滚轮'}</dd>
+        <dt><RotateCcw size={14}/>旋转</dt><dd>拖动模型{mode!=='鼠标'?'，支持时可双指旋转':''}</dd>
+        <dt><Focus size={14}/>聚焦</dt><dd>双击零件，双击空白居中</dd>
+      </dl>
+      <p>{mode==='自动'?'若滚动识别有误，可手动指定设备。':mode==='触控板'?'像素滚动仅平移视图。':'鼠标滚轮用于缩放或指定的输入。'}
+        {mapped&&' 已有滚轮映射。按住 Alt 仅调整镜头。'}</p>
+    </section>
+  </dialog>
+}
+
 export function Viewer({loads=false,angles,selected,pick}:ViewerProps){
-  const viewport=useRef<HTMLDivElement>(null),tag=useRef<HTMLDivElement>(null),axes=useRef<SVGSVGElement>(null)
+  const viewport=useRef<HTMLDivElement>(null),tag=useRef<HTMLButtonElement>(null),axes=useRef<SVGSVGElement>(null)
   const loadPoint=useRef<SVGSVGElement>(null)
   const coords=useRef<HTMLDivElement>(null)
   const api=useRef<ReturnType<typeof createViewer>|null>(null)
@@ -30,9 +91,11 @@ export function Viewer({loads=false,angles,selected,pick}:ViewerProps){
   const [library,showLibrary]=useState(false)
   const [catalog,setCatalog]=useState(false)
   const [failed,setFailed]=useState(false)
+  const [gestures,showGestures]=useState(false)
+  const rail=useRef<HTMLDivElement>(null)
   const active=selected??local
-  const state=useRef({angles,active,pick,loads})
-  state.current={angles,active,pick,loads}
+  const state=useRef({angles,active,pick,loads,view})
+  state.current={angles,active,pick,loads,view}
   const {prefs,hiddenMotors,finish,loadStudy}=useStateBus()
   const cosmetic=finish==='樱铠'
   const previous=useRef(cosmetic)
@@ -43,7 +106,8 @@ export function Viewer({loads=false,angles,selected,pick}:ViewerProps){
         pose:now=>state.current.angles||bus.preview(now), live:()=>!state.current.angles,
         payload:loadPoint.current!, showPayload:()=>state.current.loads,
         selected:()=>state.current.active,
-        onPick:i=>(state.current.pick||setLocal)(i)
+        onPick:i=>(state.current.pick||setLocal)(i),
+        onCenter:()=>api.current?.view(state.current.view,true)
       })
       if(!saved.current&&view!=='斜视')api.current.view(view,true,false)
     }catch(error){
@@ -99,10 +163,10 @@ export function Viewer({loads=false,angles,selected,pick}:ViewerProps){
   },[full])
   useLayoutEffect(()=>{
     if(!full)return
-    const end=(e:KeyboardEvent)=>{if(e.key==='Escape'&&!catalog&&!library&&!document.querySelector('dialog[open]'))toggleFull(false)}
+    const end=(e:KeyboardEvent)=>{if(e.key==='Escape'&&!catalog&&!library&&!gestures&&!document.querySelector('dialog[open]'))toggleFull(false)}
     window.addEventListener('keydown',end)
     return ()=>window.removeEventListener('keydown',end)
-  },[full,catalog,library])
+  },[full,catalog,library,gestures])
   useLayoutEffect(()=>{api.current?.invalidate()},[angles,active,prefs,hiddenMotors,finish,loads,loadStudy])
   useLayoutEffect(()=>{
     if(previous.current===cosmetic)return
@@ -110,8 +174,23 @@ export function Viewer({loads=false,angles,selected,pick}:ViewerProps){
     api.current?.view(view,view!=='斜视',true)
   },[cosmetic,view])
   const reset=()=>{setView('斜视');api.current?.view('斜视',false)}
+  const choose=(next:CameraView)=>{setView(next);api.current?.view(next,true)}
+  useLayoutEffect(()=>{
+    const command=(event:Event)=>{
+      const action=(event as CustomEvent<string>).detail
+      if(!panel.current?.isConnected)return
+      if(presets.includes(action as CameraView))choose(action as CameraView)
+      else if(action==='重置视角')reset()
+      else if(action==='居中适配')api.current?.view(state.current.view,true)
+      else if(action==='放大'||action==='缩小')api.current?.zoom(action==='放大'?1.18:1/1.18)
+      else if(action==='手势设置')showGestures(true)
+      else if(action==='放大视图'||action==='退出大图')toggleFull(action==='放大视图')
+    }
+    window.addEventListener('relay:camera',command)
+    return ()=>window.removeEventListener('relay:camera',command)
+  },[])
   return <article ref={panel} className={'panel scene'+(full?' full':'')} aria-label="姿态预览">
-    <div className="viewport" ref={viewport} onDoubleClick={()=>api.current?.view(view,true)}/>
+    <div className="viewport" ref={viewport}/>
     {failed&&<div className="fail">当前环境不支持三维显示</div>}
     <svg className="payload-mark" ref={loadPoint} aria-label={'外载重心 '+Number(loadStudy.rig.tool.grams.toFixed(1))+' 克'} style={{display:'none'}}>
       <line stroke="var(--control)" strokeWidth={3}/>
@@ -124,7 +203,10 @@ export function Viewer({loads=false,angles,selected,pick}:ViewerProps){
           <text y="4" textAnchor="middle">重心 {Number(loadStudy.rig.tool.grams.toFixed(1))} g</text></g>
       </g>
     </svg>
-    <div className="target" style={tint(palette[active])} ref={tag} hidden><Tag i={active} angles={angles}/></div>
+    <button type="button" className="target" aria-label={'查看关节 J'+active} data-capture-keys
+      style={tint(palette[active])} ref={tag} hidden onClick={()=>{if(active>=0)(pick||setLocal)(active)}}>
+      <Tag i={active} angles={angles}/>
+    </button>
     <header className="scene-head">
       <h2><Box size={17}/>姿态预览</h2>
       <div className="tools">
@@ -135,7 +217,7 @@ export function Viewer({loads=false,angles,selected,pick}:ViewerProps){
         <div className="separator"/>
         <button className="drive-button" title="电机模型与参数" aria-label="电机模型" onClick={()=>{if(cosmetic)bus.setFinish(bus.assemblyFinish);setCatalog(true)}}><Cog size={16}/><span>电机</span></button>
         <div className="separator"/>
-        <Picker label="观察视角" value={view} values={['斜视','正视','侧视','俯视']} change={s=>{setView(s as CameraView);api.current?.view(s as CameraView,true)}}/>
+        <Picker label="观察视角" value={view} values={presets} change={s=>choose(s as CameraView)}/>
         <div className="separator"/>
         <IconBtn label={prefs.grid?'隐藏网格':'显示网格'} icon={Grid2x2} active={prefs.grid} onClick={()=>bus.setting('grid')}/>
         <IconBtn label="重置视角" icon={RotateCcw} onClick={reset}/>
@@ -149,11 +231,15 @@ export function Viewer({loads=false,angles,selected,pick}:ViewerProps){
         ;(pick||setLocal)(i)
         setCatalog(false)
       }}/>}
-    <div className="zoom tools">
+    <div className="zoom tools" ref={rail} data-capture-keys>
       <IconBtn label="放大" icon={Plus} onClick={()=>api.current?.zoom(1.18)}/>
       <IconBtn label="居中适配" icon={Scan} onClick={()=>api.current?.view(view,true)}/>
       <IconBtn label="缩小" icon={Minus} onClick={()=>api.current?.zoom(1/1.18)}/>
+      <IconBtn label="手势设置" icon={Touchpad} aria-haspopup="dialog" aria-expanded={gestures}
+        title="视角与手势 · 双指平移，捏合缩放" onClick={()=>showGestures(true)}/>
     </div>
+    {gestures&&<GesturePanel anchor={rail.current} current={view} choose={choose} close={()=>showGestures(false)}
+      mapped={!angles&&bus.connected('mouse')&&bus.routes.some(r=>r.source==='mouse.5')}/>}
     <svg className="axes" width="66" height="66" viewBox="-32 -32 64 64" ref={axes} aria-label="坐标方向">
     {['X','Y','Z'].map((label,i)=><g key={i} color={['var(--x)','var(--y)','var(--z)'][i]}>
       <line x1="0" y1="0" x2="10" y2="10" stroke="currentColor" strokeWidth="1.6"/>
@@ -165,6 +251,6 @@ export function Viewer({loads=false,angles,selected,pick}:ViewerProps){
       {['X','Y','Z'].map((axis,i)=><div key={axis} style={tint(['var(--x)','var(--y)','var(--z)'][i])}><i>{axis}</i><b>—</b></div>)}
     </div>
     <div className="measure" hidden={!prefs.grid} aria-label="视图比例尺"><span>100 mm</span><i/></div>
-    {prefs.hints&&<div className="scene-hint"><Mouse size={13}/>拖动旋转<span/>滚轮缩放<span/>右键平移</div>}
+    {prefs.hints&&<div className="scene-hint"><Mouse size={13}/>拖动旋转<span/>捏合缩放<span/>右键平移</div>}
   </article>
 }

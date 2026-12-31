@@ -155,7 +155,7 @@ export function Chart({loads,clip,time,focus=-1,inspect}:ChartProps){
       const width=clip?Math.max(.01,Math.min(span,length)):span
       const start=clip?clamp((time||0)-width*.52,0,Math.max(0,length-width)):0
       const t=clip?start+width:length
-      graph(ctx,w,h,samples,t,width,muted,focus,cursor.current,!!clip,loads)
+      graph(ctx,w,h,samples,t,width,muted,muted.includes(focus)?-1:focus,cursor.current,!!clip,loads)
       if(clip){
         const px=pad.left+((time||0)-start)/width*(w-pad.left-pad.right)
         ctx.beginPath();ctx.moveTo(px,pad.top);ctx.lineTo(px,h-pad.bottom)
@@ -174,7 +174,7 @@ export function Chart({loads,clip,time,focus=-1,inspect}:ChartProps){
   useEffect(()=>{if(!prefs.hints)cursor.current=-1;wake.current()},[clip,time,muted,span,frozen,focus,prefs,loads,loadStudy])
   return <article className="panel chart">
     <PanelTitle icon={Activity} extra={<>
-      <div className="legend">{joints.map((name,i)=><button key={name} className={muted.includes(i)?'muted':''} title={name} aria-label={'显示 J'+i} aria-pressed={!muted.includes(i)}
+      <div className="legend">{joints.map((name,i)=><button key={name} className={muted.includes(i)?'muted':''} data-focus={focus===i} title={name+(muted.includes(i)?' · 点击显示':' · 点击隐藏')} aria-label={'显示 J'+i} aria-pressed={!muted.includes(i)}
        style={tint(palette[i])} onPointerEnter={()=>inspect?.(i)} onPointerLeave={()=>inspect?.(-1)}
        onClick={()=>setMuted(muted.includes(i)?muted.filter(n=>n!==i):[...muted,i])}><i/>J{i}</button>)}</div>
       <div className="options-end">

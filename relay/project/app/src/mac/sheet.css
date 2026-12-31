@@ -1,0 +1,67 @@
+.mac-sheet{
+ padding:0;border:1px solid var(--rim);width:min(470px,calc(100vw - 24px));max-width:none;
+ max-height:calc(100dvh - 28px);color:var(--text);border-radius:25px;overflow:hidden;
+ background:var(--sheet);box-shadow:0 28px 84px -22px #10081b49,0 4px 15px #0e081014,var(--lens);
+ backdrop-filter:blur(30px) saturate(1.27);-webkit-backdrop-filter:blur(30px) saturate(1.27);
+ font:13px/1.45 var(--ui);letter-spacing:0
+}
+.mac-sheet::backdrop{background:#100e1e2e;backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px)}
+.mac-sheet>section{display:flex;flex-direction:column;max-height:calc(100dvh - 30px);text-align:left}
+.sheet-head,.sheet-tools{display:flex;align-items:center;justify-content:space-between;flex:none;padding:15px 19px}
+.sheet-head{border-bottom:1px solid var(--edge-soft)}
+.sheet-head>div:last-child{display:flex;align-items:center;gap:4px}
+.sheet-head h2{font-size:18px;line-height:1.4;letter-spacing:-.45px;font-weight:630}
+.sheet-head small{font-size:11.5px;color:var(--soft)}
+.mac-sheet .ib{border-radius:50%}
+.mac-sheet .sheet-head .ib{background:var(--subtle);width:29px;height:29px}
+.mac-sheet .sheet-head .ib:hover{background:var(--hover);color:var(--hot)}
+.sheet-scroll{min-height:0;overflow:auto;overscroll-behavior:contain;padding:15px 19px 19px;scrollbar-width:thin}
+.sheet-tools{border-top:1px solid var(--edge-soft);gap:8px;justify-content:flex-end;padding-block:12px}
+.sheet-tools>:first-child:not(.mac-plain,.mac-primary){margin-right:auto}
+.mac-sheet .mac-primary,.mac-sheet .mac-plain{font-size:12.5px;padding:0 17px;height:34px;border-radius:18px;font-weight:560;white-space:nowrap}
+.mac-sheet .mac-primary{background:var(--accent);color:var(--on-accent);box-shadow:inset 0 1px 1px #fff3,0 3px 9px var(--soft-shadow)}
+.mac-sheet .mac-primary:hover{filter:brightness(1.1)}
+.mac-sheet .mac-plain{background:var(--subtle);color:var(--text)}.mac-sheet .mac-plain:hover{background:var(--hover)}
+.mac-sheet .link-action{color:var(--accent);gap:4px;font-weight:550;font-size:12px;min-height:25px;border-radius:8px}
+.mac-sheet .link-action:hover{text-decoration:underline;text-underline-offset:3px}
+.mac-sheet :is(.mac-error,.sheet-caption){font-size:12px;line-height:1.65;color:var(--soft)}
+.mac-sheet .mac-error{color:var(--red);margin:5px 0}
+.mac-sheet .name-chip,.mac-sheet input:not([type=color]){min-width:0}
+.mac-sheet .name-chip{display:flex;align-items:center;gap:5px;margin:6px 0 10px}
+.name-chip input{border:1px solid var(--line);border-radius:9px;flex:1;background:var(--field);padding:7px 10px;font-size:12px}
+.mac-sheet .name-chip button{padding-inline:12px;height:30px}
+.mac-sheet.spotlight{margin:clamp(38px,15vh,198px) auto auto;width:min(598px,calc(100vw - 20px));border-radius:23px}
+.spotlight>section{max-height:72dvh}
+.spot-entry{display:flex;align-items:center;gap:13px;padding:17px 19px;border-bottom:1px solid var(--line);color:var(--medium)}
+.spot-entry input{flex:1;background:transparent;border:0;font-size:19px;line-height:30px;color:var(--text);outline:none}
+.spot-entry input::placeholder{color:var(--soft);opacity:.8}
+.spot-esc,.spot-entry .ib{font:500 12px var(--ui);border-radius:6px;background:var(--subtle);min-width:30px;height:23px}
+.spot-result{padding:8px;overflow-y:auto;overscroll-behavior:contain;max-height:min(420px,51vh)}
+.spot-result button{width:100%;padding:6px 12px 6px 8px;display:flex;border-radius:12px;height:48px;gap:11px;justify-content:flex-start;text-align:left;transition:none}
+.spot-result button i{color:var(--accent);background:var(--active);width:32px;height:32px;display:grid;place-items:center;flex:none;border-radius:9px}
+.spot-result button strong{font-size:14px;font-weight:520;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.spot-result button small{font-size:11.5px;color:var(--soft);margin-left:auto;white-space:nowrap}
+.spot-result button[aria-selected=true]{background:var(--accent);color:var(--on-accent)}
+.spot-result button[aria-selected=true] small{color:currentColor;opacity:.93}
+.spot-result button[aria-selected=true] i{background:#ffffff30;color:currentColor}
+.spot-foot{display:flex;padding:11px 19px;gap:17px;border-top:1px solid var(--edge-soft);color:var(--soft);font-size:11px}
+.spot-foot span{display:flex;align-items:center;gap:3px}.spot-foot span:first-child{margin-right:auto}
+.spot-empty{text-align:center;color:var(--soft);padding:36px 8px}
+.bar-preview{display:flex;align-items:center;justify-content:center;gap:6px;margin:12px auto;padding:10px;border-radius:15px;background:var(--stage)}
+.bar-preview span{display:grid;place-items:center;background:var(--frost);border:1px solid var(--rim);width:34px;height:34px;border-radius:50%;box-shadow:var(--lens)}
+.bar-edit-row{display:flex;align-items:center;gap:10px;padding:5px 3px;border:1px solid transparent;border-radius:11px;cursor:grab;min-height:40px}
+.bar-edit-row strong{margin-right:auto;font-size:13px}
+.bar-edit-row:not(.spare)>svg:first-child{color:var(--faint)}
+.bar-edit-row.spare{padding-left:28px;cursor:auto}
+.bar-edit-row.drop{background:var(--active);border-color:var(--accent)}
+.bar-edit-row:hover{background:var(--subtle)}
+.bar-edit-row .ib{width:27px;height:27px}
+@media(max-width:465px){
+ .mac-sheet{font-size:12px;border-radius:20px}
+ .sheet-head,.sheet-scroll,.sheet-tools{padding-inline:14px}
+ .mac-sheet .mac-primary,.mac-sheet .mac-plain{padding-inline:12px}
+ .spot-entry{padding:12px;gap:8px}.spot-entry input{font-size:15px}
+ .spot-result button{height:44px;gap:8px}.spot-result button strong{font-size:13px}
+ .spot-foot{gap:9px;font-size:10px;padding-inline:12px}.bar-edit-row{gap:6px}
+}
+@media(max-height:480px){.mac-sheet.spotlight{margin:10px auto}.spotlight>section{max-height:calc(100dvh - 30px)}}

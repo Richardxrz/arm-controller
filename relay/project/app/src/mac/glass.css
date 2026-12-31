@@ -1,0 +1,81 @@
+/* The stage is static. Only floating controls have the brighter bevel. */
+:root{
+ --wet-edge: #ffffffa3;
+ --wet-rim: inset 0 1px .5px #fff, inset 1px 0 .5px #ffffff83, inset -1px -1px 1.5px #ffffff73, inset 0 -2px 3px #583f500c, 0 0 0 .5px #403f591a, 0 2px 3px #37334c0a, 0 8px 19px -6px var(--soft-shadow);
+ --wet-sheen:linear-gradient(118deg,#ffffff45,transparent 24%,#ffffff0f 57%,#ffffff54);
+ --hot-spot:#ffffffb3;--edge-spot:#fff;
+}
+:root[data-theme=dark]{
+ --wet-edge:#ffffff2e;
+ --wet-rim:inset 0 1px .7px #ffffff3c,inset 1px 0 .8px #ffffff14,inset 0 -1px 1px #ffffff10,0 0 0 .6px #0003,0 7px 15px -6px var(--soft-shadow);
+ --wet-sheen:linear-gradient(118deg,#ffffff19,transparent 32%,#ffffff03 58%,#ffffff12);
+ --hot-spot:#ffffff30;--edge-spot:#ffffffc2
+}
+:root[data-lens] .application :is(.topbar nav,.topbar .top-actions .ib.pinned,.workspace .devices.panel,.scene .tools,.workspace .scene:not(.full) .coords){
+ border-color:var(--wet-edge);
+ background:var(--wet-sheen),var(--lens-base);
+ box-shadow:var(--wet-rim);
+ -webkit-backdrop-filter:saturate(1.38) blur(19px);
+ backdrop-filter:saturate(1.38) blur(19px)
+}
+:root[data-lens] .application .topbar nav button[aria-current] i{
+ background:linear-gradient(150deg,#ffffff51,transparent 46%),color-mix(in srgb,var(--panel) 80%,transparent);
+ box-shadow:0 1px 5px var(--soft-shadow),inset 0 1px 2px var(--rim),inset 0 -1px 1px var(--edge-soft)
+}
+:root[data-lens] .application .topbar .pinned:hover{background:var(--wet-sheen),var(--crystal)}
+:root[data-lens] .application .island{
+ background:linear-gradient(126deg,#212127d9,#050509e8),#15151c65;
+ -webkit-backdrop-filter:blur(26px) saturate(1.42);backdrop-filter:blur(26px) saturate(1.42);
+ --hot-spot:#ffffff27;--edge-spot:#ffffff9c;
+}
+:root[data-lens] .island.expanded :is(.cc-tools,.cc-shortcuts) button,
+:root[data-lens] .island.expanded .cc-glass{
+ box-shadow:inset 0 1px .5px #ffffff29,inset 0 -1px .8px #ffffff0c,0 2px 4px #0001;
+ background-image:linear-gradient(135deg,#fff1,transparent 60%);
+}
+:root[data-lens] .application .island button:not([class]){border-radius:15px}
+:root[data-lens] .island .cc-toggles button{border-radius:12px}
+:root[data-lens] .mac-sheet{
+ background:var(--wet-sheen),color-mix(in srgb,var(--panel) 86%,transparent);
+ border-color:var(--wet-edge);box-shadow:0 25px 80px -23px #10081b47,var(--wet-rim);
+}
+:root[data-lens] .workspace .devices.panel.unfolded{background:var(--wet-sheen),var(--frost)}
+:root[data-lens] .look-range input{accent-color:var(--accent)}
+:root[data-lens] .toggle span{box-shadow:inset 0 1px .8px #fff,inset 0 -1px 1.6px #0002,0 1px 4px #0002}
+
+/* The highlight lives under the glyph. A separate one-pixel rim catches light. */
+@media (prefers-reduced-motion:no-preference){
+ :root[data-lens=live] .application:not(.reduce) :is(.topbar .pinned,.topbar nav button,.workspace .devices button,.scene .tools button,.island.expanded button,.mac-segment button){
+  position:relative;isolation:isolate;transition:scale .32s cubic-bezier(.22,1.65,.34,1),color .16s,background-color .16s,box-shadow .2s;
+ }
+ :root[data-lens=live] .application:not(.reduce) :is(.topbar .pinned,.topbar nav button,.workspace .devices button,.scene .tools button,.island.expanded button,.mac-segment button):enabled:active{
+   scale:.956;transition:scale 85ms ease-in
+ }
+ :root[data-lens=live] .application:not(.reduce) [data-shine]::before,
+ :root[data-lens=live] .application:not(.reduce) [data-shine]::after{
+   content:"";pointer-events:none;position:absolute;inset:0;z-index:-1;border-radius:inherit
+ }
+ :root[data-lens=live] .application:not(.reduce) [data-shine]::before{
+   background:radial-gradient(ellipse 50px 34px at var(--lx) var(--ly),var(--hot-spot),transparent);
+   animation:lens-arrive .14s ease-out;
+ }
+ :root[data-lens=live] .application:not(.reduce) [data-shine]:active::before{
+   background:radial-gradient(ellipse 27px 24px at var(--lx) var(--ly),var(--hot-spot) 12%,transparent)
+ }
+ @supports ((mask-composite:exclude) or (-webkit-mask-composite:xor)){
+  :root[data-lens=live] .application:not(.reduce) [data-shine]::after{
+   padding:1.25px;
+   background:radial-gradient(ellipse 45px 35px at var(--lx) var(--ly),var(--edge-spot) 20%,transparent 100%);
+   -webkit-mask:linear-gradient(#000 0 0) content-box,linear-gradient(#000 0 0);
+   -webkit-mask-composite:xor;mask-composite:exclude;
+  }
+ }
+}
+@keyframes lens-arrive{from{opacity:0}}
+@media(prefers-reduced-transparency:reduce),(forced-colors:active){
+ :root[data-lens] .application :is(.topbar nav,.topbar .top-actions .ib.pinned,.workspace .devices.panel,.scene .tools,.workspace .scene:not(.full) .coords,.mac-sheet,.panel:not(.scene,.monitor)){
+  background:var(--panel)!important;box-shadow:none;border-color:var(--edge);-webkit-backdrop-filter:none;backdrop-filter:none
+ }
+ :root[data-lens] .application .island{background:#121215;-webkit-backdrop-filter:none;backdrop-filter:none}
+ :root[data-lens] .application .island button{scale:1}
+}

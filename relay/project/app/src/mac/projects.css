@@ -1,0 +1,37 @@
+.mac-sheet.project-sheet{width:min(458px,calc(100vw - 18px))}
+.project-content .sheet-caption{margin:5px 0;line-height:1.65}
+.project-intro,.project-head,.project-head strong,.project-row,.project-load,.project-actions{display:flex;align-items:center;gap:10px}
+.project-intro{padding:12px;border-radius:17px;background:var(--subtle);margin-bottom:14px}
+.project-intro>span{border-radius:12px;display:grid;place-items:center;width:42px;height:46px;color:var(--accent);background:var(--panel);box-shadow:var(--silver)}
+.project-intro>div,.project-load>div{min-width:0;flex:1;text-align:start;display:grid;gap:3px}
+.project-intro strong,.project-load strong{font-size:13px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.project-intro small,.project-load small{font-size:11.5px;color:var(--soft)}
+.project-actions{margin-bottom:10px}
+.project-actions button{gap:6px;flex:1}
+.project-undo{margin-top:5px}
+.project-head{margin:16px 0 4px;justify-content:space-between}
+.project-head strong{font-size:13px;gap:5px;font-weight:600}
+.project-empty{font-size:12px;color:var(--soft);background:var(--subtle);padding:15px;border-radius:14px;margin:6px auto 0;text-align:center}
+.project-row{border-top:1px solid var(--edge-soft);padding-block:5px;min-height:53px}
+.project-row>span{margin-right:auto;font-size:12px}
+.project-load{flex:1;padding:6px 9px;border-radius:10px}
+.project-load:hover,.project-row .ib:hover{background-color:var(--hover)}
+.project-load strong{font-size:12.5px}
+.project-status{font-size:11.5px;color:var(--soft)}
+.project-row .link-action.remove-snap{color:var(--red)}
+.open-confirm h3{font-size:15px;margin:16px 0 8px}
+.open-confirm p{font-size:12.5px;color:var(--medium);line-height:1.65;margin:6px 0 10px}
+.project-sheet .sheet-tools>.mac-error{font-size:12px;overflow-wrap:anywhere}
+.cc-tools.cc-project button{padding:0 10px;justify-content:start;background:#ffffff1a}
+.cc-project button small{margin-left:auto;color:#dedee8;font:11px var(--ui)}
+.status .project-access{border-radius:12px;padding:3px 7px;color:var(--soft);gap:5px;font-size:11.5px;background:var(--subtle)}
+.status .project-access:hover{background:var(--hover);color:var(--text)}
+@media(max-width:940px){.status .project-access{display:none}}
+@media(max-width:440px){
+ .project-sheet .sheet-scroll{padding:12px}
+ .project-sheet .mac-plain,.project-sheet .mac-primary{padding-inline:9px;font-size:12px}
+ .project-sheet .sheet-tools{padding:10px;gap:5px}
+ .project-sheet .project-intro{padding:9px;gap:8px}
+ .project-row{gap:6px}
+ .project-intro small,.project-load small{font-size:10.5px}
+}

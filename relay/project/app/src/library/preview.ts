@@ -22,7 +22,17 @@ export function describe(model:LibraryModel){
 type Shot={cam:T.Vector3;target:T.Vector3;zoom:number}
 const memory=new WeakMap<LibraryModel,Shot>()
 const directions=[[.62,.52,1],[0,.001,1],[1,0,.001],[0,1,.0001]]
-export function preview(el:HTMLDivElement,model:LibraryModel,info:ReturnType<typeof describe>){
+// WebKit limits simultaneous contexts. Recycle the library and Quick Look
+// canvases during navigation instead of allocating a context per selected row.
+// Release the idle backing stores after a short grace period.
+const idle=new Map<T.WebGLRenderer,number>()
+function acquire(){
+  for(const [renderer,timer] of idle){
+    window.clearTimeout(timer)
+    idle.delete(renderer)
+    if(!renderer.getContext().isContextLost())return renderer
+    renderer.dispose()
+  }
   const canvas=document.createElement('canvas')
   const gl=canvas.getContext('webgl2',{alpha:true,antialias:true})
   if(!gl)return null
@@ -30,6 +40,26 @@ export function preview(el:HTMLDivElement,model:LibraryModel,info:ReturnType<typ
   canvas.setAttribute('aria-label','可旋转的模型预览')
   renderer.toneMapping=T.NeutralToneMapping
   renderer.toneMappingExposure=.96
+  return renderer
+}
+function release(renderer:T.WebGLRenderer){
+  renderer.domElement.remove()
+  renderer.renderLists.dispose()
+  const discard=()=>{
+    idle.delete(renderer)
+    renderer.dispose()
+    if(!renderer.getContext().isContextLost())renderer.forceContextLoss()
+  }
+  if(idle.size>=2||renderer.getContext().isContextLost())return discard()
+  renderer.clear()
+  idle.set(renderer,window.setTimeout(discard,45_000))
+}
+
+export function preview(el:HTMLDivElement,model:LibraryModel,info:ReturnType<typeof describe>,shared=false){
+  const handle=acquire()
+  if(!handle)return null
+  const renderer=handle
+  const canvas=renderer.domElement
   const scene=new T.Scene()
   const light=studio()
   scene.environment=light;scene.environmentIntensity=.79
@@ -144,10 +174,11 @@ export function preview(el:HTMLDivElement,model:LibraryModel,info:ReturnType<typ
     fit,invalidate,
     style:(lines:boolean,mesh:boolean)=>{
       grid.visible=lines
-      for(const m of materials)m.wireframe=mesh
+      if(!shared)for(const m of materials)m.wireframe=mesh
       invalidate()
     },
     dispose:()=>{
+      if(!alive)return
       alive=false
       memory.set(model,{cam:camera.position.clone(),target:controls.target.clone(),zoom:camera.zoom})
       cancelAnimationFrame(frame);resize.disconnect()
@@ -157,9 +188,12 @@ export function preview(el:HTMLDivElement,model:LibraryModel,info:ReturnType<typ
       controls.removeEventListener('start',interrupt);controls.dispose()
       model.root.removeFromParent()
       grid.geometry.dispose();grid.material.dispose()
-      for(const g of geometries)g.dispose()
-      for(const m of resources)m.dispose()
-      light.dispose();renderer.dispose();renderer.forceContextLoss();canvas.remove()
+      // Quick Look may borrow the active model’s materials and geometry.
+      if(!shared){
+        for(const g of geometries)g.dispose()
+        for(const m of resources)m.dispose()
+      }
+      light.dispose();release(renderer)
     }
   }
 }

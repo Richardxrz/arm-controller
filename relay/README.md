@@ -1,21 +1,14 @@
-# Relay 0.18.0
+# Relay 0.19.0 · 本地预览
 
-**[Windows 安装程序](https://github.com/Richardxrz/arm-controller/releases/latest/download/Relay-Setup-x64.exe)** · [Mac 离线包](https://github.com/Richardxrz/arm-controller/releases/latest/download/Relay-Mac.zip) · [单文件版](https://github.com/Richardxrz/arm-controller/releases/latest/download/Relay-Offline.html) · [完整 Release](https://github.com/Richardxrz/arm-controller/releases/tag/relay-v0.18.0) · [在线预览](https://richardxrz.github.io/arm-controller/relay/)
+[打开 Relay](Relay.html) · [图文入口](先读我.html) · [项目及快捷操作](使用说明.md) · [软件复核](验证/工作台复核.md)
 
-Relay 支持键鼠映射、模型导入、动作回放和六轴负载估算。桌面程序使用 Qt 6 和 C++ 采样。网页使用本地模拟输入，两种界面共用同一份计算模块。要连接串口，请查看[原版客户端](../README.md#本机启动)。
+右上角主题库可调整六套外观、模型材质、交互高光和背景浓度。按 Ctrl + K 或 ⌘ K 搜索命令，按 Ctrl + S 或 ⌘ S 导出项目。数据只在本机处理。
 
-## 离线打开
-
-| 适用场景 | 下载 | 使用方法 |
-| --- | --- | --- |
-| **Windows 10 / 11 x64** | **[下载安装程序](https://github.com/Richardxrz/arm-controller/releases/download/relay-v0.18.0/Relay-Setup-x64.exe)** | 运行安装向导，选择安装目录。完成后从开始菜单打开「Relay 机械臂工作台」 |
-| Windows 免安装 | [便携 ZIP](https://github.com/Richardxrz/arm-controller/releases/download/relay-v0.18.0/Relay-Windows-x64.zip) | 完整解压后双击 `Windows/Relay.exe`，保留同目录的运行库 |
-| macOS | [Mac 离线包](https://github.com/Richardxrz/arm-controller/releases/download/relay-v0.18.0/Relay-Mac.zip) | 解压后双击 `Relay.html`，用浏览器打开。另附 Qt 本机构建文件 |
-| 只想下载一个小文件 | [单文件离线版](https://github.com/Richardxrz/arm-controller/releases/download/relay-v0.18.0/Relay-Offline.html) | 保存到电脑后用浏览器打开，已内置 STEP 解析器，可断网使用 |
+本次本地预览基于 [GitHub 的 0.18.0 归档](https://github.com/Richardxrz/arm-controller/releases/tag/relay-v0.18.0)。公开版本没有 0.19.0 的新增操作。Windows 请先解压后运行 Windows/Relay.exe，Mac 解压后打开 Relay.html，另附 Qt 本机构建文件。
 
 使用仓库源码时请保留 `relay` 整个文件夹。双击 `先读我.html` 查看图文索引，或打开 `Relay.html`。入口会转到 `project/app/dist/index.html`，请保留同层的 Relay-CAD.js。
 
-## 新版模型
+## 沿用的模型与参数
 
 - J4 绑定双板间的纵向 4340，J5 绑定末端横向 4340。原 M2006 仅计随动质量和惯量。六列角度的顺序不变。
 - 已挂载的 5.0 组件按上部打印件确定参考点，35 个计重实例归为 18 组。前侧为预览初值，实物角度待核。[查看接口](检查图/顶部打印接口.jpg)与[三种朝向](检查图/三种朝向.jpg)。

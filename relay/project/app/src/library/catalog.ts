@@ -39,7 +39,8 @@ async function readSTL(file:File):Promise<LibraryModel>{
   root.add(new T.Mesh(g,new T.MeshStandardMaterial({color:0xcab6bf,metalness:.5,roughness:.35,side:T.DoubleSide})))
   return {name:file.name,root,format:'STL',parts:1,joints:[],warnings:['STL 不含单位，按毫米预览。']}
 }
-export async function parseEntry(files:File[]){
+export async function parseEntry(files:File[],signal?:AbortSignal){
+  signal?.throwIfAborted()
   if(files.length>160||files.reduce((n,f)=>n+f.size,0)>48*1024*1024)throw Error('一次最多选择 160 个文件，总大小不超过 48 MB')
   const urdf=files.filter(f=>/\.urdf$/i.test(f.name))
   if(urdf.length>1||!urdf.length&&files.length!==1)throw Error('每次导入一个主文件，URDF 可以同时选择配套 STL')
@@ -49,9 +50,10 @@ export async function parseEntry(files:File[]){
   if(urdf.length&&files.length!==assets.length+1)throw Error('请选择一个 URDF 及其配套的 STL 文件')
   let parsed:LibraryModel
   if(urdf.length)parsed=await readURDF(main,assets)
-  else if(/\.(step|stp)$/i.test(main.name))parsed=await readSTEP(main)
+  else if(/\.(step|stp)$/i.test(main.name))parsed=await readSTEP(main,signal)
   else if(assets.length)parsed=await readSTL(main)
   else throw Error('请选择 URDF、STEP、STP 或 STL 文件')
+  signal?.throwIfAborted()
   const id=Array.from(crypto.getRandomValues(new Uint32Array(4))).join('-')
   const entry:Entry={id,name:main.name,format:parsed.format,files}
   return {entry,model:parsed}

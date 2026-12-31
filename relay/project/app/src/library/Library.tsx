@@ -7,6 +7,8 @@ import {componentModel,builtin,parseEntry,listEntries,storeEntry,removeEntry,typ
 import {describe,preview} from './preview.ts'
 import type {LibraryModel,LibraryJoint} from './types.ts'
 import './library.css'
+import {QuickLook,useQuickLook} from '../QuickLook.tsx'
+import {presets,ModelLook} from './ModelLook.tsx'
 
 type Item=Entry & {temporary?:boolean}
 const zero=(joint:LibraryJoint)=>Math.min(joint.max,Math.max(0,joint.min))
@@ -25,6 +27,7 @@ export function Library(){
   const [current,select]=useState(example)
   const {model,axes,values,info,id}=current
   const [entries,setEntries]=useState<Item[]>([])
+  const look=useQuickLook([...presets,...entries])
   const [busy,working]=useState('')
   const [message,notify]=useState('')
   const [deleting,confirm]=useState<Item|null>(null)
@@ -98,34 +101,41 @@ export function Library(){
     api.current?.fit()
   }
   const sizes=info.size.toArray().map(fmt)
-  const choose=()=>{if(!locked.current)file.current?.click()}
+  const choose=()=>{
+    if(!locked.current&&!document.querySelector('dialog[open]')&&file.current?.isConnected)file.current.click()
+  }
+  useLayoutEffect(()=>{
+    window.addEventListener('relay:pick-model',choose)
+    return ()=>window.removeEventListener('relay:pick-model',choose)
+  },[])
   return <div className="lib-layout" aria-label="模型库"
-    onDragOver={e=>{e.preventDefault();if(!busy&&e.dataTransfer.types.includes('Files'))setDrag(true)}}
+    onDragOver={e=>{e.preventDefault();if(!busy&&!look.active&&e.dataTransfer.types.includes('Files'))setDrag(true)}}
     onDragLeave={e=>{if(!e.currentTarget.contains(e.relatedTarget as Node|null))setDrag(false)}}
-    onDrop={e=>{e.preventDefault();setDrag(false);void load([...e.dataTransfer.files])}}>
+    onDrop={e=>{e.preventDefault();setDrag(false);if(!look.active)void load([...e.dataTransfer.files])}}>
     <section className="panel lib-list">
       <PanelTitle icon={FolderOpen} count={entries.length+3}>模型库</PanelTitle>
       <input type="file" multiple ref={file} hidden accept=".urdf,.step,.stp,.stl" aria-label="选择模型文件"
         onChange={e=>{const files=Array.from(e.target.files??[]);e.target.value='';void load(files)}}/>
       <button className="primary lib-add" disabled={!!busy} onClick={choose}><Upload size={15}/>导入模型</button>
-      <div className="lib-rows">
-        <button className="lib-row" data-id="builtin" aria-pressed={id==='builtin'} disabled={!!busy}
-          onClick={()=>{confirm(null);notify('');if(id!=='builtin')select(example())}}>
-          <Box size={19}/><span><strong>六轴机械臂</strong><small>内置原臂 · URDF</small></span>
-        </button>
-        <button className="lib-row" data-id="assembly" aria-pressed={id==='assembly'} disabled={!!busy}
-          onClick={()=>{confirm(null);notify('');if(id!=='assembly')select(prepare(builtin(config.tool),'assembly'))}}>
-          <Box size={19}/><span><strong>已挂载 5.0</strong><small>六轴机械臂 · 上部接口</small></span>
-        </button>
-        <button className="lib-row" data-id="payload" aria-pressed={id==='payload'} disabled={!!busy}
-          onClick={()=>{confirm(null);notify('');if(id!=='payload')select(prepare(componentModel(),'payload'))}}>
-          <FileBox size={18}/><span><strong>发射机构 5.0</strong><small>内置 STEP · 静态组件</small></span>
-        </button>
-        {entries.map(item=><div key={item.id} className="lib-item">
-          <button className="lib-row" data-id={item.id} title={item.name} aria-pressed={item.id===id} disabled={!!busy}
+      <div className="lib-rows" data-ql-list="">
+        {presets.map((item,k)=><div key={item.id} className="lib-item ql-row">
+          <button {...look.keys(item)} className="lib-row" data-id={item.id} aria-pressed={id===item.id} disabled={!!busy}
+            onClick={()=>{
+              confirm(null);notify('')
+              if(id!==item.id)select(item.id==='builtin'?example():prepare(
+                item.id==='assembly'?builtin(config.tool):componentModel(),item.id))
+            }}>
+            {item.id==='payload'?<FileBox size={18}/>:<Box size={19}/>}
+            <span><strong>{item.name}</strong><small>{['内置原臂 · URDF','六轴机械臂 · 上部接口','内置 STEP · 静态组件'][k]}</small></span>
+          </button>
+          {look.eye(item,!!busy)}
+        </div>)}
+        {entries.map(item=><div key={item.id} className="lib-item ql-row ql-custom">
+          <button {...look.keys(item)} className="lib-row" data-id={item.id} title={item.name} aria-pressed={item.id===id} disabled={!!busy}
             onClick={()=>{confirm(null);notify('');if(id!==item.id)void load(item.files,item)}}>
             <FileBox size={18}/><span><strong>{item.name}</strong><small>{item.format} · {item.temporary?'仅本次':'本地副本'}</small></span>
           </button>
+          {look.eye(item,!!busy)}
           <IconBtn icon={Trash2} size={15} label={'移除 '+item.name} disabled={!!busy} onClick={()=>confirm(item)}/>
         </div>)}
       </div>
@@ -190,6 +200,9 @@ export function Library(){
       </div>:<p className="lib-static">静态模型，可旋转、平移和缩放查看。</p>}
       <p className="lib-help">拖动旋转，右键平移，滚轮缩放。<br/>仅本地预览，不改变工作台映射。</p>
     </aside>
+    {look.active&&<QuickLook {...look.controls} name={look.active.name} info={look.active.format}>
+      <ModelLook item={look.active} current={current} tool={config.tool}/>
+    </QuickLook>}
     {drag&&<div className="lib-drop"><Upload size={25}/>松开导入模型</div>}
   </div>
 }

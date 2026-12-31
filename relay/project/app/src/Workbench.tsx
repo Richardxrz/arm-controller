@@ -1,11 +1,12 @@
-import {useState,useLayoutEffect} from 'react'
+import {useState} from 'react'
+import {JointInspector,KeyHints,useInspection} from './Inspector.tsx'
 import {Activity,Check,CheckCircle2,ChevronRight,CircleAlert,CircleDot,ClipboardList,Info,Keyboard,Network,PanelLeftClose,PanelLeftOpen,Plus,RotateCcw,SlidersHorizontal,Trash2} from 'lucide-react'
 import {AnimatePresence,motion} from 'motion/react'
 import {supported} from './loads.ts'
 import {LoadDialog,LoadValue,LoadFoot,LoadTabs,type View} from './LoadPanel.tsx'
 import {Chart} from './Chart.tsx'
 import {SourceBadge} from './Controls.tsx'
-import {isLocal,keyName} from './bindings.ts'
+import {isLocal} from './bindings.ts'
 import {Viewer} from './Viewer.tsx'
 import {bus,useLive,useStateBus} from './engine.ts'
 import {joints,palette,clamp,type Frame,type Device} from './signal.ts'
@@ -36,14 +37,11 @@ export function DeviceList({select,add,selected}:{select:(d:string)=>void;add:()
   </article>
 }
 
-function KeyMonitor(){
+type MonitorProps={focus:number;select:(i:number)=>void;map:()=>void}
+function KeyMonitor(props:MonitorProps){
   const {input,connected}=useLive()
-  const pressed=[...input.keys].filter(k=>!['W','A','S','D','Space'].includes(k))
   return <div className="controller-readout">
-    <div className={'keys'+(connected('keys')?'':' off')}>
-      {pressed.length>0&&<kbd className="current-key held">{pressed.map(keyName).join(' + ')}</kbd>}
-      {['W','A','S','D','Space'].map(k=><kbd key={k} className={'key-'+k+(input.keys.has(k)?' held':'')}>{k==='Space'?'SPACE':k}</kbd>)}
-    </div>
+    <KeyHints {...props}/>
     <div className={'mouse-icon'+(connected('mouse')?'':' off')}>
     <svg viewBox="0 0 56 88" aria-label="鼠标按键">
       <path d="M2 27C2 12 13 2 28 2s26 10 26 25v33C54 75 43 86 28 86S2 75 2 60Z" className="shell"/>
@@ -65,12 +63,12 @@ function AxesReadout(){
     <span>Y <b>{enabled?toString(input.y):'—'}</b></span>
   </div>
 }
-function Monitor({open,map}:{open:()=>void;map:()=>void}){
+function Monitor({open,...props}:MonitorProps&{open:()=>void}){
   const {prefs}=useStateBus()
   return <article className="panel monitor">
     <PanelTitle icon={Keyboard} extra={<IconBtn icon={ChevronRight} label="查看窗口输入" onClick={open}/>}>输入监视</PanelTitle>
-    <KeyMonitor/>
-    <button className="open-map" onClick={map} title="查看按键与关节的对应关系" aria-label="配置键鼠映射">键鼠</button>
+    <KeyMonitor {...props}/>
+    <button className="open-map" onClick={props.map} title="编辑按键与关节的对应关系" aria-label="配置键鼠映射">映射</button>
     <AxesReadout/>
     {prefs.hints&&<p className="monitor-note">监听当前窗口内的按键与鼠标</p>}
   </article>
@@ -130,7 +128,7 @@ export function JointMonitor({focus=-1,inspect,pin,select,angles,loads,showLoad,
       return <div key={name} className={'joint'+(focus===i?' focus':'')+(locked?' manual':'')} style={tint(palette[i])}
           onPointerEnter={()=>inspect?.(i)} onPointerLeave={()=>inspect?.(-1)}>
         <div className="joint-label">
-          <button className="joint-name" title={'定位 '+name} onClick={()=>select?.(pin===i?-1:i)} aria-pressed={pin===i}>
+          <button className="joint-name" title={(angles?'定位 ':'检查 ')+name+(angles?'':' · 输入与波形')} onClick={()=>select?.(pin===i?-1:i)} aria-pressed={pin===i}>
             <b>J{i}</b>{!loads&&<span>{name}</span>}
           </button>
           {row&&<LoadValue row={row} i={i} onClick={()=>inspectLoad(i)}/>}
@@ -178,17 +176,22 @@ function EventLog(){
 
 export function Workbench({open,add,map}:{open:(id:string)=>void;add:()=>void;map:()=>void}){
   const [loads,showLoad]=useState(false)
-  const [pin,setPin]=useState(-1)
-  const [hover,setHover]=useState(-1)
-  useLayoutEffect(()=>{setHover(-1)},[])
-  const focus=hover===-1?pin:hover
-  return <main className="workspace">
+  const {chosen,fixed,fix,focus,select,inspect,pick}=useInspection()
+  const editRoute=()=>{
+    map()
+    requestAnimationFrame(()=>{
+      const field=document.querySelector<HTMLSelectElement>('.mapping select[aria-label="J'+chosen+' 输入设备"]')
+      field?.focus({preventScroll:true})
+      field?.scrollIntoView({block:'nearest',inline:'nearest'})
+    })
+  }
+  return <main className="workspace" data-inspecting={chosen>=0?'true':undefined}>
     <DeviceList select={open} add={add}/>
-    <Viewer loads={loads} selected={focus} pick={setPin}/>
-    <JointMonitor loads={loads} showLoad={showLoad} inspect={setHover} focus={focus} pin={pin} select={setPin}/>
-    <Monitor open={()=>open('keys')} map={map}/>
-    <Chart loads={loads} focus={focus} inspect={setHover}/>
-    <EventLog/>
+    <Viewer loads={loads} selected={focus} pick={pick}/>
+    <JointMonitor loads={loads} showLoad={showLoad} inspect={inspect} focus={focus} pin={chosen} select={select}/>
+    <Monitor open={()=>open('keys')} focus={focus} select={select} map={map}/>
+    <Chart loads={loads} focus={focus} inspect={inspect}/>
+    {chosen<0?<EventLog/>:<JointInspector joint={chosen} fixed={fixed} fix={fix} close={()=>select(-1)} map={editRoute}/>}
   </main>
 }
 
