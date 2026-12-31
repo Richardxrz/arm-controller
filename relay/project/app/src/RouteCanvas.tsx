@@ -94,6 +94,7 @@ export function RouteCanvas({view}:{view:RouteWorkspace}){
   const [pending,arm]=useState<number|null>(null)
   const [drag,paint]=useState<Drag|null>(null)
   const [status,say]=useState('')
+  const connectionNotice=useRef('')
   const [zoom,scale]=useState(1)
   const gesture=useRef<Gesture|null>(null)
   const suppress=useRef(false)
@@ -118,7 +119,13 @@ export function RouteCanvas({view}:{view:RouteWorkspace}){
     window.addEventListener('blur',abort)
     return ()=>window.removeEventListener('blur',abort)
   },[])
-  useEffect(()=>{cancel()},[layout])
+  // Each edited or restored frame has a distinct layout. Announce a new wire
+  // only when its frame lands and clear the message on undo, redo or import.
+  useLayoutEffect(()=>{
+    cancel()
+    say(connectionNotice.current)
+    connectionNotice.current=''
+  },[layout])
   useEffect(()=>{
     if(!status)return
     const id=window.setTimeout(()=>say(''),3500)
@@ -130,8 +137,8 @@ export function RouteCanvas({view}:{view:RouteWorkspace}){
     if(map.lanes[from].missing||swap&&map.lanes[to].missing){say('请先为失效节点重选设备。');return}
     const next=connectRows(draft,from,to,swap)
     if(next===draft){say('这个关节已经使用该通道。');return}
+    connectionNotice.current=swap?'已交换 J'+from+' 与 J'+to+' 的输入。':'已将 J'+from+' 的输入同时连接到 J'+to+'。'
     editor.edit(next)
-    say(swap?'已交换 J'+from+' 与 J'+to+' 的输入。':'已将 J'+from+' 的输入同时连接到 J'+to+'。')
   }
   const begin=(e:PointerEvent<HTMLButtonElement>,kind:Gesture['kind'],node:PatchNode)=>{
     if(e.button!==0||!e.isPrimary||gesture.current)return

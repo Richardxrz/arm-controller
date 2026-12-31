@@ -262,5 +262,57 @@
         "canvases": 1
       }
     }
+  },
+  "mappingFollowUp": {
+    "edge": {
+      "scenarios": [
+        "mapping",
+        "handoff",
+        "devices",
+        "project",
+        "workspaces",
+        "windows",
+        "visuals",
+        "recovery"
+      ],
+      "project": {
+        "frames": 245,
+        "cuts": 2,
+        "revisions": 2,
+        "view": "正视"
+      },
+      "immediateHintCleared": true
+    },
+    "webkit": {
+      "scenarios": [
+        "mapping",
+        "handoff",
+        "devices",
+        "project",
+        "workspaces",
+        "windows",
+        "visuals",
+        "recovery"
+      ],
+      "project": {
+        "frames": 295,
+        "cuts": 2,
+        "revisions": 2,
+        "view": "正视"
+      },
+      "immediateHintCleared": true
+    },
+    "qtProject": {
+      "bytes": 25161,
+      "clips": 1,
+      "controllerCsv": true,
+      "frames": 187,
+      "inputCsv": true,
+      "mappingBytes": 522,
+      "ok": true,
+      "recordingFrames": 187,
+      "savedPoint": true,
+      "status": "ready"
+    }
   }
 }

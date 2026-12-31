@@ -179,9 +179,19 @@ class Suite:
         a=lambda x:p.get_by_label(x,exact=True)
         b=lambda x:p.get_by_role('button',name=x,exact=True)
         a('节点编辑器').wait_for()
+        status=p.locator('.patch-tools [role="status"]')
+        def check_hint():
+            # Immediate check: a retry could pass only because the old message timed out.
+            text=status.inner_text()
+            assert '已将' not in text and '已交换' not in text, text
         a('从 J0 输入连线').click()
         a('连接到 J1').click()
         expect(a('撤销上一步')).to_be_enabled()
+        expect(status).to_contain_text('已将 J0 的输入同时连接到 J1')
+        a('撤销上一步').click()
+        expect(a('重做上一步')).to_be_enabled()
+        check_hint()
+        a('重做上一步').click()
         a('方案文件').click()
         first=self.down(p,b('导出草稿'),'mapping.json')
         assert first['format']=='relay.input-mapping' and len(first['routes'])==6
@@ -192,6 +202,12 @@ class Suite:
         a('重做上一步').click()
         p.keyboard.press('Control+z')
         expect(a('重做上一步')).to_be_enabled()
+        a('从 J0 输入连线').click()
+        a('连接到 J1').click()
+        expect(status).to_contain_text('已将 J0')
+        p.keyboard.press('Control+z')
+        expect(a('重做上一步')).to_be_enabled()
+        check_hint()
         b('交换').click()
         def center(el):
             rect=el.bounding_box()
@@ -201,11 +217,14 @@ class Suite:
         p.mouse.down()
         p.mouse.move(*center(a('J2 数值转换')),steps=17)
         p.mouse.up()
+        expect(status).to_contain_text('已交换 J0 与 J2')
         a('方案文件').click()
         second=self.down(p,b('导出草稿'),'swapped.json')
         assert second['routes'][2]['source']=='pad.0' and second['routes'][0]['source']=='pad.2',second['routes']
         a('导入映射文件').set_input_files(str(self.dest/'mapping.json'))
         b('载入草稿').click()
+        expect(a('方案文件')).to_be_visible()
+        check_hint()
         self.shot(p,'mapping')
         a('方案文件').click()
         copies=self.down(p,b('导出草稿'),'reimported.json')
