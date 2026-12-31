@@ -1,5 +1,5 @@
 <!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="referrer" content="no-referrer"><title>在 Mac 上打开 Relay 0.19.0 · Relay 0.19.0</title><style>
+<meta name="referrer" content="no-referrer"><title>在 Mac 上打开 Relay 0.20.0 · Relay 0.20.0</title><style>
 *{box-sizing:border-box}
 :root{color-scheme:light;--line:#e8dee3;--base:#2b2630;--muted:#665e6a;--rose:#972959;--pink:#f9e8ef;--bg:#fbf9fb}
 body{margin:0;color:var(--base);font:16px/1.78 -apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif;font-variant-numeric:tabular-nums;background:radial-gradient(ellipse 90vw 59vh at 86% -19%,#fae2ec,transparent),var(--bg);overflow-wrap:anywhere}
@@ -57,18 +57,21 @@ button:hover{border-color:#d6bac9}
 @media(max-width:500px){body{font-size:15px}header,main,footer{width:92%}nav{gap:12px}nav a{font-size:13px}header strong{font-size:23px;margin-right:0}header .cta{display:none!important}button{padding:6px 8px;font-size:13px}pre{font-size:13px;padding:16px}h2{font-size:22px}.shelf{gap:20px}td{font-size:14px}th,td{padding:10px}.tabs{gap:1px}article{margin-top:26px}}
 @media print{header,footer,nav,.tabs,.buttons,.subnav{display:none}main{width:100%}body,td{font-size:10pt;background:white;color:black}article{margin:0}table,pre{font-size:9pt}tr,pre{break-inside:avoid}h1,h2,h3{break-after:avoid}a{color:inherit;text-decoration:none}pre{color:black;background:#fafafa;border:1px solid #ccc;white-space:pre-wrap}th,td{padding:6px;min-width:0!important}.scroll{border-radius:0;overflow:visible}h2{font-size:16pt}}
 </style></head>
-<body><header><a href="先读我.html"><strong>Relay</strong><small>0.19.0　/　机械臂工作台</small></a>
-<nav><a href="使用说明.html">使用说明</a><a href="负载公式与校核.html">计算公式</a><a href="验证/工作台复核.html">验证记录</a><a class="cta" href="Relay.html">打开工作台 ↗</a></nav></header>
+<body><header><a href="先读我.html"><strong>Relay</strong><small>0.20.0　/　机械臂工作台</small></a>
+<nav><a href="使用说明.html">使用说明</a><a href="负载公式与校核.html">计算公式</a><a href="验证/输入与回放复核.html">验证记录</a><a class="cta" href="Relay.html">打开工作台 ↗</a></nav></header>
 <main><article>
-<h1>在 Mac 上打开 Relay 0.19.0</h1>
+<h1>在 Mac 上打开 Relay 0.20.0</h1>
 <h2>直接查看</h2>
-<p>双击 HTML 即可体验 0.19.0。按 ⌘ K 打开搜索，按 ⌘ S 进入项目面板。可在右侧「手势设置」选择触控板。系统或浏览器拦截组合键时，请用顶部状态区的「项目与存档」。Mac 包提供离线页面与本机构建文件，未附带已签名的 .app。Windows 上的 WebKit 兼容性测试不能代替 macOS 实机验证。</p>
-<p>可直接用浏览器打开单文件 Relay-Offline.html。如需使用图文指南、示例或 Qt，先将 Relay-Mac.zip 完整解压，在 Finder 中进入 Relay-Mac-0.19.0，使用 Safari 或 Chrome 打开 <a href="Relay.html">Relay.html</a>。请让 Relay-CAD.js 与它保持在同一层。日常预览、示例回放、扭矩分析和模型库均可在本地使用，无需安装 Qt。浏览器需要允许 WebAssembly。文件副本的保留取决于浏览器本地存储设置。</p>
+<p>双击 HTML 即可体验 0.20.0。按 ⌘ K 打开搜索，按 ⌘ S 进入项目面板。可在右侧「手势设置」选择触控板。系统或浏览器拦截组合键时，请用顶部状态区的「项目与存档」。Mac 包提供离线页面与本机构建文件，未附带已签名的 .app。Windows 上的 WebKit 兼容性测试不能代替 macOS 实机验证。</p>
+<p>可直接用浏览器打开单文件 Relay-Offline.html。如需使用图文指南、示例或 Qt，先将 Relay-Mac.zip 完整解压，在 Finder 中进入 Relay-Mac-0.20.0，使用 Safari 或 Chrome 打开 <a href="Relay.html">Relay.html</a>。请让 Relay-CAD.js 与它保持在同一层。日常预览、示例回放、扭矩分析和模型库均可在本地使用，无需安装 Qt。浏览器需要允许 WebAssembly。文件副本的保留取决于浏览器本地存储设置。</p>
 <ol>
 <li>工作台第一次打开时已挂上 5.0 组件。点右侧关节面板底部的质量，切至「接口与朝向 → 对照照片」，查看顶部三辐打印件。可对照<a href="检查图/顶部打印接口.jpg">检查图</a>。</li>
 <li>在「数据回放」导入<a href="负载示例/01-姿态与转速.csv">示例动作</a>，将<a href="负载示例/07-上部打印接口.json">默认参数</a>导入「末端载荷」并应用。第 5 秒 J1 约 −15.791 N·m。也可直接打开<a href="负载示例/六轴负载对照.html">六轴负载对照</a>。</li>
 <li>打开「模型库 → 已挂载 5.0」，分别查看 J4 和 J5。试导入模型时可先使用「模型示例」中的 bracket.step。初始包围盒应为 80 × 45 × 12 mm。</li>
 </ol>
+<h2>换电脑继续</h2>
+<p>请先在原电脑导出 .relay，转移时单独保留外部模型和日志。在 Mac 端选择「项目与存档 → 打开文件」，核对差异后再切换。自动存档和命名保存点仅保存在创建它们的本机工作区。</p>
+<p>在「设备中心 → 输入观察」可以用手柄或日志。能否读取手柄取决于浏览器和设备。没有可用手柄时，在「数据日志」页可用示例检查离线功能。项目和日志均未连接实物执行器。</p>
 <h2>在 Mac 上本机构建 Qt 窗口</h2>
 <p>包内已有编译后的前端。原生窗口需要 Xcode 命令行工具、CMake 3.22 以上、Qt 6.8 及以上的 macOS 套件，包含 WebEngineWidgets、Widgets、WebChannel 和对应依赖。建议使用与 Windows 一致的 Qt 6.10.3，套件架构需匹配本机。</p>
 <p>在终端中进入解压目录的 <code>project</code> 文件夹，按实际安装位置更改 Qt 目录。</p>
@@ -76,4 +79,4 @@ button:hover{border-color:#d6bac9}
 <p>脚本执行 CMake、CTest 和 macdeployqt，完成后打印本机应用位置。常见产物为 build-macos/Relay.app 或 build-macos/Release/Relay.app。脚本处理本机临时签名。此包没有预编译或经签名公证的 .app。</p>
 <p>本次在 Windows 的 Edge、WebKit 和 Qt 窗口上验证过页面。尚未在 Mac 实机编译或运行，触控板、浏览器文件权限和原生 WebEngine 子进程仍待复核。可查阅 <a href="https://doc.qt.io/qt-6/macos-deployment.html">Qt 的 macOS 部署文档</a> 和 <a href="https://doc.qt.io/qt-6/qtwebengine-deploying.html">WebEngine 部署说明</a>。</p>
 </article></main>
-<footer><span>Relay 0.19.0　·　离线模型预览与估算　·　未连接实机</span><a href="先读我.html">返回图文入口 ↑</a></footer></body></html>
+<footer><span>Relay 0.20.0　·　离线模型预览与估算　·　未连接实机</span><a href="先读我.html">返回图文入口 ↑</a></footer></body></html>

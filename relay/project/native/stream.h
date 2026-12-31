@@ -1,5 +1,6 @@
 #pragma once
 #include "signal.hpp"
+#include "input_csv.hpp"
 #include "rig.hpp"
 #include <QElapsedTimer>
 #include <QDateTime>
@@ -96,6 +97,20 @@ public:
     explicit Bridge(QObject* parent=nullptr):QObject(parent){}
 public slots:
     void begin(){ emit ready(); }
+    void saveInputCsv(const QString &csv){
+        if(saving_)return;
+        if(csv.size()>qsizetype(relay::input::maxBytes)){emit saved(tr("观察日志过大，未导出"));return;}
+        const auto data=csv.toUtf8();
+        if(!relay::input::validate(std::string_view(data.constData(),std::size_t(data.size())))){
+            emit saved(tr("观察日志格式有误，未导出"));return;
+        }
+        if(qApp->arguments().contains("--verify")){
+            qApp->setProperty("inputCsvVerified",true);
+            emit saved(tr("CSV 已导出"));
+            return;
+        }
+        saveAs(data,tr("导出手柄观察日志"),QStringLiteral("csv"),QStringLiteral("Relay-Input-"),tr("CSV 已导出"));
+    }
     void saveCsv(const QString &csv){
         if(saving_)return;
         // No paths come from JavaScript. Accept only the local numeric trace format.

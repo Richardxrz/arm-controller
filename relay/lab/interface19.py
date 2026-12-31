@@ -51,7 +51,7 @@ def check_shell(engine,url):
    }""")
   try:
    p.goto(url,timeout=60000)
-   expect(p.locator('.version')).to_have_text('v0.19.0')
+   expect(p.locator('.version')).to_have_text('v0.20.0')
    attr('scenery','sakura')
    click('主题库');mode('极光夜');attr('theme','dark');attr('scenery','aurora')
    assert not p.evaluate("localStorage.getItem('relay.appearance.v1')")

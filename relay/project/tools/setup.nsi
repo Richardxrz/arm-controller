@@ -19,7 +19,7 @@ ShowUninstDetails nevershow
 !define MUI_UNICON "..\native\relay.ico"
 !define MUI_ABORTWARNING
 !define MUI_WELCOMEPAGE_TITLE "安装 ${APP}"
-!define MUI_WELCOMEPAGE_TEXT "Relay ${VERSION} 提供六轴模型预览、键鼠映射、轨迹回放和负载估算。程序使用模拟或导入的数据，不连接实机。$\r$\n$\r$\n将为当前用户安装，无需另装 Qt、Node.js 或 Python。可在下一步更改安装位置。$\r$\n$\r$\n如已打开 Relay，请先保存录制并退出。"
+!define MUI_WELCOMEPAGE_TEXT "Relay ${VERSION} 提供六轴模型预览、键鼠映射、轨迹回放和负载估算。工作台使用本地模拟信号。可选的手柄观察仅用于查看输入，程序不控制实物。$\r$\n$\r$\n将为当前用户安装，无需另装 Qt、Node.js 或 Python。可在下一步更改安装位置。$\r$\n$\r$\n如已打开 Relay，请先保存录制并退出。"
 !define MUI_FINISHPAGE_TITLE "Relay 已安装"
 !define MUI_FINISHPAGE_TEXT "今后可从开始菜单打开「${APP}」。安装目录中的「先读我.html」提供图文说明和示例。"
 !define MUI_FINISHPAGE_RUN

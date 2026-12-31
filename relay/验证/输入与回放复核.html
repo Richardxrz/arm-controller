@@ -1,0 +1,86 @@
+<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="referrer" content="no-referrer"><title>Relay 0.20.0 · 输入与回放复核 · Relay 0.20.0</title><style>
+*{box-sizing:border-box}
+:root{color-scheme:light;--line:#e8dee3;--base:#2b2630;--muted:#665e6a;--rose:#972959;--pink:#f9e8ef;--bg:#fbf9fb}
+body{margin:0;color:var(--base);font:16px/1.78 -apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif;font-variant-numeric:tabular-nums;background:radial-gradient(ellipse 90vw 59vh at 86% -19%,#fae2ec,transparent),var(--bg);overflow-wrap:anywhere}
+a{color:var(--rose);text-decoration:underline;text-decoration-color:#dcb8c9;text-underline-offset:4px}
+a:hover{text-decoration-color:currentColor}
+:focus-visible{outline:3px solid #b84178;outline-offset:4px}
+header{display:flex;align-items:center;justify-content:space-between;gap:14px;border-bottom:1px solid var(--line);padding:19px 0;flex-wrap:wrap}
+header a{text-decoration:none;color:inherit}header strong{font:italic 800 27px Arial;letter-spacing:-1.3px;margin-right:12px}
+small,footer,figcaption{color:var(--muted);font-size:14px}
+nav{display:flex;align-items:center;gap:23px;flex-wrap:wrap}
+nav a{font-weight:550;color:#524955;font-size:15px;text-decoration:none}
+nav a:hover{color:var(--rose);text-decoration:underline}
+nav a.cta,a.cta{display:inline-block;text-decoration:none;background:#2c2630;border-radius:28px;padding:10px 21px;font-weight:600;color:white;font-size:15px}
+a.cta:hover{background:#85234e}
+main,footer,header{width:min(1192px,90%);margin:auto}
+article{max-width:980px;margin:40px auto 80px}
+p,li{color:#514853}
+b,strong{color:var(--base)}
+h1,h2,h3{line-height:1.32;letter-spacing:-.035em;text-wrap:balance}
+h1{font-size:clamp(30px,3.1vw,44px);margin:18px 0}
+h2{font-size:25px;margin:41px 0 14px;border-top:1px solid var(--line);padding-top:25px}
+h3{font-size:19px;margin:25px 0 12px}
+li{margin:8px 0}ul,ol{padding-left:24px}
+.scroll{margin:23px 0;border-radius:16px;overflow-x:auto;border:1px solid var(--line)}
+table{border-collapse:collapse;width:100%;text-align:left;font-size:15px;line-height:1.62;background:#ffffffcc}
+thead{background:#f3edf1}
+th,td{padding:12px 15px;vertical-align:top;min-width:95px}
+th{white-space:nowrap;font-size:14px}
+td{border-top:1px solid #efe7eb}td:first-child{min-width:137px}
+td.num{white-space:nowrap;text-align:right}
+pre,code{font-family:ui-monospace,"Cascadia Code",Consolas,monospace;font-size:15px}
+code{background:#f3ecf0;border-radius:5px;padding:2px 5px}
+pre{line-height:1.88;overflow:auto;background:#302938;color:#fcf6fb;padding:22px 26px;margin:18px 0;border-radius:17px}
+footer{padding:23px 0 50px;margin-top:45px;border-top:1px solid var(--line);display:flex;gap:22px;flex-wrap:wrap;justify-content:space-between}
+.lead{display:grid;grid-template-columns:minmax(240px, .74fr) minmax(0,1.26fr);align-items:center;gap:42px;margin:42px 0 10px}
+.lead h1{margin:10px 0;font-size:clamp(31px,3.25vw,45px);letter-spacing:-.045em}
+.lead p{margin:1em 0 1.5em}
+.kicker{color:var(--rose);font-size:14px;font-weight:650;letter-spacing:.075em}
+figure{min-width:0;margin:0}
+#viewer{border-radius:23px;overflow:hidden;box-shadow:0 10px 32px #61273f12;background:#f1e9ee;display:block;aspect-ratio:8/5}
+#viewer img{display:block;width:100%;height:100%;object-fit:contain}
+.tabs{display:flex;gap:4px;flex-wrap:wrap;margin:14px 0 0;justify-content:center}
+button{color:#584e59;font:inherit;font-size:14px;font-weight:600;border:1px solid transparent;background:transparent;padding:6px 15px;border-radius:22px;cursor:pointer}
+button[aria-pressed=true]{color:#85214b;background:var(--pink);border-color:#edd2df}
+button:hover{border-color:#d6bac9}
+.buttons{display:flex;align-items:center;gap:19px;flex-wrap:wrap}
+.shelf{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:30px;padding:28px 0;border-top:1px solid var(--line);margin-top:38px}
+.shelf h2{font-size:21px;border:0;padding:0;margin:0 0 15px}
+.shelf p{font-size:15px;margin:8px 0 13px}
+.shelf a{font-weight:600;font-size:15px}
+.subnav{display:flex;gap:12px 23px;flex-wrap:wrap;margin-top:8px;padding:20px 0;border-top:1px solid var(--line)}
+.subnav a{font-size:15px}
+.note{font-size:14px;margin:5px 0;color:var(--muted)}
+@media(max-width:865px){.lead{grid-template-columns:1fr;gap:22px;margin-top:26px}.shelf{grid-template-columns:1fr;gap:20px;margin-top:22px}nav{gap:13px}header small{display:none}header a.cta{padding:7px 14px}header{padding:14px 0}.lead h1{margin:7px 0}.lead p{margin:10px 0 16px}}
+@media(max-width:500px){body{font-size:15px}header,main,footer{width:92%}nav{gap:12px}nav a{font-size:13px}header strong{font-size:23px;margin-right:0}header .cta{display:none!important}button{padding:6px 8px;font-size:13px}pre{font-size:13px;padding:16px}h2{font-size:22px}.shelf{gap:20px}td{font-size:14px}th,td{padding:10px}.tabs{gap:1px}article{margin-top:26px}}
+@media print{header,footer,nav,.tabs,.buttons,.subnav{display:none}main{width:100%}body,td{font-size:10pt;background:white;color:black}article{margin:0}table,pre{font-size:9pt}tr,pre{break-inside:avoid}h1,h2,h3{break-after:avoid}a{color:inherit;text-decoration:none}pre{color:black;background:#fafafa;border:1px solid #ccc;white-space:pre-wrap}th,td{padding:6px;min-width:0!important}.scroll{border-radius:0;overflow:visible}h2{font-size:16pt}}
+</style></head>
+<body><header><a href="../先读我.html"><strong>Relay</strong><small>0.20.0　/　机械臂工作台</small></a>
+<nav><a href="../使用说明.html">使用说明</a><a href="../负载公式与校核.html">计算公式</a><a href="../验证/输入与回放复核.html">验证记录</a><a class="cta" href="../Relay.html">打开工作台 ↗</a></nav></header>
+<main><article>
+<h1>Relay 0.20.0 · 输入与回放复核</h1>
+<p>复核对象为本机预览版。下方截图来自成品单文件。完整记录含浏览器逐项结果、限制和文件摘要，见<a href="输入与回放复核.json">本次数据</a>。可以回看 <a href="工作台复核.html">0.19.0 复核</a>和 <a href="复核结果.html">0.18.0 复核</a>。</p>
+<h2>这次能直接检查什么</h2>
+<div class="scroll"><table><thead><tr><th scope="col">入口</th><th scope="col">验收结果</th></tr></thead><tbody><tr><td><a href="../检查图/手柄观察.jpg">输入观察</a></td><td>前台主动开始。两台合成手柄切换、轴与按键的原值、死区预览、失焦、页面切换、断开和拒绝权限均已测试。未读真实手柄</td></tr><tr><td><a href="../检查图/多源日志.jpg">多源日志</a></td><td>内存传递与下载 CSV 后再导入均可读。独立子视图额外检查多文件隔离、原值显示和 15 万行合成数据</td></tr><tr><td><a href="../检查图/项目差异.jpg">保存点</a></td><td>保留 5 个命名副本与 3 份轮换存档。重名会被拒绝。正文写入失败时回滚目录。禁用存储时仍能导出项目</td></tr><tr><td><a href="../检查图/映射连接图.jpg">映射</a></td><td>来源、通道和关节互相定位。共键、停用、手动接管和失效来源有相应提示。每个引擎复测 13 档连接图宽度，端点偏差未超过 1 像素</td></tr><tr><td><a href="../检查图/区间复核.jpg">区间复核</a></td><td>非等间隔时间轴、分段标记、A/B 选段、三维预览、逐帧、极值跳转、选段 CSV 重导入均通过。原项目帧保持不变</td></tr></tbody></table></div>
+<h2>结果和限制</h2>
+<ul>
+<li>Node 通过 110 项单元测试。Windows 的 CTest 通过 4 组原生测试，其中手柄 CSV 校验包含 33 个断言。Qt 6.10.3 的临时环境中通过页面触发保存点、项目导出、合成手柄日志导出和重新载入。Qt 自检覆盖格式与桥接，未操作系统保存对话框。</li>
+<li>Windows 下的 Edge 和 WebKit 对同一个单文件逐项回归。各检查 24 种主界面尺寸。正常操作期间，未观察到页面脚本异常或网页发起的外部网络请求。Mac 仍需实机确认触控板、手柄、文件权限与本机构建。</li>
+<li>0.19.0 和 0.20.0 的测试项目共 18 份、1,548 帧。分别经对方版本的编码器与解码器往返，已应用设置和原始帧一致。该检查不涉及真实用户的私有项目、外部模型或本机数据库迁移。</li>
+<li>15,000 帧合成手柄数据保留最近 938 帧，共 29,984 毫秒、48 通道，45,024 条日志均能导回。缓存只保留最近 30 秒。轮询时刻来自浏览器，不能当成手柄固件采样时刻。</li>
+<li>模拟流输入坏帧、重复、倒序和时间跳跃后，保留 0、10、50、60、70 毫秒五帧，在 50 毫秒处留下中断标记。另一次独立开发构建的 Edge 首次检查曾出现累计异常提示。两次复查共 2,210 帧未复现，原因未确定。状态栏现将历史异常与本秒收样速率分开表述。</li>
+<li>只读观察和本机分析均未控制实体设备。Windows 安装包未签名，本轮直接运行免安装程序。没有实际执行安装或卸载，也没有发布到线上。</li>
+</ul>
+<h2>手柄读取与绘制分开调度</h2>
+<p>在 1440 × 900 的无界面测试窗口中，每个条件观察 5 秒。改动前的读数由绘制帧触发，改动后使用独立的前台计时器。P95 为至少 95% 的相邻读取间隔不超过的时间。单位为毫秒。</p>
+<div class="scroll"><table><thead><tr><th scope="col">测试条件</th><th scope="col">调整前 P95</th><th scope="col">调整后 P95</th></tr></thead><tbody><tr><td>Edge 合成固定读数</td><td>341.7</td><td>41.1</td></tr><tr><td>Edge 合成变化读数</td><td>360.7</td><td>41.3</td></tr><tr><td>WebKit 合成固定读数</td><td>227</td><td>50</td></tr><tr><td>WebKit 合成变化读数</td><td>236</td><td>50</td></tr></tbody></table></div>
+<p>这里比较的是本机浏览器访问合成手柄的间隔。软件渲染压力下，画面刷新仍慢于数据读取。新版本会累计已观察到的按键按下次数，短于轮询间隔的按压可能无法捕获。以上数值不能代表实际硬件时延或三维画面帧率。</p>
+<h2>已有性能指标的本次复测</h2>
+<p>下表沿用仓库验收方案中的 12 项数据与计算指标。其余指标未计入本次结果。耗时反映本机测试环境，文件选择器、磁盘与画面绘制耗时不计入 CSV 指标。模拟信号计算吞吐与硬件速率分开统计。</p>
+<div class="scroll"><table><thead><tr><th scope="col">编号</th><th scope="col">指标</th><th scope="col">预期</th><th scope="col">本次实测</th></tr></thead><tbody><tr><td>B05</td><td>数据源一致性 · 最大绝对误差</td><td>&lt;= 1e-06</td><td>7.1054274e-15 °</td></tr><tr><td>B06</td><td>原生信号计算吞吐</td><td>&gt;= 50</td><td>1175.2511 万帧/s</td></tr><tr><td>B07</td><td>休眠唤醒最大补发</td><td>&lt;= 200</td><td>200 帧</td></tr><tr><td>B08</td><td>前端信号映射吞吐</td><td>&gt;= 3</td><td>29.390396 万帧/s</td></tr><tr><td>E02</td><td>CSV 往返最大误差</td><td>&lt;= 0.000501</td><td>0.00049997132 °</td></tr><tr><td>E03</td><td>非法片段被误接收</td><td>= 0</td><td>0 例</td></tr><tr><td>E04</td><td>时间轴查找错误</td><td>= 0</td><td>0 例</td></tr><tr><td>E05</td><td>满长 CSV 导入 · P95</td><td>&lt;= 150</td><td>16.6539 ms</td></tr><tr><td>E06</td><td>满长 CSV 导出 · P95</td><td>&lt;= 120</td><td>12.8773 ms</td></tr><tr><td>E07</td><td>录制与历史缓存越界</td><td>= 0</td><td>0 次</td></tr><tr><td>E08</td><td>原机型运动链偏差</td><td>&lt;= 0.05</td><td>6.6911851e-13 mm</td></tr><tr><td>F05</td><td>默认动作出框</td><td>= 0</td><td>0 姿态</td></tr></tbody></table></div>
+<p>对照 22,299 行原生和前端模拟信号。428 个非法 CSV 样例全部拒绝，30,000 次片段定位均正确。12 个满长录制各 12,001 帧，未越界。原生时钟模拟休眠后最多补发 200 帧。</p>
+<p><a href="../使用说明.html">回到操作说明</a></p>
+</article></main>
+<footer><span>Relay 0.20.0　·　离线模型预览与估算　·　未连接实机</span><a href="../先读我.html">返回图文入口 ↑</a></footer></body></html>

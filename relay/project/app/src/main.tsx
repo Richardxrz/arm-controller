@@ -29,6 +29,7 @@ import {Themes} from './mac/Themes.tsx'
 import {ToolbarEditor} from './mac/Toolbar.tsx'
 import {Spotlight} from './mac/Spotlight.tsx'
 import {combo,tools,readTools,toolKey} from './mac/commands.ts'
+import {InputLab} from './input/InputLab.tsx'
 import {ProjectInfo,Projects} from './mac/Projects.tsx'
 import {monitorProjects} from './mac/storage.ts'
 import './mac/shell.css'
@@ -51,17 +52,19 @@ function RecordBtn(){
 }
 
 function Footer({inspect,project}:{inspect:()=>void;project:()=>void}){
-  const {active,devices,rate,backend,record,running}=useStateBus()
+  const {active,devices,rate,backend,record,running,reception}=useStateBus()
+  const counts=reception.count
+  const flagged=counts.repeat+counts.invalid+counts.badBatch+counts.broken>0
   const [now,setNow]=useState(new Date())
   useEffect(()=>{const t=window.setInterval(()=>setNow(new Date()),1000);return()=>clearInterval(t)},[])
   return <footer className="status">
     <div className="status-left">
-      <span><i className={'dot '+(running?'live':'')}/>{rate?'运行正常':running?'开始采样':'等待数据'}</span>
+      <span title={flagged?'本次会话有过时间中断或无效输入。可点击采样查看累计记录。':undefined}><i className={'dot '+(running?'live':'')}/>{rate?(flagged?'曾有异常':'运行正常'):running?'开始采样':'等待数据'}</span>
       <i className="divider"/><span><Layers3/>设备 <b>{active}/{devices.length}</b></span>
       <i className="divider"/><button className="inspect-rate" title="查看接收速率、样本连续性和到达间隔" aria-label="采样诊断" onClick={inspect}><Signal/>采样 <b>{rate?Math.max(1,rate)+' Hz':'—'}</b></button>
       {record&&<span className="status-rec"><Radio/>录制中</span>}
     </div>
-    <div className="status-right"><button className="project-access" aria-label="项目与存档" onClick={project}><ProjectInfo/></button><span><Box/>{backend}</span><i className="divider"/><span className="version">v0.19.0</span>
+    <div className="status-right"><button className="project-access" aria-label="项目与存档" onClick={project}><ProjectInfo/></button><span><Box/>{backend}</span><i className="divider"/><span className="version">v0.20.0</span>
       <i className="divider"/><span><Clock3/><b>{clockText(now)}</b></span>
     </div>
   </footer>
@@ -167,7 +170,7 @@ function App(){
     }
     present('')
     if(Object.hasOwn(navigate,id))setPage(navigate[id])
-    else if(id==='project'||id==='theme'||id==='edit'||id==='spot'||action==='wall')present(id)
+    else if(id==='inputs'||id==='logs'||id==='project'||id==='theme'||id==='edit'||id==='spot'||action==='wall')present(id)
     else if(id==='prefs'||id==='health'||id==='mode')modal(id)
     else if(id==='center')requestAnimationFrame(()=>window.dispatchEvent(new Event('relay:center')))
     else if(action==='device')open(value)
@@ -201,12 +204,13 @@ function App(){
       </header>
       <div className="content" ref={content}>
         <WorkspaceTab key={'tab0-'+epoch} active={page===0}><Workbench open={open} add={add} map={()=>setPage(2)}/></WorkspaceTab>
-        <WorkspaceTab key={'tab1-'+epoch} active={page===1}><Devices id={device} select={select} add={add} map={()=>setPage(2)}/></WorkspaceTab>
+        <WorkspaceTab key={'tab1-'+epoch} active={page===1}><Devices inputs={()=>run('inputs')} id={device} select={select} add={add} map={()=>setPage(2)}/></WorkspaceTab>
         <WorkspaceTab key={'tab2-'+epoch} active={page===2}><Mapping done={()=>setPage(0)}/></WorkspaceTab>
         <WorkspaceTab key={'tab3-'+epoch} active={page===3}><Playback/></WorkspaceTab>
         <WorkspaceTab active={page===4}><Library/></WorkspaceTab>
       </div>
       <Footer inspect={()=>modal('health')} project={()=>run('project')}/>
+      {(sheet==='inputs'||sheet==='logs')&&<InputLab logs={sheet==='logs'} close={()=>present('')}/>}
       {sheet==='project'&&<Projects close={()=>present('')} restored={()=>{
         present('');select('pad');resetWorkspace(n=>n+1);setPage(bus.mostRecent?3:0)
       }}/>}

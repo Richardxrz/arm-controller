@@ -1,10 +1,12 @@
-# Relay 0.19.0 · 本地预览
+# Relay 0.20.0 · 本地预览
 
-[打开 Relay](Relay.html) · [图文入口](先读我.html) · [项目及快捷操作](使用说明.md) · [软件复核](验证/工作台复核.md)
+[打开 Relay](Relay.html) · [图文入口](先读我.html) · [项目及快捷操作](使用说明.md) · [软件复核](验证/输入与回放复核.md)
+
+先到「设备中心 → 输入观察 → 数据日志」查看内置示例，再试「输入映射 → 连接图」和「数据回放 → 区间复核」。在项目面板可以命名保存点，最近 3 份存档单独轮换。手柄须手动开始观察，日志和手柄读数只用于分析。
 
 右上角主题库可调整六套外观、模型材质、交互高光和背景浓度。按 Ctrl + K 或 ⌘ K 搜索命令，按 Ctrl + S 或 ⌘ S 导出项目。数据只在本机处理。
 
-本次本地预览基于 [GitHub 的 0.18.0 归档](https://github.com/Richardxrz/arm-controller/releases/tag/relay-v0.18.0)。公开版本没有 0.19.0 的新增操作。Windows 请先解压后运行 Windows/Relay.exe，Mac 解压后打开 Relay.html，另附 Qt 本机构建文件。
+本次本地预览基于 0.19.0，早期版本可从 [GitHub 的 0.18.0 归档](https://github.com/Richardxrz/arm-controller/releases/tag/relay-v0.18.0)下载。公开版本没有 0.20.0 的新增操作。Windows 请先解压后运行 Windows/Relay.exe，Mac 解压后打开 Relay.html，另附 Qt 本机构建文件。
 
 使用仓库源码时请保留 `relay` 整个文件夹。双击 `先读我.html` 查看图文索引，或打开 `Relay.html`。入口会转到 `project/app/dist/index.html`，请保留同层的 Relay-CAD.js。
 

@@ -1,21 +1,27 @@
 import {useEffect,useLayoutEffect,useRef,useState} from 'react'
 import {motion} from 'motion/react'
-import {Activity,ArrowRight,Check,Clock3,Database,Download,FileDigit,Focus,HardDrive,History,Monitor,MousePointer2,Network,Pause,Play,Plus,RotateCcw,Settings2,Trash2,Upload,X} from 'lucide-react'
+import {Activity,ArrowRight,Check,Clock3,Database,Download,FileDigit,Focus,HardDrive,History,Monitor,MousePointer2,Network,Plus,RotateCcw,Settings2,Trash2,Upload,X} from 'lucide-react'
 import {bus,useLive,useStateBus} from './engine.ts'
-import {clamp,defaults,fmt,findFrame,joints,mapped,palette,type Route} from './signal.ts'
+import {defaults,fmt,joints,mapped,palette,type Route} from './signal.ts'
+import {useReplay} from './replay/useReplay.ts'
+import {ReplayTransport} from './replay/Transport.tsx'
 import {DeviceList,JointMonitor} from './Workbench.tsx'
 import {Glyph,IconBtn,PanelTitle,Picker,Switch,tint} from './ui.tsx'
 import {Chart} from './Chart.tsx'
 import {SourceControl} from './Controls.tsx'
 import {Profiles,MissingInput,HelpLine,useMapping} from './MappingProfiles.tsx'
+import {ReviewButton,RouteReview,RouteTitle,useRouteWorkspace} from './RouteWorkspace.tsx'
+import {RouteGraph} from './RouteGraph.tsx'
 import {deviceFor} from './MappingStore.ts'
 import {isLocal} from './bindings.ts'
 import {Viewer} from './Viewer.tsx'
 import {ClipPreview,QuickLook,useQuickLook} from './QuickLook.tsx'
 import {DeviceDiagnostics} from './DeviceDiagnostics.tsx'
 
-type DeviceProps={id:string;select:(s:string)=>void;add:()=>void;map:()=>void}
-export function Devices({id,select,add,map}:DeviceProps){
+import {Gamepad2} from 'lucide-react'
+
+type DeviceProps={inputs:()=>void;id:string;select:(s:string)=>void;add:()=>void;map:()=>void}
+export function Devices({id,select,add,map,inputs}:DeviceProps){
   const {devices,toggleDevice,remove}=useStateBus()
   const d=devices.find(row=>row.id===id)||devices[0]
   const local=d.type==='keys'||d.type==='mouse'
@@ -29,6 +35,7 @@ export function Devices({id,select,add,map}:DeviceProps){
         <Glyph type={d.type}/>
         <div><h1>{d.name}</h1><p>{sub} <span>·</span> {d.info}</p></div>
         <div className="actions">
+          <button className="secondary open-inputs" onClick={inputs} title="查看手柄输入或导入多源日志"><Gamepad2 size={16}/>输入观察</button>
           {d.type==='node'&&<button className="danger" onClick={()=>{if(!confirm){ask(true);return}remove(d.id);select('pad');ask(false)}}>{confirm?'确认移除并重置关联映射':'移除节点'}</button>}
           <span className="muted-text">{d.active?'已启用':'已停用'}</span><Switch label={'启用 '+d.name} checked={d.active} change={()=>toggleDevice(d.id)}/>
         </div>
@@ -46,17 +53,19 @@ function MappedValue({i,routes}:{i:number;routes:Route[]}){
 export function Mapping({done}:{done:()=>void}){
   const {devices}=useStateBus()
   const editor=useMapping(devices)
-  const {draft,edit,issues,changed,missing,options,replace,update,apply}=editor
+  const view=useRouteWorkspace(editor,done)
+  const {draft,edit,issues,changed,missing,options,replace,update}=editor
   return <main className="mapping detail">
     <div className="page-title">
-      <div><h1>输入映射</h1><p>切换方案只更新预览，点击「应用映射」后生效。</p></div>
+      <RouteTitle view={view}/>
       <div className="actions">
         <button className="secondary" onClick={()=>edit(defaults())}><RotateCcw size={15}/>恢复默认</button>
-        <button className="primary" disabled={missing} onClick={()=>{if(apply())done()}}><Check size={16}/>应用映射</button>
+        <ReviewButton view={view}/>
+        <button className="primary" disabled={missing} onClick={view.request}><Check size={16}/>应用映射</button>
       </div>
     </div>
     <Profiles editor={editor}/>
-    <article className="panel map-panel">
+    {view.graph!==null?<RouteGraph view={view}/>:<article className="panel map-panel">
       <div className="map-row map-cols"><span>输入设备</span><span>输入通道</span><span>增益</span><span>反向</span><span/><span>目标关节</span><span>实时预览</span></div>
       {draft.map((r,i)=>{
         const d=deviceFor(r,devices)
@@ -67,12 +76,14 @@ export function Mapping({done}:{done:()=>void}){
           <Picker label={'J'+i+' 增益'} values={['0.25','0.5','0.75','1','1.25','1.5','2'].map(s=>[s,s+' ×'])} value={String(r.gain)} change={s=>update(i,{gain:Number(s)})}/>
           <Switch label={'J'+i+' 反向'} checked={r.flip} change={()=>update(i,{flip:!r.flip})}/>
           <ArrowRight size={16}/>
-          <div className="joint-name" title={issue?.text}><b>J{i}</b>{joints[i]}</div>
+          <button className="joint-name route-jump" aria-label={'在连接图查看 J'+i} onClick={()=>view.open(i)}
+            data-manual={view.map.lanes[i].manual!==null} title={issue?.text||'在连接图查看 J'+i}><b>J{i}</b>{joints[i]}</button>
           {d?.active?<MappedValue i={i} routes={draft}/>:<output>{d?'已停用':'待重选'}</output>}
         </div>
       })}
-    </article>
-    <HelpLine editor={editor}/>
+    </article>}
+    {(view.graph===null||issues.length>0)&&<HelpLine editor={editor} locate={view.locate}/>}
+    {view.review&&<RouteReview view={view}/>}
   </main>
 }
 
@@ -86,39 +97,21 @@ export function Playback(){
   const look=useQuickLook(captures)
   const file=useRef<HTMLInputElement>(null)
   const [id,setId]=useState(mostRecent)
-  const [seek,go]=useState(0)
-  const [playing,play]=useState(false)
-  const [speed,setSpeed]=useState(1)
   const [focus,select]=useState(-1)
   const [ask,confirm]=useState(false)
   const clip=captures.find(c=>c.id===id)||captures[captures.length-1]
-  const end=clip.frames.at(-1)!.t
+  const timeline=useReplay(clip.frames,!!look.active)
   const [loads,showLoad]=useState(false)
-  const index=findFrame(clip.frames,seek)
+  const {index,seek}=timeline
   const v=clip.frames[index].v
   const change=(id:number)=>{
-    setId(id);go(0);play(false);confirm(false)
+    setId(id);timeline.reset();confirm(false)
   }
   const newest=useRef(mostRecent)
   useLayoutEffect(()=>{
     if(newest.current!==mostRecent){newest.current=mostRecent;change(mostRecent)}
-    else{play(false);confirm(false);select(-1)}
+    else{timeline.pause();confirm(false);select(-1)}
   },[mostRecent])
-  useEffect(()=>{
-    if(!playing||look.active)return
-    let prev=performance.now(),job=0
-    const move=(now:number)=>{
-      job=requestAnimationFrame(move)
-      if(now-prev<23)return
-      const elapsed=(now-prev)/1000
-      prev=now
-      go(t=>Math.min(end,t+elapsed*speed))
-    }
-    job=requestAnimationFrame(move)
-    return()=>cancelAnimationFrame(job)
-  },[playing,speed,end,look.active])
-  useEffect(()=>{if(seek>=end)play(false)},[seek,end])
-  const toggle=()=>{if(seek>=end)go(0);play(!playing)}
   return <main className="replay">
     <article className="panel library">
       <PanelTitle icon={History} count={captures.length}>录制片段</PanelTitle>
@@ -141,14 +134,8 @@ export function Playback(){
       }}><Trash2 size={14}/>{ask?'确认删除此片段':'删除片段'}</button>}
     </article>
     <Viewer loads={loads} angles={v} selected={focus} pick={select}/>
-    <JointMonitor loads={loads} showLoad={showLoad} clip={clip.frames} index={index} seek={t=>{play(false);go(t)}} angles={v} focus={focus} pin={focus} select={select}/>
-    <div className="transport panel">
-      <button className="play" aria-label={playing?'暂停回放':'播放片段'} onClick={toggle}>{playing?<Pause size={15} fill="currentColor"/>:<Play size={15} fill="currentColor"/>}</button>
-      <span>{fmt(seek)} <i>/</i> {fmt(end)}</span>
-      <span className="transport-indicator">{playing?'播放中':seek>=end?'已结束':'已暂停'}</span>
-      <input aria-label="回放进度" type="range" min={0} max={end} step=".01" value={seek} onChange={e=>go(clamp(+e.target.value,0,end))}/>
-      <Picker label="回放速度" value={String(speed)} values={['0.25','0.5','1','1.5','2'].map(s=>[s,s+' ×'])} change={s=>setSpeed(Number(s))}/>
-    </div>
+    <JointMonitor loads={loads} showLoad={showLoad} clip={clip.frames} index={index} seek={timeline.seekTo} angles={v} focus={focus} pin={focus} select={select}/>
+    <ReplayTransport r={timeline} name={clip.name} focus={focus} select={select}/>
     <Chart loads={loads} clip={clip.frames} time={seek} focus={focus} inspect={select}/>
     {look.active&&<QuickLook {...look.controls} name={look.active.name} info={look.active.frames.length.toLocaleString('zh-CN')+' 帧'}>
       <ClipPreview frames={look.active.frames}/>
@@ -158,7 +145,7 @@ export function Playback(){
 
 function ReceptionInfo(){
   const {backend,rate,reception}=useStateBus()
-  const {samples,batch,missing,repeat,p95,times}=reception.snapshot()
+  const {samples,batch,missing,repeat,invalid,badBatch,broken,p95,times}=reception.snapshot()
   const ymax=Math.max(60,Math.ceil(Math.max(...times,0)/20)*20)
   const graph=times.map((v,i)=>((240-times.length+i)*360/239).toFixed(1)+','+(67-64*v/ymax).toFixed(1)).join(' ')
   return <div className="health">
@@ -175,9 +162,10 @@ function ReceptionInfo(){
     </div>
     <dl>{[
       ['本次收到的样本',samples.toLocaleString('zh-CN')+' 帧'],
-      ['最近一批',batch+' 帧'],['时间戳跳过',missing+' 帧'],['重复或倒序',repeat+' 帧']
+      ['最近一批',batch+' 帧'],['时间戳跳过',missing+' 帧'],['重复或倒序',repeat+' 帧'],
+      ['格式异常',invalid+' 帧 · '+badBatch+' 批'],['中断次数',broken+' 次']
     ].map(([title,v])=><div key={title}><dt>{title}</dt><dd>{v}</dd></div>)}</dl>
-    <p>统计本次模拟会话。到达间隔取自页面收样时刻，受调度和窗口状态影响。时间戳按 100 Hz 检查连续性。</p>
+    <p>仅统计 100 Hz 模拟流。异常批次、坏帧和重复倒序帧会被跳过。时间中断在录制中标记，批次到达间隔受窗口状态影响。</p>
     <p className="caption"><Clock3 size={13}/> {backend} · 每秒更新</p>
   </div>
 }
@@ -215,7 +203,7 @@ export function Dialog({mode,close:requestClose,added}:{mode:Exclude<DialogId,nu
         <div className="actions"><button type="button" className="secondary" onClick={close}>取消</button><button type="submit" className="primary" disabled={!name.trim()||same||number>12}>添加设备</button></div>
       </form>:mode==='health'?<ReceptionInfo/>:mode==='prefs'?<>
         {items.map(([key,label,note])=><div className="setting-row" key={key}><div><strong>{label}</strong><p>{note}</p></div><Switch label={label} checked={prefs[key]} change={()=>setting(key)}/></div>)}
-        <p className="caption">Relay 0.19.0 · {backend}</p>
+        <p className="caption">Relay 0.20.0 · {backend}</p>
       </>:<>
         <p className="intro">这是一份离线交互原型，所有机械臂动作仅显示在屏幕内。</p>
         {[

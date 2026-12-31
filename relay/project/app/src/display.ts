@@ -28,7 +28,7 @@ export class DisplayClock {
     this.previous = t
     const i = findFrame(history,t)
     const a = history[i], b = history[i+1]
-    if (!b || b.t - a.t > .015 || t < a.t || current.t-t > .15) return current.v
+    if (!b || b.cut || b.t - a.t > .015 || t < a.t || current.t-t > .15) return current.v
     const k = clamp((t-a.t) / (b.t-a.t),0,1)
     return current.v.map((v,j)=>{
       // Interactive and discrete channels bypass interpolation altogether.

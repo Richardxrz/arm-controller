@@ -1,14 +1,15 @@
-import {Activity,Box,ChevronLeft,Command,Settings2,Workflow,ChartNoAxesCombined,Layers,History,Palette,Search,SunMoon,PanelsTopLeft,Grid2X2,Cable,Rotate3D,Move3D,Hand,PanelTop,Upload,Sun,Monitor,MousePointer2,FolderOpen,type LucideIcon} from 'lucide-react'
+import {Gamepad2,FileChartColumn,Activity,Box,ChevronLeft,Command,Settings2,Workflow,ChartNoAxesCombined,Layers,History,Palette,Search,SunMoon,PanelsTopLeft,Grid2X2,Cable,Rotate3D,Move3D,Hand,PanelTop,Upload,Sun,Monitor,MousePointer2,FolderOpen,type LucideIcon} from 'lucide-react'
 import {collection,skies} from '../appearance.ts'
 import {joints} from '../signal.ts'
 
 export type RunCommand=(id:string)=>void
 export type Action={id:string;name:string;group:string;tags:string;icon:LucideIcon}
-export const toolKeys=['theme','spot','prefs','dark','grid','health','gesture','edit','project'] as const
+export const toolKeys=['theme','spot','prefs','dark','grid','health','gesture','edit','project','inputs'] as const
 export type Tool=typeof toolKeys[number]
 export const defaultBar:Tool[]=['spot','theme','dark','prefs']
 export const entry=(id:string,name:string,group:string,tags:string,icon:LucideIcon):Action=>({id,name,group,tags,icon})
 export const tools:Record<Tool,Action>={
+  inputs:entry('inputs','输入观察','设备中心','只读 摇杆 手柄 观察 多输入 游戏控制器 Gamepad joystick HID',Gamepad2),
   project:entry('project','项目与存档','文件','保存 导出项目 另存为 备份 自动存档 恢复 打开文件 project save relay file',FolderOpen),
   spot:entry('spot','全局搜索','工具','聚焦 聚合 spotlight search find 查找',Search),
   theme:entry('theme','主题库','外观','换肤 风格 外观 皮肤 配色 主题 外观颜色 库 玻璃 液态 高光 透明度 背景色 theme palette color glass',Palette),
@@ -41,6 +42,8 @@ export function actions(dark:boolean):Action[]{
     entry('devices','设备中心',group,'输入 源 设备 devices STM32 ESP32',Cable),
     entry('home','工作台',group,'主界面 首页 home dashboard',PanelsTopLeft),
     entry('center','控制中心','工具','状态岛 灵动岛 控制中心 panel',Command),
+    tools.inputs,
+    entry('logs','数据日志','设备中心','多源 输入 信号 曲线 传感器 采样 时间戳 只读 CSV 诊断 STM32 ESP32 log',FileChartColumn),
     tools.prefs,tools.health,tools.edit,
     {...tools.dark,name:dark?'切换至浅色':'切换至深色'},
     entry('importModel','导入模型','模型库','打开 拖入 文件 STEP STL URDF import',Upload),

@@ -1,9 +1,11 @@
+import {ingestPacket} from './measure.ts'
 import {Hz, sensorFrame} from './signal.ts'
 type Native = {
   stream: {connect:(cb:(batch:number[][])=>void)=>void}
   begin:()=>void
   saveProject:(text:string)=>void
   saveCsv:(csv:string)=>void
+  saveInputCsv:(csv:string)=>void
   saveLoads:(csv:string)=>void
   saveLoadProfile:(profile:string)=>void
   saved:{connect:(cb:(ok:string)=>void)=>void}
@@ -14,7 +16,7 @@ const host = window as Host
 export const isDesktop=Boolean(host.qt?.webChannelTransport)
 let native:Native|undefined
 
-export function startBridge(ingest:(t:number,raw:number[])=>void, state:(s:string)=>void, result:(msg:string,error?:boolean)=>void, receive:()=>void) {
+export function startBridge(ingest:(t:number,raw:number[])=>boolean, state:(s:string)=>void, result:(msg:string,error?:boolean)=>void, receive:()=>void, invalid:()=>void, malformed:()=>void) {
   if(isDesktop) {
     const script=document.createElement('script')
     script.src='qrc:///qtwebchannel/qwebchannel.js'
@@ -24,8 +26,7 @@ export function startBridge(ingest:(t:number,raw:number[])=>void, state:(s:strin
       new host.QWebChannel(host.qt!.webChannelTransport,channel=>{
         native=channel.objects.relay
         native.stream.connect(batch=>{
-          for(const row of batch) if(row.length===11 && row.every(Number.isFinite))ingest(row[0],row.slice(1))
-          receive()
+          if(ingestPacket(batch,ingest,invalid,malformed))receive()
         })
         native.saved.connect(msg=>result(msg,!['CSV 已导出','负载参数已导出','项目已导出'].includes(msg)))
         native.begin()
@@ -53,6 +54,14 @@ export function startBridge(ingest:(t:number,raw:number[])=>void, state:(s:strin
 export function saveCSV(csv:string,loads=false){
   if(native){if(loads)native.saveLoads(csv);else native.saveCsv(csv);return}
   download(csv,loads?'Relay-Loads-':'Relay-','csv')
+}
+export function saveInputCsv(csv:string){
+  if(isDesktop){
+    if(!native?.saveInputCsv)throw Error('桌面端未就绪，请使用配套桌面程序')
+    native.saveInputCsv(csv)
+    return
+  }
+  download(csv,'Relay-Input-','csv')
 }
 export function saveProfile(text:string){
   if(native){native.saveLoadProfile(text);return}

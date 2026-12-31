@@ -50,6 +50,7 @@ class Engine{
     this.look=look
     this.prefs={...this.prefs,sky:look.sky,dark:darkFor(look,!!this.systemDark?.matches)}
     if(commit){
+      if(JSON.stringify(this.committed)!==JSON.stringify(look))this.projectRevision++
       this.committed=look
       if(look.finish!=='樱铠')this.assemblyFinish=look.finish
       try{
@@ -264,12 +265,20 @@ class Engine{
   }
   export=(frames:Frame[])=>saveCSV(asCSV(frames))
   ingest=(t:number,raw:number[])=>{
+    const state=this.reception.push(t,raw)
+    if(state==='reject')return false
+    this.lastPoll++
+    this.accept(t,raw,state==='gap')
+    return true
+  }
+  private accept(t:number,raw:number[],interrupted=false){
+    if(interrupted)this.nextCut=true
     this.sources=sourceValues(t,raw,this.devices,this.input)
     const values=mapped(this.routes,this.sources,this.manual)
     for(let i=0;i<values.length;i++){
       const route=this.routes[i]
       if(route.rate&&this.manual[i]===null&&this.sources[route.source]!==undefined)
-        values[i]=drive(route,values[i],this.last.v[i],t-this.last.t)
+        values[i]=drive(route,values[i],this.last.v[i],interrupted?0:t-this.last.t)
     }
     this.last=this.nextCut?{t,v:values,cut:true}:{t,v:values}
     this.nextCut=false
@@ -282,7 +291,6 @@ class Engine{
         if(this.elapsed>=durationLimit-.0001)this.stopCapture()
       }
     }
-    if(t>0){this.lastPoll++;this.reception.push(t)}
   }
   clearInput=()=>{
     this.pressedCodes.clear()
@@ -292,12 +300,12 @@ class Engine{
   start=()=>{
     // Before the first input there are only six unmodified default pad channels.
     for(let i=-30*Hz;i<0;i++)this.samples.push({t:i/Hz,v:sensorFrame(i/Hz).slice(0,6)})
-    this.ingest(0,sensorFrame(0))
+    this.accept(0,sensorFrame(0))
     this.log('工作台已就绪','ok')
     this.log('已加载 6 路输入映射')
     this.log('3 个虚拟设备已接入','ok')
     this.log('键鼠输入仅在窗口内生效')
-    startBridge(this.ingest,s=>{this.backend=s;this.update()},this.toast,this.arrive)
+    startBridge(this.ingest,s=>{this.backend=s;this.update()},this.toast,this.arrive,this.reception.badFrame,this.reception.badPacket)
     this.systemDark?.addEventListener('change',()=>{if(this.look.scheme==='auto')this.setLook(this.look,false)})
     const pressedCodes=this.pressedCodes
     const inactive=()=>!!document.querySelector('dialog[open],.island.expanded,.tab-host:not([hidden]) .lib-layout')

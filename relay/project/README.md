@@ -1,4 +1,4 @@
-# Relay 0.19.0 · I/O 控制终端
+# Relay 0.20.0 · I/O 控制终端
 
 以下命令均从源码包的 `project` 目录执行。关于带载模型的构建与复测，请参阅[更新工程数据](tools/负载构建.md)与[复测步骤](../lab/复测.md)。
 
@@ -6,11 +6,16 @@
 
 ## 本次更新
 
+- `app/src/input/` 只在前台主动观察手柄，使用单调时间标记本次读取。导出为长表 CSV。在 Qt 端经过 `native/input_csv.hpp` 的数值、通道和时间边界检查再使用 QSaveFile 保存。
+- `app/src/io/` 分文件、来源、时钟和通道分析 CSV，`measure.ts` 对工作台的固定频率模拟信号单独检查。手柄与文件读取均不能写入模拟映射。
+- `RouteWorkspace.tsx`、`RouteGraph.tsx`、`RouteMap.ts` 显示已应用映射和草稿、定位编辑并提示冲突。`app/src/replay/` 以实际帧时间复核 A/B 选段，导出时保持原始片段不变。
+- 旧版 .relay 格式仍为 v1。恢复前可对比五类数据，保留本机副本。输入日志、手柄缓存和 A/B 标记不进入项目文件。
+
 - 外观参数在 `app/src/appearance.ts`，控制层、面板和主题库在 `app/src/mac/`，透明度与交互高光不改变机械模型。
 - `app/src/telemetry.ts` 提供只读通道快照，`MappingStore.ts` 管理本机命名方案。输入源仍使用原来的虚拟信号和本窗口键鼠。
 - `app/src/project.ts` 定义项目格式。每帧依次存放时间、六轴角度和 0 或 1 的不连续点标记。原始精度由 JSON 数值保留。桌面端使用固定 .relay 后缀和 QSaveFile 提交文件。
-- 在 `app/src/mac/storage.ts` 中，目录与正文通过同一 IndexedDB 事务写入，只保留最近 3 份存档。需要转移数据时请导出项目。
-- Windows 自检通过实际界面触发项目导出，在测试目录写入 `project-qa.json`，验证格式与行数，不打开系统保存框。
+- 在 `app/src/mac/storage.ts` 中，目录与正文通过同一 IndexedDB 事务写入，原有工作区轮换保存最近 3 份，另一个数据库 relay.keep.v1 保存 5 个命名副本。需要转移数据时请导出项目。
+- Windows 自检通过实际界面触发项目导出，在测试目录写入 `project-qa.json`，验证格式与行数、本机保存点事务、合成手柄的 Qt 导出和日志导入。不会打开系统保存框。
 
 ## 快速预览
 
@@ -160,4 +165,22 @@ python ../lab/interface19.py --engine edge --out ../../../relay-check --gallery
 python ../lab/interface19.py --engine webkit --out ../../../relay-check
 ```
 
-可用 `--page` 指定已打包的单文件或解压后的 Relay.html，默认指向 app/dist/index.html。在 Mac 上可把 edge 改为 chromium。各引擎只比较本地离线行为，不代替真实触控板和实际硬件验证。
+在 project 目录继续验证 0.20.0 的专项交互。以下命令使用 WebKit，可将 `webkit` 替换为 `edge` 运行另一套浏览器测试。所有测试都使用合成输入和临时浏览器环境。
+
+```sh
+python ../lab/interface20.py --engine webkit --feature input --page app/dist/index.html --out ../../../relay-check/input
+python ../lab/interface20.py --engine webkit --feature projects --page app/dist/index.html --out ../../../relay-check/projects
+python ../lab/routes20.py --engine webkit --page app/dist/index.html --out ../../../relay-check/routes
+python ../lab/replay20.py --engine webkit --page app/dist/index.html --out ../../../relay-check/replay
+```
+
+在 interface19.py 中可用 `--page` 指定已打包的单文件或解压后的 Relay.html，默认指向 app/dist/index.html。在 Mac 上可把 edge 改为 chromium。各引擎只比较本地离线行为，不代替真实触控板和实际硬件验证。
+
+## 合成输入专项复核
+
+在 `project` 下使用 Node 24 和已安装的前端依赖。第一项用合成流检查时序、异常行与 .relay 记录，并将内存手柄的满通道缓存送入日志分析器。第二项使用具有 Edge、WebKit 的 Python Playwright 环境检查读取间隔和绘制间隔。性能数据取决于本机和图形环境，不能代替手柄或执行器实测。
+
+```sh
+node --experimental-strip-types ../lab/input20.mjs ../../../relay-check/timing
+python ../lab/pad_speed.py app/dist/index.html ../../../relay-check/polling normal sweep
+```

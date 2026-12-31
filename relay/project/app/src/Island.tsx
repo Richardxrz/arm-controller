@@ -102,7 +102,7 @@ export function Island({page,inspect,mode,run,pinned}:{page:number;inspect:()=>v
             <div><span>收样间隔 P95</span><b>{snap.p95===null?'—':snap.p95.toFixed(1)+' ms'}</b></div>
           </div>
           <button className="island-more" onClick={()=>{reveal(false);inspect()}}>
-            <span>{record?'正在录制六轴数据':paused?'仅暂停波形，仍在采样':snap.missing+snap.repeat?'采样时间戳有异常':running?'已接收 '+snap.samples.toLocaleString('zh-CN')+' 帧':'等待模拟数据'}</span>
+            <span>{record?'正在录制六轴数据':paused?'仅暂停波形，仍在采样':snap.missing+snap.repeat+snap.invalid+snap.badBatch?'采样时间戳有异常':running?'已接收 '+snap.samples.toLocaleString('zh-CN')+' 帧':'等待模拟数据'}</span>
             <strong>诊断<ArrowUpRight size={14}/></strong>
           </button>
         </>}

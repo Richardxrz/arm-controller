@@ -34,9 +34,9 @@ export function useMapping(devices:Device[]){
   }
   return {draft,edit,current,issues,missing,changed,options,replace,update,apply,devices}
 }
-type Editor=ReturnType<typeof useMapping>
+export type Editor=ReturnType<typeof useMapping>
 
-function focusSource(i:number,channel=false){
+export function focusSource(i:number,channel=false){
   const label='J'+i+' 输入'+(channel?'通道':'设备')
   requestAnimationFrame(()=>{
     const el=document.querySelector<HTMLSelectElement>('.mapping select[aria-label="'+label+'"]')
@@ -201,11 +201,11 @@ export function Profiles({editor}:{editor:Editor}){
   </>
 }
 
-export function HelpLine({editor}:{editor:Editor}){
+export function HelpLine({editor,locate=focusSource}:{editor:Editor;locate?:typeof focusSource}){
   const {issues,draft}=editor
   const [open,show]=useState(false)
   const first=issues[0]
-  const jump=(issue:Issue,i:number)=>{show(false);focusSource(i,issue.kind==='shared')}
+  const jump=(issue:Issue,i:number)=>{show(false);locate(i,issue.kind==='shared')}
   const note=draft.some(isLocal)?'点通道旁的调节图标换键或切换响应方式。°/s 表示连续调节，° 表示直接映射。':'选择键盘或鼠标可配置按键和响应方式。'
   return <>
     <div className="notice-line mapping-note" role="status" data-kind={first?.kind}>

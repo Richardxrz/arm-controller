@@ -94,15 +94,16 @@ static void projectResult(QPointer<Workbench> window,int attempts){
             if(!window)return;
             const auto state=value.toString();
             const auto bytes=qApp->property("projectBytes").toInt();
-            if(attempts>0&&(state=="pending"||(state=="ready"&&!bytes))){
+            const auto input=qApp->property("inputCsvVerified").toBool();
+            if(attempts>0&&(state=="pending"||(state=="ready"&&(!bytes||!input)))){
                 QTimer::singleShot(120,window.data(),[window,attempts]{projectResult(window,attempts-1);});
                 return;
             }
             const auto clips=qApp->property("projectClips").toInt();
             const auto frames=qApp->property("projectFrames").toInt();
             // 上一步录制了一段，内置演示不应写进项目。
-            const bool ok=state=="ready"&&bytes>0&&clips==1&&frames>=2;
-            const QJsonObject result{{"status",state},{"bytes",bytes},{"clips",clips},{"frames",frames},{"ok",ok}};
+            const bool ok=state=="ready"&&bytes>0&&clips==1&&frames>=2&&input;
+            const QJsonObject result{{"status",state},{"bytes",bytes},{"clips",clips},{"frames",frames},{"savedPoint",state=="ready"},{"inputCsv",input},{"ok",ok}};
             const auto report=QJsonDocument(result).toJson();
             QFile dump(QStringLiteral("project-qa.json"));
             const bool written=dump.open(QIODevice::WriteOnly)&&dump.write(report)==report.size();
@@ -132,18 +133,45 @@ static void checkProject(Workbench &window){
             const dialog=button.closest('dialog')
             button.click()
             await pause()
+            const click=async (selector,name)=>{
+              const b=await waitFor(()=>Array.from(document.querySelectorAll(selector+' button:not(:disabled)'))
+                .find(el=>el.textContent.trim()===name),'missing-'+name)
+              b.click();await pause()
+            }
+            // --verify 使用独立的临时配置。验证完整事务，不读取已有项目。
+            await click('.project-sheet','新建保存点')
+            const name=await waitFor(()=>document.querySelector('#savepoint-name'),'savepoint-input')
+            Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,'value').set.call(name,'离线检查')
+            name.dispatchEvent(new Event('input',{bubbles:true}))
+            await click('.project-sheet','保存副本')
+            await waitFor(()=>document.querySelector('.project-sheet .project-row[data-kept=true]'),'savepoint-storage')
             // 合成键盘事件没有浏览器默认动作，原生对话框需显式发起取消。
             if(!closed()&&key('Escape','Escape')&&dialog?.open){
               if(dialog.requestClose)dialog.requestClose()
               else dialog.dispatchEvent(new Event('cancel',{cancelable:true}))
             }
             await waitFor(closed,'project-open')
+            // 此段仅在 --verify 中运行。测试期间不调用浏览器的真实设备接口。
+            Object.defineProperty(navigator,'getGamepads',{configurable:true,value:()=>[
+              {index:0,connected:true,axes:[.25,-.75],mapping:'standard',timestamp:1,
+                buttons:[{value:1,pressed:true},{value:0,pressed:false}]}]})
+            try{
+              await click('nav','设备中心')
+              await click('.device-page','输入观察')
+              await click('.input-lab','开始观察')
+              await waitFor(()=>Number(document.querySelector('.input-lab .pad-stats dd')?.textContent)>=2,'no-samples')
+              await click('.input-lab','导出 CSV')
+              await click('.input-lab','在日志中查看')
+              await waitFor(()=>document.querySelector('.input-lab .log-domain')?.textContent.includes('gamepad-1'),'log-import')
+              document.querySelector('.input-lab [aria-label="关闭输入观察"]').click()
+              await waitFor(closed,'inputs-open')
+            }finally{delete navigator.getGamepads}
           }
           verify().then(()=>document.body.dataset.projectCheck='ready')
                   .catch(error=>document.body.dataset.projectCheck=error.message)
         })()
     )JS"));
-    projectResult(&window,40);
+    projectResult(&window,70);
 }
 
 // 在已有 --verify 的独立临时配置内，通过真实页面触发回放、负载估算和两个导出入口。
@@ -222,7 +250,7 @@ int main(int argc,char **argv){
     QApplication::setAttribute(Qt::AA_ShareOpenGLContexts);
     QApplication app(argc,argv);
     app.setApplicationName(QStringLiteral("Relay"));
-    app.setApplicationVersion(QStringLiteral("0.19.0"));
+    app.setApplicationVersion(QStringLiteral("0.20.0"));
     app.setWindowIcon(QIcon(QStringLiteral(":/brand/relay.png")));
     LocalResources resources;
     const bool verifying=app.arguments().contains("--verify");
