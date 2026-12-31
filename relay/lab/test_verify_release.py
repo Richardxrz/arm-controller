@@ -11,9 +11,9 @@ import unittest
 from zipfile import ZipFile, ZipInfo
 
 if __package__:
-    from .verify_release import MAC, WEB, WIN, verify
+    from .verify_release import MAC, WEB, WIN, verify, uninstall_product
 else:
-    from verify_release import MAC, WEB, WIN, verify
+    from verify_release import MAC, WEB, WIN, verify, uninstall_product
 
 
 def checksum(items):
@@ -105,6 +105,13 @@ class DownloadTest(unittest.TestCase):
             blobs[WEB] = self.single
         (out/'SHA256SUMS.txt').write_text(checksum(blobs),encoding='utf8')
         return out
+
+    def test_preview_series_key(self):
+        self.assertEqual(uninstall_product("0.23.0","preview"), "Relay.ArmWorkbench.Preview023")
+        self.assertEqual(uninstall_product("0.24.5","preview"), "Relay.ArmWorkbench.Preview0.24")
+        self.assertNotEqual(uninstall_product("1.10.0","preview"),uninstall_product("11.0.0","preview"))
+        self.assertEqual(uninstall_product("0.24.5","release"), "Relay.ArmWorkbench")
+        self.assertIsNone(uninstall_product("0.24.5","portable"))
 
     def test_modes(self):
         for mode, count in [('release',4), ('preview',4), ('portable',3), ('web',2)]:

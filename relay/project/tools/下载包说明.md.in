@@ -1,4 +1,8 @@
-# Relay 0.23.0 · 机械臂工作台
+# Relay 0.24.0 · 机械臂工作台
+
+[核对版本](Relay.html#versions) · [版本界面](检查图/版本与更新.jpg) · [Mac 原生试用构建](https://github.com/Richardxrz/arm-controller/actions/workflows/relay-desktop.yml)
+
+先核对双方底栏的版本号。网页与离线版可以导出本版清单，另一台电脑点「比对清单」。Qt 窗口可复制交接信息，包含版本、平台和模块状态。请分别保留双方的原工程。
 
 [打开采集诊断](Relay.html#diagnostics) · [内置示例快照](输入示例/环境监测.relayio) · [界面示例](检查图/采集诊断.jpg)
 
@@ -13,7 +17,7 @@
 ## 打开程序
 
 - Windows 免安装版请先完整解压，运行 Windows 文件夹中的 Relay.exe。保留整个文件夹。建议用新目录体验，以便保留之前的版本。
-- Windows 0.23 试用安装包使用独立目录和卸载项。安装前先导出已有工程，试用包未签名。
+- Windows 0.24 试用安装包使用独立目录和卸载项。安装前先导出已有工程，试用包未签名。
 - Mac 版请完整解压，用 Safari 或 Chrome 打开 Relay.html。请保留同目录中的 Relay-CAD.js。如需在本机编译 Qt 程序，请查看[Mac 构建步骤](Mac%20构建.html)。当前包未包含签名的 .app。
 - 单文件版直接双击 Relay-Offline.html。计算和模型预览都在本机运行。
 

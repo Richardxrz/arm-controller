@@ -1,0 +1,107 @@
+"""托管打包的允许范围及错误拒绝，不触发托管任务。"""
+from contextlib import redirect_stdout
+from hashlib import sha256
+from io import StringIO
+import json
+from pathlib import Path
+import re
+import tempfile
+import unittest
+
+from relay.lab.stage_macos import package
+
+BASE = Path(__file__).resolve().parents[1]
+LAB = BASE / "relay/lab"
+
+
+class DistributionTest(unittest.TestCase):
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.root = Path(tmp.name).resolve()
+        self.artifacts = self.root / "artifacts"
+        self.artifacts.mkdir()
+        self.log = self.root / "logs/run-first"
+        self.log.mkdir(parents=True)
+        self.output = self.root / "download"
+        self.arch = "arm64"
+        self.version = "0.24.0"
+        self.name = "Relay-0.24.0-macOS-arm64.dmg"
+        (self.artifacts / self.name).write_bytes(b"synthetic")
+        (self.artifacts / "private.txt").write_bytes(b"unlisted")
+        self.proof = dict(complete=True, arch=self.arch, version=self.version, signing="ad-hoc",
+                          signatureVerified=True, notarized=False, serialPort=True,
+                          dmgCheck="hdiutil verify", zipVerified=True, profile=dict(qt="6.10.3",arch=self.arch),
+                          ctest=list(range(8)), verify=dict(reports=4, observations=6),
+                          sha256={self.name:sha256(b"synthetic").hexdigest()}, systemPath="unlisted")
+        self.platform = dict(platform="macos",architecture="arm64",appVersion=self.version,qtVersion="6.10.3",serialPort=True)
+        self.checked = dict(ok=True, platformChecked=True, platformInfo=self.platform)
+        self.revision = "c" * 40
+
+    def stage(self):
+        (self.artifacts / "receipt.json").write_text(json.dumps(self.proof), encoding="utf8")
+        (self.log / "project-qa.json").write_text(json.dumps(self.checked), encoding="utf8")
+        with redirect_stdout(StringIO()):
+            package(self.root, self.output, self.version, self.arch, self.revision)
+
+    def test_mac_allowlisted_files(self):
+        self.stage()
+        self.assertEqual({f.name for f in self.output.iterdir()}, {self.name,"先读我.txt","receipt.json","SHA256SUMS.txt"})
+        self.assertNotIn("unlisted", (self.output / "receipt.json").read_text(encoding="utf8"))
+        checks = (self.output / "SHA256SUMS.txt").read_text(encoding="utf8").splitlines()
+        self.assertEqual(len(checks),3)
+        for line in checks:
+            expected,name = line.split("  ", 1)
+            self.assertEqual(sha256((self.output / name).read_bytes()).hexdigest(), expected)
+        with self.assertRaises(FileExistsError):
+            self.stage()
+
+    def test_mac_incomplete_and_unverified(self):
+        for key, bad in [("complete",False),("signing","unknown"),("version","0.23.0"),("signatureVerified",False),
+                         ("serialPort",False),("dmgCheck",None),("zipVerified",False),("ctest",[]),
+                         ("verify",dict(reports=3)),("arch","x86_64"),("notarized",True)]:
+            old = self.proof[key]
+            self.proof[key] = bad
+            with self.subTest(key=key), self.assertRaises(ValueError):
+                self.stage()
+            self.proof[key] = old
+            self.assertFalse(self.output.exists())
+        self.platform["architecture"]="x86_64"
+        with self.assertRaisesRegex(ValueError,"架构"):
+            self.stage()
+        self.platform["architecture"]="arm64"
+        (self.artifacts / self.name).write_bytes(b"wrong")
+        with self.assertRaisesRegex(ValueError,"磁盘映像"):
+            self.stage()
+
+    def test_invalid_sources(self):
+        for key, bad in [("revision","refs/heads/main"),("arch","../"),("version","0.24.0/../../")]:
+            old=getattr(self,key)
+            setattr(self,key,bad)
+            with self.subTest(key=key), self.assertRaises(ValueError):
+                self.stage()
+            setattr(self,key,old)
+            self.assertFalse(self.output.exists())
+
+    def test_manual_build_only(self):
+        text=(BASE/".github/workflows/relay-desktop.yml").read_text(encoding="utf8")
+        self.assertIn("workflow_dispatch:",text)
+        self.assertNotRegex(text,r"\b(push|schedule|pull_request|workflow_run):")
+        self.assertNotIn("secrets.",text)
+        self.assertNotIn("contents: write", text)
+        self.assertIn("persist-credentials: false",text)
+        self.assertIn("retention-days: 7",text)
+        self.assertIn("inputs.offer_mac",text)
+        self.assertIn("default: false",text)
+        self.assertEqual(text.count("uses: actions/upload-artifact@"),1)
+        self.assertEqual(text.count("uses: "),len(re.findall(r"uses: actions/[\w-]+@[0-9a-f]{40}\b",text)))
+        self.assertIn("path: ${{ runner.temp }}/relay-download/",text)
+        self.assertNotIn("--makensis",text)
+
+    def test_build_tool_hashes(self):
+        lock=(LAB/"qt-build-requirements.txt").read_text(encoding="utf8").replace("\\\n","")
+        lines=[line for line in lock.splitlines() if line and not line.startswith("#")]
+        self.assertGreater(len(lines),0)
+        self.assertTrue(any(line.startswith("aqtinstall==3.3.0 ") for line in lines))
+        for line in lines:
+            self.assertRegex(line,r"^[A-Za-z0-9._-]+==[0-9.]+(?:\s+--hash=sha256:[a-f0-9]{64})+$")

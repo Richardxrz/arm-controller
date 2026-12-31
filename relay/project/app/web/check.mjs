@@ -17,6 +17,15 @@ const file = re => {
   return 'assets/'+names[0]
 }
 
+test('新旧安装包不会混用前端版本，版本面板按需加载',()=>{
+  const {version}=JSON.parse(read('../package.json'))
+  assert.ok(html.includes('<meta name="relay-version" content="'+version+'"'))
+  assert.equal(html.split('name="relay-version"').length,2)
+  assert.doesNotMatch(html,/assets\/Versions-/)
+  file(/^Versions-.*\.js$/)
+  file(/^Versions-.*\.css$/)
+})
+
 test('发布目录只含相对路径、哈希资源和按需读取的 CAD 组件',()=>{
   assert.deepEqual(readdirSync(output).sort(),['Relay-CAD.js','assets','index.html'])
   assert.ok(Buffer.byteLength(html) < 16*1024)

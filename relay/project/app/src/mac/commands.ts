@@ -44,6 +44,7 @@ export function actions(dark:boolean):Action[]{
     entry('playback','数据回放',group,'录制 记录 replay CSV playback 历史 曲线',History),
     entry('devices','设备中心',group,'输入 源 设备 devices STM32 ESP32',Cable),
     entry('home','工作台',group,'主界面 首页 home dashboard',PanelsTopLeft),
+    entry('versions','版本与更新','工具','下载 包 官方版本 软件更新 交接信息 版本清单 兼容 Mac Windows Qt version update release about',Monitor),
     entry('center','控制中心','工具','状态岛 灵动岛 控制中心 panel',Command),
     tools.inputs,
     entry('diagnostics','采集诊断','设备中心','采集快照 导入快照 导出快照 异常定位 时间 序号 只读 采样 到达间隔 抖动 relayio diagnostics jitter',ScanLine),

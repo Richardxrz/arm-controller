@@ -1,4 +1,5 @@
 import {defineConfig} from 'vite'
+import {versionMarker} from './versionMarker.mjs'
 import {pagesAssets, preloadStartup} from './web/pipeline.mjs'
 
 // GitHub Pages only. The desktop and file:// builds keep vite.config.ts.
@@ -6,7 +7,7 @@ export default defineConfig({
   mode: 'web',
   base: './',
   publicDir: false,
-  plugins: [pagesAssets(), preloadStartup()],
+  plugins: [versionMarker(),pagesAssets(), preloadStartup()],
   build: {
     outDir: 'dist-web',
     target: 'es2022',

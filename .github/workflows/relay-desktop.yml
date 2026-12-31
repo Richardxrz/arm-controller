@@ -1,0 +1,117 @@
+name: Relay desktop
+run-name: Relay desktop · ${{ inputs.target }} · ${{ github.run_number }}
+
+on:
+  workflow_dispatch:
+    inputs:
+      target:
+        description: 构建目标
+        type: choice
+        options: [all, mac, apple-silicon, intel, windows]
+        required: true
+        default: all
+      offer_mac:
+        description: 允许登录 GitHub 的仓库读者下载通过验证的 Mac 试用包，保留 7 天
+        type: boolean
+        required: false
+        default: false
+
+permissions:
+  contents: read
+
+jobs:
+  desktop:
+    if: github.ref == 'refs/heads/main'
+    strategy:
+      fail-fast: false
+      matrix:
+        runner: >-
+          ${{ fromJSON(
+          inputs.target == 'mac' && '["macos-15","macos-15-intel"]' ||
+          inputs.target == 'apple-silicon' && '["macos-15"]' ||
+          inputs.target == 'intel' && '["macos-15-intel"]' ||
+          inputs.target == 'windows' && '["windows-2025"]' ||
+          '["macos-15","macos-15-intel","windows-2025"]') }}
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 45
+    env:
+      PYTHONUTF8: "1"
+      PYTHONDONTWRITEBYTECODE: "1"
+      PIP_DISABLE_PIP_VERSION_CHECK: "1"
+    steps:
+      - name: 检出对应提交
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: 准备 Python 3.12
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.12"
+
+      - name: 复核输入、发布检查和打包脚本
+        shell: bash
+        run: |
+          set -euo pipefail
+          python -m unittest tests.test_delivery_versions tests.test_desktop_delivery relay.lab.test_verify_release
+          python relay/project/tools/macos_bundle.py --inspect
+          python relay/project/tools/test_macos_bundle.py
+          python -m pip install --require-hashes --no-cache-dir --only-binary=:all: -r relay/lab/qt-build-requirements.txt
+
+      - name: 构建并复验 macOS 应用和镜像
+        if: runner.os == 'macOS'
+        id: mac
+        shell: bash
+        run: |
+          set -euo pipefail
+          arch="$(uname -m)"
+          case "$RUNNER_ARCH/$arch" in ARM64/arm64|X64/x86_64) ;; *) exit 1 ;; esac
+          echo "arch=$arch" >> "$GITHUB_OUTPUT"
+          python -m aqt install-qt mac desktop 6.10.3 clang_64 --outputdir "$RUNNER_TEMP/Qt" --modules qtwebchannel qtpositioning qtserialport qtwebengine
+          qt="$RUNNER_TEMP/Qt/6.10.3/macos"
+          test -x "$qt/bin/macdeployqt"
+          test -f "$qt/lib/cmake/Qt6SerialPort/Qt6SerialPortConfig.cmake"
+          out="$RUNNER_TEMP/relay-macos"
+          sh relay/project/tools/build-macos.sh "$qt" --arch "$arch" --output "$out" --dmg
+          python relay/lab/stage_macos.py "$out" "$RUNNER_TEMP/relay-download" "$arch" "$GITHUB_SHA"
+          (cd "$RUNNER_TEMP/relay-download" && shasum -a 256 -c SHA256SUMS.txt)
+
+      - name: 检查 Windows 便携版和本机界面
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $PSNativeCommandUseErrorActionPreference = $true
+          $where = Join-Path ${env:ProgramFiles(x86)} 'Microsoft Visual Studio/Installer/vswhere.exe'
+          $dev = & $where -latest -products * -requires Microsoft.VisualStudio.Component.VC.Tools.x86.x64 -property installationPath
+          if (!$dev) { throw '缺少 MSVC 开发环境' }
+          & (Join-Path $dev 'Common7/Tools/Launch-VsDevShell.ps1') -Arch amd64 -HostArch amd64 -SkipAutomaticLocation
+          Set-Location -LiteralPath $env:GITHUB_WORKSPACE
+          python -m aqt install-qt windows desktop 6.10.3 win64_msvc2022_64 --outputdir "$env:RUNNER_TEMP/Qt" --modules qtwebchannel qtpositioning qtserialport qtwebengine
+          $kit = "$env:RUNNER_TEMP/Qt/6.10.3/msvc2022_64"
+          if (!(Test-Path -LiteralPath "$kit/bin/QtWebEngineProcess.exe") -or !(Test-Path -LiteralPath "$kit/bin/Qt6SerialPort.dll")) { throw 'Qt 组件不完整' }
+          & ./relay/project/tools/build-windows.ps1 -QtPrefix $kit
+          $output = Join-Path $env:RUNNER_TEMP 'relay-portable'
+          python relay/project/tools/package_release.py $output --portable relay/project/build-windows/portable
+          & ./relay/lab/check_portable.ps1 -Package $output -Output "$env:RUNNER_TEMP/relay-proof" -PythonExe (Get-Command python -CommandType Application | Select-Object -First 1 -ExpandProperty Source)
+
+      - name: 输出 Mac 构建失败步骤
+        if: failure() && runner.os == 'macOS'
+        shell: bash
+        run: |
+          shopt -s nullglob
+          for f in "$RUNNER_TEMP"/relay-macos/logs/run-*/*.log "$RUNNER_TEMP"/relay-macos/logs/run-*/verify-failure.json; do
+            echo "----- ${f##*/}"
+            tail -n 30 "$f"
+          done
+
+      - name: 提供经验证的 Mac 试用包
+        if: success() && runner.os == 'macOS' && inputs.offer_mac
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: Relay-macOS-${{ steps.mac.outputs.arch }}-trial-${{ github.run_number }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/relay-download/
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 7
+          include-hidden-files: false

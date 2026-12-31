@@ -1,6 +1,7 @@
 """从预构建文件生成可离线使用的下载包。Python 3.11+，打包向导另需 NSIS。"""
 from __future__ import annotations
 
+import uuid
 import argparse
 import hashlib
 import html
@@ -41,10 +42,15 @@ def safe_file(folder: Path, name: str) -> Path:
 
 
 def collect(portable: Path | None) -> tuple[dict, dict]:
+    if json.loads(safe_file(ROOT,'project/app/relay-versions.json').read_text(encoding='utf8'))['web'] != VERSION:
+        raise ValueError('版本清单与应用版本不一致')
+    with safe_file(ROOT,'project/app/dist/index.html').open('rb') as page:
+        if f'<meta name="relay-version" content="{VERSION}"'.encode('ascii') not in page.read(4096):
+            raise ValueError('离线页面过期，请在 app 中重新构建')
     # 不扫描整个源工作区。文件表中没有的项目不会自动加入下载包。
     common = {}
     for name in PLAN['common']:
-        origin = {'README.md': 'project/tools/下载包说明.md.in', 'Relay.html': 'project/app/dist/index.html', 'Relay-CAD.js': 'project/app/dist/Relay-CAD.js',
+        origin = {'README.md': 'project/tools/下载包说明.md.in', 'relay-versions.json': 'project/app/relay-versions.json', 'Relay.html': 'project/app/dist/index.html', 'Relay-CAD.js': 'project/app/dist/Relay-CAD.js',
                   'Relay-demo.csv': 'project/Relay-demo.csv'}.get(name, name)
         common[name] = safe_file(ROOT, origin)
     for name in PLAN['notices']:
@@ -96,7 +102,10 @@ def archive(dest: Path, prefix: str, files: dict):
             meta.create_system = 3
             meta.external_attr = (stat.S_IFREG | (0o755 if name.endswith('.sh') else 0o644)) << 16
             z.writestr(meta, src.read_bytes(), compress_type=zipfile.ZIP_DEFLATED, compresslevel=6)
-        z.writestr(prefix + '/SHA256.txt', checklist)
+        summary = zipfile.ZipInfo(prefix + '/SHA256.txt')
+        summary.create_system = 3
+        summary.external_attr = (stat.S_IFREG | 0o644) << 16
+        z.writestr(summary, checklist, compress_type=zipfile.ZIP_DEFLATED, compresslevel=6)
     with zipfile.ZipFile(dest) as z:
         if z.testzip() or len(z.namelist()) != len(files) + 1:
             raise RuntimeError('压缩包完整性检查失败')
@@ -105,6 +114,18 @@ def archive(dest: Path, prefix: str, files: dict):
             with z.open(prefix + '/' + name) as stream:
                 if expected != hashlib.file_digest(stream, 'sha256').hexdigest():
                     raise RuntimeError('归档内容变化 ' + name)
+
+
+def preview_defines(version: str) -> list[str]:
+    # 0.24 起每个主次版本独立安装。同系列补丁复用安装标记，保留原正式版与 0.23 目录。
+    if not re.fullmatch(r'(?:0|[1-9][0-9]{0,4})(?:\.(?:0|[1-9][0-9]{0,4})){2}',version):
+        raise ValueError('试用版版本号无效')
+    major, minor, patch = map(int, version.split('.'))
+    if (major, minor) < (0, 24) or max(major,minor,patch) > 65535:
+        raise ValueError('试用版版本号超出范围')
+    series = f'{major}.{minor}'
+    product = uuid.uuid5(uuid.NAMESPACE_URL, 'https://github.com/Richardxrz/arm-controller/preview/' + series)
+    return ['/DRELAY_TRIAL', '/DPREVIEW_SERIES=' + series, '/DPREVIEW_PRODUCT={' + str(product).upper() + '}']
 
 
 def setup(dest: Path, files: dict, compiler: Path, *, trial: bool = False):
@@ -129,7 +150,7 @@ def setup(dest: Path, files: dict, compiler: Path, *, trial: bool = False):
         for name, lines in [('install', install), ('uninstall', remove)]:
             (Path(folder) / (name + '.nsh')).write_text('\n'.join(lines) + '\n', encoding='utf-8-sig')
         subprocess.run([str(compiler), '/INPUTCHARSET', 'UTF8', '/V2', '/DVERSION=' + VERSION,
-                        *(['/DRELAY_TRIAL'] if trial else []),
+                        *(preview_defines(VERSION) if trial else []),
                         '/DBUNDLE=' + folder, '/DOUTPUT=' + str(dest), '/DSIZE_KIB=' + str(size),
                         str(HERE / 'setup.nsi')], cwd=HERE, check=True)
     if not dest.is_file() or dest.stat().st_size < 1_000_000:
@@ -141,10 +162,10 @@ def main():
     parser.add_argument('output', type=Path, help='在仓库外生成发布文件')
     parser.add_argument('--portable', type=Path, help='已部署的 Windows x64 应用目录')
     parser.add_argument('--makensis', type=Path, help='NSIS 的 Bin/makensis.exe')
-    parser.add_argument('--trial', action='store_true',help='生成与正式版独立的 0.23 系列试用安装包')
+    parser.add_argument('--trial', action='store_true',help='按主次版本隔离的试用安装包，独立于正式版')
     args = parser.parse_args()
-    if args.trial and (not args.makensis or not VERSION.startswith('0.23.')):
-        parser.error('--trial 适用于 0.23 系列，须指定 --makensis 和 --portable')
+    if args.trial and not args.makensis:
+        parser.error('--trial 须指定 --makensis 和 --portable')
     if args.makensis and not args.portable:
         parser.error('创建安装包时需要 --portable')
     dest = args.output.resolve()

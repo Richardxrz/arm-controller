@@ -175,7 +175,7 @@ function ReceptionInfo(){
   </div>
 }
 export type DialogId='health'|'add'|'prefs'|'mode'|null
-export function Dialog({mode,close:requestClose,added}:{mode:Exclude<DialogId,null>;close:()=>void;added:(s:string)=>void}){
+export function Dialog({mode,close:requestClose,added,versions}:{mode:Exclude<DialogId,null>;close:()=>void;added:(s:string)=>void;versions:()=>void}){
   const {prefs,setting,devices,backend}=useStateBus()
   const number=devices.filter(d=>d.type==='node').length+1
   const [name,set]=useState('虚拟节点 '+number)
@@ -210,7 +210,9 @@ export function Dialog({mode,close:requestClose,added}:{mode:Exclude<DialogId,nu
         <div className="actions"><button type="button" className="secondary" onClick={close}>取消</button><button type="submit" className="primary" disabled={!name.trim()||invalidName||same||number>12}>添加设备</button></div>
       </form>:mode==='health'?<ReceptionInfo/>:mode==='prefs'?<>
         {items.map(([key,label,note])=><div className="setting-row" key={key}><div><strong>{label}</strong><p>{note}</p></div><Switch label={label} checked={prefs[key]} change={()=>setting(key)}/></div>)}
-        <p className="caption">Relay {version} · {backend}</p>
+        <p className="caption update-entry">Relay {version} · {backend}
+          <button type="button" data-cmd="settings-versions" aria-haspopup="dialog" onClick={()=>{close();versions()}}>版本与更新</button>
+        </p>
       </>:<>
         <p className="intro">这是一份离线交互原型，所有机械臂动作仅显示在屏幕内。</p>
         {[

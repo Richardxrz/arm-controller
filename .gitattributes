@@ -16,3 +16,5 @@ pages/index.html text eol=lf
 docs/relay/** -text -whitespace linguist-generated=true
 pages/relay-web/** -text -whitespace linguist-generated=true
 pages/relay-web.json text eol=lf
+docs/relay-versions.json text eol=lf
+.github/workflows/relay-desktop.yml text eol=lf

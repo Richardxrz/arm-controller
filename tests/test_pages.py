@@ -55,11 +55,24 @@ class PagesTest(unittest.TestCase):
         self.assertFalse((self.out / "index.html").exists())
         self.assertEqual(unexpected.read_bytes(), b"local")
 
+    def test_release_channels(self) -> None:
+        pages.build_site()
+        home = (self.out / "index.html").read_text(encoding="utf8")
+        self.assertIn('href="relay-versions.json"', home)
+        self.assertEqual(json.loads((self.out / "relay-versions.json").read_bytes()),
+                         {"format":"relay-versions","schema":1,"web":pages.VERSION,"stable":"0.21.0"})
+        self.assertIn(f'<meta name="relay-version" content="{pages.VERSION}"',
+                      (self.out / "relay/index.html").read_text(encoding="utf8"))
+        with self.assertRaisesRegex(ValueError, "版本清单"):
+            pages.version_file(home.replace("relay-v0.21.0", "relay-v0.19.0"))
+        with self.assertRaisesRegex(ValueError, "下载版本"):
+            pages.version_file(home.replace("download/relay-v0.21.0", "download/relay-v0.19.0"))
+
     def test_online_first(self) -> None:
         pages.build_site()
         home = (self.out / "index.html").read_text(encoding="utf8")
         self.assertIn('class="action primary" href="relay/"', home)
-        for key in ("project", "handoff", "diagnostics", "devices", "mapping", "layout", "library", "replay", "smooth", "gamepad-demo", "controller-demo", "logs-demo"):
+        for key in ("versions", "project", "handoff", "diagnostics", "devices", "mapping", "layout", "library", "replay", "smooth", "gamepad-demo", "controller-demo", "logs-demo"):
             self.assertIn(f'href="relay/#{key}"', home)
         self.assertNotIn(".exe", home)
         self.assertNotIn("archive/refs/heads", home)
@@ -71,7 +84,7 @@ class PagesTest(unittest.TestCase):
         self.assertIn(f'<span class="version">{pages.VERSION}</span>', home)
         self.assertIn("输入观察", home)
         self.assertEqual(json.loads((web.APP / "package.json").read_text(encoding="utf8"))["version"], pages.VERSION)
-        for older in ("0.17.0", "0.18.0", "0.21.0", "0.22.0"):
+        for older in ("0.17.0", "0.18.0", "0.21.0", "0.22.0", "0.23.0"):
             name = f"asset/relay-{older}.jpg"
             self.assertEqual((self.out / name).read_bytes(), (pages.PAGES / name).read_bytes())
         self.assertIn(f"新版 Relay {pages.VERSION}", (self.out / "demo/index.html").read_text(encoding="utf8"))

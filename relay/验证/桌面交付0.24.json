@@ -1,0 +1,151 @@
+{
+  "version": "0.24.0",
+  "platform": "Windows x64",
+  "tests": {
+    "frontend": 313,
+    "web": 6,
+    "pages": 9,
+    "release": 22,
+    "native": 8,
+    "macSynthetic": 21
+  },
+  "native": {
+    "1.5": {
+      "visible": [
+        1440,
+        900
+      ],
+      "clips": 1,
+      "frames": 31,
+      "observations": 6,
+      "platform": {
+        "appVersion": "0.24.0",
+        "architecture": "x86_64",
+        "platform": "windows",
+        "qtVersion": "6.10.3",
+        "serialPort": true
+      }
+    },
+    "2.25": {
+      "visible": [
+        1441,
+        900
+      ],
+      "clips": 1,
+      "frames": 31,
+      "observations": 6,
+      "platform": {
+        "appVersion": "0.24.0",
+        "architecture": "x86_64",
+        "platform": "windows",
+        "qtVersion": "6.10.3",
+        "serialPort": true
+      }
+    },
+    "3": {
+      "visible": [
+        1441,
+        900
+      ],
+      "clips": 1,
+      "frames": 28,
+      "observations": 6,
+      "platform": {
+        "appVersion": "0.24.0",
+        "architecture": "x86_64",
+        "platform": "windows",
+        "qtVersion": "6.10.3",
+        "serialPort": true
+      }
+    }
+  },
+  "web": {
+    "edge": {
+      "platform": [
+        "project",
+        "recovery",
+        "mapping",
+        "devices",
+        "workspaces",
+        "windows",
+        "visuals",
+        "handoff"
+      ],
+      "versionPages": [
+        "1024x600",
+        "740x800",
+        "390x844",
+        "320x568",
+        "640x360"
+      ],
+      "interceptedChecks": 4,
+      "externalRequests": 0,
+      "errors": 0
+    },
+    "webkit": {
+      "platform": [
+        "project",
+        "recovery",
+        "mapping",
+        "devices",
+        "workspaces",
+        "windows",
+        "visuals",
+        "handoff"
+      ],
+      "versionPages": [
+        "1024x600",
+        "740x800",
+        "390x844",
+        "320x568",
+        "640x360"
+      ],
+      "interceptedChecks": 4,
+      "externalRequests": 0,
+      "errors": 0
+    }
+  },
+  "offline": [
+    "edge-standalone",
+    "edge-source",
+    "edge-win",
+    "webkit-mac",
+    "webkit-standalone",
+    "webkit-source"
+  ],
+  "files": {
+    "Windows": 320,
+    "Mac": 237
+  },
+  "portable": {
+    "ok": true,
+    "mode": "preview",
+    "version": "0.24.0",
+    "zipSha256": "009d64b2776072269c0809131426f73c6b68f4f5a1e12a7cf78ab6542ddf0a60",
+    "exeSha256": "13d6c5c78a2bb48a1c910b8d7837572a3cefcd7c888b38e28d2237d45f0427a8",
+    "windowsFiles": 320,
+    "localFilesMatched": 141,
+    "platformInfo": {
+      "appVersion": "0.24.0",
+      "architecture": "x86_64",
+      "platform": "windows",
+      "qtVersion": "6.10.3",
+      "serialPort": true
+    },
+    "observationPoints": 6,
+    "frames": 34,
+    "reports": [
+      "relay-qa.json",
+      "cad-qa.json",
+      "loads-qa.json",
+      "project-qa.json"
+    ]
+  },
+  "channels": {
+    "format": "relay-versions",
+    "schema": 1,
+    "web": "0.24.0",
+    "stable": "0.21.0"
+  },
+  "scope": "合成样本、拦截式浏览器检查与本机 Windows 便携程序，不包含用户硬件或真实安装。托管构建结果见对应的 Actions 运行。"
+}

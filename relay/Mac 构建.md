@@ -1,14 +1,24 @@
-# 在 Mac 上打开 Relay 0.23.0
+# 在 Mac 上打开 Relay 0.24.0
 
 ## 直接查看
 
-本版网页和本机离线包均为 0.23.0。GitHub 上 0.21.0 的历史包仍使用旧格式。按 ⌘ K 打开搜索，按 ⌘ S 进入项目面板。可在右侧「手势设置」选择触控板。系统或浏览器拦截组合键时，请用顶部状态区的「项目与存档」。Mac 包提供离线页面与本机构建文件，未附带已签名的 .app。Windows 上的 WebKit 兼容性测试不能代替 macOS 实机验证。
+本版网页和本机离线包均为 0.24.0。GitHub 上 0.21.0 的历史包仍使用旧格式。按 ⌘ K 打开搜索，按 ⌘ S 进入项目面板。可在右侧「手势设置」选择触控板。系统或浏览器拦截组合键时，请用顶部状态区的「项目与存档」。Relay-Mac.zip 提供离线页面与本机构建文件，原生试用包单独下载。Windows 上的 WebKit 兼容性测试不能代替 macOS 实机验证。
 
-可直接用浏览器打开单文件 Relay-Offline.html。如需使用图文指南、示例或 Qt，先将 Relay-Mac.zip 完整解压，在 Finder 中进入 Relay-Mac-0.23.0，使用 Safari 或 Chrome 打开 [Relay.html](Relay.html)。请让 Relay-CAD.js 与它保持在同一层。日常预览、示例回放、扭矩分析和模型库均可在本地使用，无需安装 Qt。浏览器需要允许 WebAssembly。文件副本的保留取决于浏览器本地存储设置。
+可直接用浏览器打开单文件 Relay-Offline.html。如需使用图文指南、示例或 Qt，先将 Relay-Mac.zip 完整解压，在 Finder 中进入 Relay-Mac-0.24.0，使用 Safari 或 Chrome 打开 [Relay.html](Relay.html)。请让 Relay-CAD.js 与它保持在同一层。日常预览、示例回放、扭矩分析和模型库均可在本地使用，无需安装 Qt。浏览器需要允许 WebAssembly。文件副本的保留取决于浏览器本地存储设置。
 
 1. 工作台第一次打开时已挂上 5.0 组件。点右侧关节面板底部的质量，切至「接口与朝向 → 对照照片」，查看顶部三辐打印件。可对照[检查图](检查图/顶部打印接口.jpg)。
 2. 在「数据回放」导入[示例动作](负载示例/01-姿态与转速.csv)，将[默认参数](负载示例/07-上部打印接口.json)导入「末端载荷」并应用。第 5 秒 J1 约 −15.791 N·m。也可直接打开[六轴负载对照](负载示例/六轴负载对照.html)。
 3. 打开「模型库 → 已挂载 5.0」，分别查看 J4 和 J5。试导入模型时可先使用「模型示例」中的 bracket.step。初始包围盒应为 80 × 45 × 12 mm。
+
+## 获取原生试用包
+
+[打开 GitHub Actions](https://github.com/Richardxrz/arm-controller/actions/workflows/relay-desktop.yml)，登录后选择已成功的 Relay 构建。展开对应运行页底部的 Artifacts。只有维护者明确选择保留产物，才会出现试用下载。[GitHub 的下载说明](https://docs.github.com/en/actions/how-tos/manage-workflow-runs/download-workflow-artifacts)解释了登录及访问要求。
+
+在「关于本机」里确认芯片。Apple Silicon 选 `arm64`，Intel 选 `x86_64`。试用包保留 7 天，请以 Actions 运行页的到期时间为准。过期后仍可使用[工作台网页版](https://richardxrz.github.io/arm-controller/relay/)。正式下载仍为 0.21.0。
+
+先完整解压 Actions 下载文件。在解压目录里运行 `shasum -a 256 -c SHA256SUMS.txt`，逐项确认通过后再打开其中的磁盘映像。将 Relay.app 和同目录说明保留在单独文件夹中，不要覆盖自己的旧应用。试用包只用本机临时签名，没有 Developer ID 分发签名，也没有经过 Apple 公证。遇到安全提示阻止打开时，请使用网页版。
+
+用「版本与更新」核对程序和前端版本、平台与架构。托管环境中的自测使用合成数据，实际 Mac 的触控板、文件权限和设备兼容性仍需分别确认。
 
 ## 换电脑继续
 
@@ -20,14 +30,18 @@
 
 ## 在 Mac 上本机构建 Qt 窗口
 
-包内已有编译后的前端。原生窗口需要 Xcode 命令行工具、CMake 3.22 以上、Qt 6.8 及以上的 macOS 套件，包含 WebEngineWidgets、Widgets、WebChannel 和对应依赖。建议使用与 Windows 一致的 Qt 6.10.3，套件架构需匹配本机。需要原生串口接收时，在同一 Qt 套件中添加 Qt Serial Port 模块。缺少该模块时可继续使用示例、粘贴数据和离线日志。
+解压的 Relay-Mac.zip 或仓库中的 `relay/project` 包含已生成的前端。本机构建需要 Xcode 命令行工具、Python 3.9 以上、CMake 3.22 以上和本机架构的 Qt 6.8 以上 macOS 套件。托管构建选用 Qt 6.10.3，包含 Widgets、WebEngineWidgets、WebChannel 及依赖。SerialPort 可选，缺少时仍可用离线样本。
 
-在终端中进入解压目录的 `project` 文件夹，按实际安装位置更改 Qt 目录。
+在终端进入 `project` 目录。第一条命令检查输入，不会构建或签名。最后一条按实际位置更改 Qt 目录。
 
 ```sh
-sh tools/build-macos.sh "$HOME/Qt/6.10.3/macos"
+python3 tools/macos_bundle.py --inspect
+python3 tools/test_macos_bundle.py
+sh tools/build-macos.sh "$HOME/Qt/6.10.3/macos" --dmg
 ```
 
-脚本执行 CMake、CTest 和 macdeployqt，完成后打印本机应用位置。常见产物为 build-macos/Relay.app 或 build-macos/Release/Relay.app。脚本处理本机临时签名。此包没有预编译或经签名公证的 .app。
+已设置 `QTDIR` 时可直接运行 `sh tools/build-macos.sh`。脚本在本机架构下构建，核对 CTest、WebEngine Helper、归档解压和应用自测。不带 `--dmg` 时仅生成应用和 ZIP。可用 `--output` 选择一个新的产出目录。已有其他构建目录时请指定新目录，避免覆盖原文件。
 
-本次在 Windows 的 Edge、WebKit 和 Qt 窗口上验证过页面。尚未在 Mac 实机编译或运行，触控板、浏览器文件权限和原生 WebEngine 子进程仍待复核。可查阅 [Qt 的 macOS 部署文档](https://doc.qt.io/qt-6/macos-deployment.html) 和 [WebEngine 部署说明](https://doc.qt.io/qt-6/qtwebengine-deploying.html)。
+默认产物在 `build-macos/Relay.app`。`build-macos/artifacts` 内有对应芯片的 ZIP、可选 DMG、receipt.json 与 SHA256SUMS.txt。出错时在 `build-macos/logs` 查看本轮记录。本地脚本不提交 Apple 公证。
+
+可参阅 [Qt 的 macOS 部署说明](https://doc.qt.io/qt-6/macos-deployment.html) 与 [WebEngine 部署说明](https://doc.qt.io/qt-6/qtwebengine-deploying.html)。

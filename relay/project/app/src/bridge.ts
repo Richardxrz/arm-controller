@@ -1,7 +1,15 @@
 import type {NativePorts} from './controller/ports.ts'
 import {ingestPacket} from './measure.ts'
 import {previewLoop,type PreviewPolicy} from './previewLoop.ts'
+export type PlatformInfo=Readonly<{
+  appVersion:string
+  qtVersion:string
+  architecture:'x86_64'|'arm64'|'x86'|'arm'|'other'
+  platform:'windows'|'macos'|'other'
+  serialPort:boolean
+}>
 type Native = {
+  readonly platformInfo?:unknown
   stream: {connect:(cb:(batch:number[][])=>void)=>void}
   begin:()=>void
   saveProject:(text:string)=>void
@@ -23,15 +31,45 @@ let native:Native|undefined
 let observer:NativePorts|undefined
 export const nativePorts=()=>observer
 
+// 面板可能先于 WebChannel 初始化。所有早到请求共用一次有时限的等待。
+let pendingPlatform:Promise<void>|undefined
+let notifyPlatform:(()=>void)|undefined
+function finishBridge(){
+  notifyPlatform?.()
+  notifyPlatform=undefined
+  pendingPlatform=Promise.resolve()
+}
+const versionNumber=(value:unknown):value is string=>
+  typeof value==='string'&&/^\d{1,5}\.\d{1,5}\.\d{1,5}$/.test(value)
+
+export async function getPlatformInfo():Promise<PlatformInfo|null>{
+  if(!isDesktop)return null
+  if(!native)await (pendingPlatform??=new Promise<void>(resolve=>{
+    const timer=setTimeout(resolve,2500)
+    notifyPlatform=()=>{clearTimeout(timer);resolve()}
+  }))
+  // 只使用桌面程序注入的常量，不从浏览器指纹或设备列表推断平台。
+  try{
+    const info=native?.platformInfo
+    if(!info||typeof info!=='object'||Array.isArray(info))return null
+    const {appVersion,qtVersion,architecture,platform,serialPort}=info as Record<string,unknown>
+    if(!versionNumber(appVersion)||!versionNumber(qtVersion)||typeof serialPort!=='boolean'||
+      (architecture!=='x86_64'&&architecture!=='arm64'&&architecture!=='x86'&&architecture!=='arm'&&architecture!=='other')||
+      (platform!=='windows'&&platform!=='macos'&&platform!=='other'))return null
+    return Object.freeze({appVersion,qtVersion,architecture,platform,serialPort})
+  }catch{return null}
+}
+
 export function startBridge(ingest:(t:number,raw:number[])=>boolean, state:(s:string)=>void, result:(msg:string,error?:boolean)=>void, receive:()=>void, invalid:()=>void, malformed:()=>void, preview:PreviewPolicy) {
   if(isDesktop) {
     const script=document.createElement('script')
     script.src='qrc:///qtwebchannel/qwebchannel.js'
-    script.onerror=()=>state('桌面桥接加载失败')
+    script.onerror=()=>{finishBridge();state('桌面桥接加载失败')}
     script.onload=()=>{
-      if(!host.QWebChannel)return state('桌面桥接不可用')
+      if(!host.QWebChannel){finishBridge();return state('桌面桥接不可用')}
       new host.QWebChannel(host.qt!.webChannelTransport,channel=>{
         native=channel.objects.relay
+        finishBridge()
         observer=channel.objects.inputPorts
         native.stream.connect(batch=>{
           if(ingestPacket(batch,ingest,invalid,malformed))receive()

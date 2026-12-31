@@ -4,6 +4,7 @@
     "Mac 构建.md",
     "README.md",
     "Relay-CAD.js",
+    "relay-versions.json",
     "Relay-demo.csv",
     "Relay.html",
     "lab/输入接入验收方案.md",
@@ -17,6 +18,7 @@
     "动力学校核/电机参数与口径.csv",
     "动力学校核/装配与动力学.json",
     "动力学校核/零件力矩明细.csv",
+    "检查图/版本与更新.jpg",
     "检查图/采集诊断.jpg",
     "检查图/J4-腕部滚转.jpg",
     "检查图/J5-末端俯仰.jpg",
@@ -360,6 +362,8 @@
     "project/notices/qt/qtwebengine-chromium-webengine-notices.txt",
     "project/notices/qt/qtwebengine-notices.txt",
     "project/notices/说明.md",
-    "project/tools/build-macos.sh"
+    "project/tools/build-macos.sh",
+    "project/tools/macos_bundle.py",
+    "project/tools/test_macos_bundle.py"
   ]
 }

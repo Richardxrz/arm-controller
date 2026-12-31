@@ -3,6 +3,7 @@
 
 产物：
   docs/index.html   新旧客户端入口
+  docs/relay-versions.json 网站及正式下载版本（只包含编号）
   docs/relay/       Relay 预览、STEP 解析器与负载对照
   docs/demo/        真实前端 + demo-shim.js（把 /api/* 换成本地合成数据）
   docs/.nojekyll
@@ -57,6 +58,24 @@ def add_relay_link(html: str) -> str:
     return html.replace(title, title.replace("</h1>", f" {link}</h1>"))
 
 
+def version_file(home: str) -> Path:
+    # 输出内容必须与固定格式逐字节一致，避免额外字段或拼接外部地址。
+    path = relay_web.APP / "relay-versions.json"
+    if path.resolve() != path or not path.is_file() or path.stat().st_size > 1024:
+        raise ValueError("版本清单缺失或路径异常")
+    content = path.read_bytes()
+    releases = set(re.findall(r'/releases/tag/relay-v((?:0|[1-9][0-9]{0,5})(?:\.(?:0|[1-9][0-9]{0,5})){2})(?=")', home))
+    if len(releases) != 1:
+        raise ValueError("入口须明确唯一的正式版下载")
+    stable = releases.pop()
+    if f"/releases/download/relay-v{stable}/" not in home:
+        raise ValueError("正式版入口与下载版本不一致")
+    payload = {"format": "relay-versions", "schema": 1, "web": VERSION, "stable": stable}
+    if content != (json.dumps(payload, separators=(",", ":")) + "\n").encode("ascii"):
+        raise ValueError("版本清单与网页、正式下载不一致")
+    return path
+
+
 def build_site() -> None:
     home = (PAGES / "index.html").read_text(encoding="utf8")
     if f'<span class="version">{VERSION}</span>' not in home or f'src="{COVER}"' not in home:
@@ -64,6 +83,8 @@ def build_site() -> None:
     # 只打包演示需要的资源。缺失或多余的文件需先核对，避免把本机文件一并发布。
     assets = {
         "index.html": PAGES / "index.html",
+        "relay-versions.json": version_file(home),
+        "asset/relay-0.23.0.jpg": PAGES / "asset" / "relay-0.23.0.jpg",
         COVER: PAGES / COVER,
         "asset/relay-0.22.0.jpg": PAGES / "asset" / "relay-0.22.0.jpg",
         "asset/relay-0.21.0.jpg": PAGES / "asset" / "relay-0.21.0.jpg",

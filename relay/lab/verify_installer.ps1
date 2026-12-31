@@ -22,10 +22,10 @@ if($plan.mode -notin @('release','preview') -or !$plan.installer){throw '该组�
 if ($Round -notmatch '^[A-Za-z0-9-]{1,24}$'){throw '自检序号无效'}
 $version=[string]$plan.version
 $series=($version.Split('.')[0..1] -join '.')
-$product='Relay.ArmWorkbench'
+$product=[string]$plan.productKey
+if($product -notmatch '^Relay\.ArmWorkbench(?:\.Preview[0-9]+(?:\.[0-9]+)?)?$'){throw '安装登记名称异常'}
 $display='Relay 机械臂工作台'
 if($plan.mode -eq 'preview'){
-  $product+='.Preview'+$series.Replace('.','')
   $display+=" $series 试用版"
 }
 $reg='HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\'+$product

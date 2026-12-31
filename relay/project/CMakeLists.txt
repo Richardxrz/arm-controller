@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.22)
-project(Relay VERSION 0.23.0 LANGUAGES CXX)
+project(Relay VERSION 0.24.0 LANGUAGES CXX)
 set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(CMAKE_CXX_EXTENSIONS OFF)
@@ -38,8 +38,16 @@ if(RELAY_CORE_ONLY)
 endif()
 find_package(Qt6 6.8 REQUIRED COMPONENTS Widgets WebEngineWidgets WebChannel OPTIONAL_COMPONENTS SerialPort)
 qt_standard_project_setup()
-if(NOT EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/app/dist/index.html")
+set(RELAY_UI "${CMAKE_CURRENT_SOURCE_DIR}/app/dist/index.html")
+if(NOT EXISTS "${RELAY_UI}" OR NOT EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/app/dist/Relay-CAD.js")
     message(FATAL_ERROR "First build app/dist/index.html using npm ci and npm run build in app/")
+endif()
+# The static app is also distributed without Node. Reject a stale web bundle.
+set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS "${RELAY_UI}")
+file(READ "${RELAY_UI}" RELAY_UI_HEAD LIMIT 4096)
+string(FIND "${RELAY_UI_HEAD}" "<meta name=\"relay-version\" content=\"${PROJECT_VERSION}\"" RELAY_VERSION_OFFSET)
+if(RELAY_VERSION_OFFSET LESS 0)
+    message(FATAL_ERROR "Relay ${PROJECT_VERSION} requires a matching app/dist. Rebuild with npm run build in app/.")
 endif()
 qt_add_executable(Relay WIN32 MACOSX_BUNDLE native/main.cpp native/stream.h native/exchange.hpp native/signal.hpp native/input_csv.hpp
     native/controller_csv.hpp native/port_observer.h native/source_file.hpp native/receive_stats.hpp)
@@ -76,6 +84,10 @@ qt_add_resources(Relay "frontend" PREFIX "/ui" BASE "app/dist" FILES app/dist/in
 qt_add_resources(Relay "samples" PREFIX "/samples" BASE "examples" FILES examples/bracket.step)
 qt_add_resources(Relay "brand" PREFIX "/brand" BASE "native" FILES native/relay.png)
 if(WIN32)
+    target_compile_definitions(Relay PRIVATE
+        RELAY_VERSION_MAJOR=${PROJECT_VERSION_MAJOR}
+        RELAY_VERSION_MINOR=${PROJECT_VERSION_MINOR}
+        RELAY_VERSION_PATCH=${PROJECT_VERSION_PATCH})
     target_sources(Relay PRIVATE native/app.rc)
     target_link_libraries(Relay PRIVATE dwmapi)
 endif()

@@ -64,6 +64,17 @@ def identify(folder, version, mode, entries):
     return selected
 
 
+def uninstall_product(version, mode):
+    if mode not in ('preview','release'):
+        return None
+    key = 'Relay.ArmWorkbench'
+    if mode == 'preview':
+        major, minor, _ = map(int,version.split('.'))
+        series = f'{major}.{minor}' if (major,minor)>=(0,24) else f'{major}{minor}'
+        key += '.Preview' + series
+    return key
+
+
 def source_info(root):
     project = root / 'project'
     app = project / 'app'
@@ -81,9 +92,25 @@ def source_info(root):
         raise ValueError('src/version.ts 与 package.json 版本不同')
     page = (app / 'dist/index.html').read_text('utf8')
     cad = (app / 'dist/Relay-CAD.js').read_text('utf8')
-    # 当前 Vite 单文件构建保留版本字符串常量。优先核对声明，兼容旧版直接内联的值。
-    declared = re.findall(r"""(?:const|let|var)\s+[\w$]+\s*=\s*['"]v?(\d+\.\d+\.\d+)['"]""", page)
-    versions = [v for v in declared if v.startswith('0.')] or re.findall(r"""['"]v?(\d+\.\d+\.\d+)['"]""", page)
+    if tuple(map(int,version.split('.')[:2])) >= (0,24):
+        # 检查显式的前端标记。依赖和历史下载地址也可能包含版号。
+        head = page[:4096].partition('<script')[0]
+        versions = re.findall(r'<meta name="relay-version" content="([0-9.]+)"\s*/?>',head)
+        if versions != [version] or head.count('name="relay-version"') != 1:
+            raise ValueError('预构建页面版本标记无效，期望 ' + version)
+        channels = (app/'relay-versions.json').read_bytes()
+        data = json.loads(channels)
+        if (not isinstance(data,dict) or not isinstance(data.get('stable'),str)
+                or not re.fullmatch(r'(?:0|[1-9][0-9]{0,5})(?:\.(?:0|[1-9][0-9]{0,5})){2}',data['stable'])
+                or 'relay-versions.json' not in plan['common']):
+            raise ValueError('缺少正式版号或版本清单')
+        record = dict(format='relay-versions',schema=1,web=version,stable=data['stable'])
+        if channels != (json.dumps(record,separators=(',',':')) + '\n').encode('ascii'):
+            raise ValueError('版本清单与应用版本不同')
+    else:
+        # 当前 Vite 单文件构建保留版本字符串常量。优先核对声明，兼容旧版直接内联的值。
+        declared = re.findall(r"""(?:const|let|var)\s+[\w$]+\s*=\s*['"]v?(\d+\.\d+\.\d+)['"]""", page)
+        versions = [v for v in declared if v.startswith('0.')] or re.findall(r"""['"]v?(\d+\.\d+\.\d+)['"]""", page)
     if version not in versions:
         raise ValueError('预构建页面与 package.json 版本不同，期望 ' + version)
     if 'window.RelayCAD=' not in cad:
@@ -176,6 +203,9 @@ def archive(file, name, expected, version, source):
                 raise ValueError('Mac 脚本缺少执行位或使用了非 LF 换行')
             if path.endswith('.md') or (path.endswith('.html') and info.file_size < 500000):
                 check_links(path, z.read(info).decode('utf-8-sig'), files, version)
+            if path == 'relay-versions.json':
+                if z.read(info) != (source/'project/app/relay-versions.json').read_bytes():
+                    raise ValueError('包内版本清单与源码不同')
             if path == 'Windows/Relay.exe':
                 binary_version(z.read(info), version, path)
             if path == 'project/CMakeLists.txt':
@@ -228,6 +258,7 @@ def verify(folder, source=BASE, mode='auto'):
         with (folder/installer).open('rb') as f, mmap.mmap(f.fileno(), 0, access=mmap.ACCESS_READ) as data:
             binary_version(data, version, selected, installer=True)
     return {'version':version, 'mode':selected, 'installer':installer,
+            'productKey':uninstall_product(version, selected),
             'installerSha256':entries.get(installer), 'macFiles':len(mac), 'windowsFiles':len(windows),
             'artifacts':sorted(entries)}
 

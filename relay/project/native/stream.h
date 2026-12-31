@@ -7,6 +7,8 @@
 #include <QDateTime>
 #include <QTimer>
 #include <QVariantList>
+#include <QVariantMap>
+#include <QtGlobal>
 #include <QSaveFile>
 #include <QJsonDocument>
 #include <QJsonObject>
@@ -49,9 +51,40 @@ signals:
 
 class Bridge final: public QObject {
     Q_OBJECT
+    Q_PROPERTY(QVariantMap platformInfo READ platformInfo CONSTANT)
     bool saving_=false;
 public:
     explicit Bridge(QObject* parent=nullptr):QObject(parent){}
+    // 仅标识当前运行的程序及其编译功能。通用 macOS 包按所运行的架构切片报告。
+    // 不查询物理 CPU、系统版本或端口列表，不打开任何设备。
+    QVariantMap platformInfo() const {
+#if defined(Q_OS_WIN)
+        const auto platform=QStringLiteral("windows");
+#elif defined(Q_OS_MACOS)
+        const auto platform=QStringLiteral("macos");
+#else
+        const auto platform=QStringLiteral("other");
+#endif
+#if defined(Q_PROCESSOR_ARM_64)
+        const auto architecture=QStringLiteral("arm64");
+#elif defined(Q_PROCESSOR_X86_64)
+        const auto architecture=QStringLiteral("x86_64");
+#elif defined(Q_PROCESSOR_ARM_32)
+        const auto architecture=QStringLiteral("arm");
+#elif defined(Q_PROCESSOR_X86_32)
+        const auto architecture=QStringLiteral("x86");
+#else
+        const auto architecture=QStringLiteral("other");
+#endif
+#ifdef RELAY_HAS_SERIALPORT
+        constexpr bool serialPort=true;
+#else
+        constexpr bool serialPort=false;
+#endif
+        return {{"appVersion",QCoreApplication::applicationVersion()},
+                {"qtVersion",QString::fromLatin1(qVersion())},
+                {"architecture",architecture},{"platform",platform},{"serialPort",serialPort}};
+    }
 public slots:
     void begin(){ emit ready(); }
     void saveControllerCsv(const QString &csv){

@@ -1,4 +1,5 @@
 import {version} from './version.ts'
+import {hasWebUpdate,useVersions,versionChecks} from './versionService.ts'
 import {createRoot} from 'react-dom/client'
 import {createPortal,flushSync} from 'react-dom'
 import {Activity as Surface, useRef, useSyncExternalStore, type ReactNode, type ComponentProps} from 'react'
@@ -48,6 +49,8 @@ import './io/logReview.css'
 import './io/comparison.css'
 import './input/input.css'
 
+const Versions=deferred<{close:()=>void}>('版本与更新',
+  ()=>import('./mac/Versions.tsx').then(m=>m.Versions))
 const Themes=deferred<ComponentProps<typeof import('./mac/Themes.tsx').Themes>>('主题库',
   ()=>import('./mac/Themes.tsx').then(m=>m.Themes))
 const InputLab=deferred<ComponentProps<typeof import('./input/InputLab.tsx').InputLab>>('输入观察',
@@ -69,7 +72,8 @@ function RecordBtn(){
     </button>
 }
 
-function Footer({inspect,project,display}:{inspect:()=>void;project:()=>void;display:()=>void}){
+function Footer({inspect,project,display,versions}:{inspect:()=>void;project:()=>void;display:()=>void;versions:()=>void}){
+  const updated=hasWebUpdate(useVersions().result)
   const screen=displayPerf.stats()
   const {active,devices,rate,backend,record,running,reception}=useStatusBus()
   const counts=reception.count
@@ -85,7 +89,8 @@ function Footer({inspect,project,display}:{inspect:()=>void;project:()=>void;dis
         {screen.fps&&!screen.paused?Math.round(screen.fps)+' FPS':displayNames[screen.mode]}</b></button>
       {record&&<span className="status-rec"><Radio/>录制中</span>}
     </div>
-    <div className="status-right"><button className="project-access" aria-label="项目与存档" onClick={project}><ProjectInfo/></button><span><Box/>{backend}</span><i className="divider"/><span className="version">v{version}</span>
+    <div className="status-right"><button className="project-access" aria-label="项目与存档" onClick={project}><ProjectInfo/></button><span><Box/>{backend}</span><i className="divider"/><button className="version versions-link" aria-label="版本与更新" aria-haspopup="dialog" data-cmd="versions" data-new={updated||undefined}
+        title={updated?'有新版网页 · 点击查看版本与更新':'版本与更新 · 核对交接环境'} onClick={e=>{e.currentTarget.focus({preventScroll:true});versions()}}>v{version}</button>
       <i className="divider"/><span><Clock3/><b>{clockText(now)}</b></span>
     </div>
   </footer>
@@ -112,14 +117,14 @@ function WorkspaceTab({active,children}:{active:boolean;children:ReactNode}){
 // 地址只允许打开指定面板和示例，不应用设置，不请求设备权限。
 const entry=!isDesktop?location.hash:''
 const landing=!isDesktop?(
-  entry==='#diagnostics'?'diagnostics':
+  entry==='#versions'?'versions':entry==='#diagnostics'?'diagnostics':
   location.hash==='#controller-demo'?'demo-controller':
   location.hash==='#gamepad-demo'?'demo-pad':
   location.hash==='#logs-demo'?'logs':entry==='#project'?'project':entry==='#handoff'?'handoff':''
 ):''
 function App(){
   const [page,setPage]=useState(entry==='#mapping'?2:entry==='#library'?4:entry==='#replay'?3:
-    entry==='#devices'||(landing&&landing!=='project'&&landing!=='handoff')?1:0)
+    entry==='#devices'||(landing&&landing!=='project'&&landing!=='handoff'&&landing!=='versions')?1:0)
   const [epoch,resetWorkspace]=useState(0)
   const content=useRef<HTMLDivElement>(null)
   const lastPage=useRef(page)
@@ -140,6 +145,7 @@ function App(){
   const [device,select]=useState('pad')
   const {prefs,notice,problem,finish,look}=useStateBus()
   const [sheet,present]=useState<string>(landing)
+  useEffect(()=>versionChecks.start(),[])
   const closeSheet=useCallback(()=>present(''),[])
   useEffect(()=>{
     if(entry==='#layout')window.dispatchEvent(new CustomEvent('relay:layout',{detail:'edit'}))
@@ -213,7 +219,7 @@ function App(){
     }
     present('')
     if(Object.hasOwn(navigate,id))setPage(navigate[id])
-    else if(id==='diagnostics'||id==='performance'||id==='controller'||id==='inputs'||id==='logs'||id==='project'||id==='evidence'||id==='theme'||id==='edit'||id==='spot'||action==='wall')present(id)
+    else if(id==='versions'||id==='diagnostics'||id==='performance'||id==='controller'||id==='inputs'||id==='logs'||id==='project'||id==='evidence'||id==='theme'||id==='edit'||id==='spot'||action==='wall')present(id)
     else if(id==='prefs'||id==='health'||id==='mode')modal(id)
     else if(id==='center')requestAnimationFrame(()=>window.dispatchEvent(new Event('relay:center')))
     else if(action==='device')open(value)
@@ -253,7 +259,8 @@ function App(){
         <WorkspaceTab key={'tab3-'+epoch} active={page===3}><Playback/></WorkspaceTab>
         <WorkspaceTab active={page===4}><Library/></WorkspaceTab>
       </div>
-      <Footer inspect={()=>modal('health')} project={()=>run('project')} display={()=>run('performance')}/>
+      <Footer versions={()=>run('versions')} inspect={()=>modal('health')} project={()=>run('project')} display={()=>run('performance')}/>
+      {sheet==='versions'&&<Versions close={closeSheet}/>}
       {sheet==='diagnostics'&&<DiagnosticSheet close={closeSheet}/>}
       {sheet==='performance'&&<DisplayPanel close={()=>present('')}/>}
       {(sheet==='inputs'||sheet==='logs'||sheet==='controller'||sheet==='demo-controller'||sheet==='demo-pad')&&
@@ -272,7 +279,7 @@ function App(){
         catch{bus.toast('工具栏更改仅在本次会话中保留',true)}
       }}/>}
       <AnimatePresence>
-        {dialog&&<Dialog mode={dialog} key={dialog} close={()=>modal(null)} added={open}/>}
+        {dialog&&<Dialog mode={dialog} key={dialog} close={()=>modal(null)} added={open} versions={()=>run('versions')}/>}
         {notice&&<motion.div className={'toast'+(problem?' problem':'')} role="status" key="notice" initial={{y:16,opacity:0}} animate={{y:0,opacity:1}} exit={{opacity:0,y:10}}>{problem?<CircleAlert size={17}/>:<Check size={17}/>}{notice}</motion.div>}
       </AnimatePresence>
     </div>

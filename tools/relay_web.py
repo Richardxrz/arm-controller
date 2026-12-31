@@ -22,10 +22,15 @@ LAYOUT_022 = {
     "woff2": {"geist-latin-wght-normal", "ibm-plex-mono-latin-500-normal"},
     "webp": {"sky", "plates"},
 }
-EXPECTED = {
+LAYOUT_023 = {
     **LAYOUT_022,
     "js": LAYOUT_022["js"] | {"comparison", "DiagnosticLaunch", "Diagnostics", "preload-helper"},
     "css": LAYOUT_022["css"] | {"InputLab", "Diagnostics"},
+}
+EXPECTED = {
+    **LAYOUT_023,
+    "js": LAYOUT_023["js"] | {"Versions", "versionService"},
+    "css": LAYOUT_023["css"] | {"Versions"},
 }
 HASHED = re.compile(r"assets/([a-zA-Z0-9_-]+)-([a-f0-9]{12})\.([a-z0-9]+)")
 META = {"index.html", "Relay-CAD.js"}
@@ -60,6 +65,10 @@ def inspect_web(folder: Path, *, layout=None) -> dict:
     if files["Relay-CAD.js"] != fingerprint(CAD):
         raise ValueError("网页 STEP 解析器与已发布的解析器不一致")
     html = (folder / "index.html").read_text(encoding="utf8")
+    if layout is None:
+        version = json.loads((APP / "package.json").read_text(encoding="utf8"))["version"]
+        if html.count('name="relay-version"') != 1 or f'<meta name="relay-version" content="{version}"' not in html:
+            raise ValueError("网页快照与源码版本不同，请重新构建")
     if files["index.html"]["bytes"] >= 32768 or "Relay-CAD.js" in html:
         raise ValueError("请检查入口大小与 CAD 按需加载")
     urls = re.findall(r'\b(?:href|src)="([^"]*)"', html)
@@ -77,8 +86,8 @@ def public_files(*, previous=False) -> dict[str, Path]:
     if MANIFEST.is_symlink() or MANIFEST.resolve() != MANIFEST:
         raise ValueError("网页资源清单不能为链接")
     # 发布只用当版清单。迁移时允许上一版，但旧文件仍需全部满足原清单及内容摘要。
-    if previous and not any(WEB.glob("assets/Diagnostics-*.js")):
-        files = inspect_web(WEB, layout=LAYOUT_022)
+    if previous and not any(WEB.glob("assets/Versions-*.js")):
+        files = inspect_web(WEB, layout=LAYOUT_023)
     else:
         files = inspect_web(WEB)
     if json.loads(MANIFEST.read_text(encoding="utf8")) != files:
