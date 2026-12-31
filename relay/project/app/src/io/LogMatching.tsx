@@ -1,7 +1,6 @@
 import {useLayoutEffect, useRef, useState} from 'react'
 import {ChevronDown, Columns3, FileUp, Table2, Thermometer} from 'lucide-react'
 import {channelsOf, headerTimeUnit, matchIssue, suggestMatch, type Column, type LogTable, type Match} from './logWide.ts'
-import './logMatching.css'
 
 type Props = {
   tables: readonly LogTable[]

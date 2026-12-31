@@ -1,6 +1,7 @@
 import * as T from 'three'
 import { STLLoader } from 'three/addons/loaders/STLLoader.js'
 import type { LibraryModel } from './types.ts'
+import {localFiles} from './manage.ts'
 
 // Everything stays in URDF's right-handed Z-up frame. Only distances and the
 // values exposed to the inspector change units (m -> mm and rad -> degrees).
@@ -56,47 +57,6 @@ function documentRoot(text:string){
     for(const e of node.children)stack.push([e,depth+1])
   }
   return root
-}
-
-// Resolve names exclusively inside the File[] the user selected. Never turn a
-// URI into a request or read from a local filesystem path supplied by the XML.
-function cleanPath(s:string){
-  const segments:string[]=[]
-  for(const part of s.normalize('NFC').replaceAll('\\','/').split('/')){
-    if(part==='..')segments.pop()
-    else if(part&&part!=='.')segments.push(part)
-  }
-  return segments.join('/')
-}
-const filePath=(f:File)=>cleanPath(f.webkitRelativePath||f.name)
-function localFiles(file:File,assets:File[]){
-  const folder=filePath(file).split('/').slice(0,-1).join('/')
-  const files=Array.from(new Set(assets)).map(f=>({f,name:filePath(f)})).filter(x=>/\.stl$/i.test(x.name))
-  return (reference:string)=>{
-    let path=reference
-    try{path=decodeURIComponent(path)}catch{ /* A literal percent is valid in a local filename. */ }
-    path=path.trim().replaceAll('\\','/')
-    const pkg=/^package:\/\//i.test(path)
-    if(pkg)path=path.slice('package://'.length)
-    if(!path||path.startsWith('/')||/[:?#\u0000-\u001f]/.test(path))throw Error('只读取本次选择的本地网格，已忽略 '+brief(reference))
-    if(!/\.stl$/i.test(path))throw Error('暂不支持这种网格 '+brief(reference)+'，请提供 STL')
-    const canonical=cleanPath(path)
-    const keys=[pkg?canonical:cleanPath(folder+'/'+path),canonical]
-    if(pkg&&canonical.includes('/'))keys.push(canonical.slice(canonical.indexOf('/')+1))
-    keys.push(canonical.split('/').at(-1)!)
-    for(const key of new Set(keys)){
-      for(const exact of [true,false]){
-        const expected=exact?key:key.toLowerCase()
-        const matches=files.filter(x=>{
-          const name=exact?x.name:x.name.toLowerCase()
-          return name===expected||name.endsWith('/'+expected)
-        })
-        if(matches.length===1)return matches[0].f
-        if(matches.length>1)throw Error('有多个同名网格，无法确定 '+brief(reference))
-      }
-    }
-    throw Error('缺少 '+brief(reference)+'，请将 URDF 与对应的 STL 一起选择')
-  }
 }
 
 // STLLoader allocates arrays using the header count. Check the exact size
@@ -294,7 +254,7 @@ export async function readURDF(file:File,assets:File[]):Promise<LibraryModel>{
   for(const link of links.values())if(!parents.has(link))root.add(link)
   if(root.children.length>1)warn('检测到多棵独立连杆树，按各自参考原点叠放')
 
-  const locate=localFiles(file,assets)
+  const {locate,report}=localFiles(file,assets)
   const meshes=new Map<File,Promise<T.BufferGeometry>>()
   let usedBytes=0,triangles=0,parts=0
   const load=async(asset:File)=>{
@@ -365,5 +325,5 @@ export async function readURDF(file:File,assets:File[]):Promise<LibraryModel>{
     warnings.unshift(parts?'部分外形未载入，已叠加关节骨架':'缺少可显示的外形，当前仅显示关节骨架')
   }
   root.updateMatrixWorld(true)
-  return {name:root.name,format:'URDF',root,parts,joints,warnings}
+  return {name:root.name,format:'URDF',root,parts,joints,warnings,dependencies:report()}
 }

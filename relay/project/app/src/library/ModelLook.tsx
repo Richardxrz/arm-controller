@@ -5,6 +5,7 @@ import type {Attachment} from '../tool.ts'
 import {builtin,componentModel,parseEntry,type Entry} from './catalog.ts'
 import {preview,describe} from './preview.ts'
 import type {LibraryModel} from './types.ts'
+import {phaseLabels,type StepPhase,type StepProgress} from './stepCache.ts'
 
 export const presets=[
   {id:'builtin',name:'六轴机械臂',format:'URDF'},
@@ -14,12 +15,12 @@ export const presets=[
 type Source=typeof presets[number]|Entry
 type View={model:LibraryModel;info:ReturnType<typeof describe>;shared:boolean}
 
-async function prepare(item:Source,current:{id:string;model:LibraryModel},tool:Attachment,signal:AbortSignal){
+async function prepare(item:Source,current:{id:string;model:LibraryModel},tool:Attachment,signal:AbortSignal,progress:StepProgress){
   // A selected model already has a renderer. Clone just its transform tree and
   // borrow immutable mesh data. Never reparent the live object or reset joints.
   const shared=item.id===current.id
   const model=shared?{...current.model,root:current.model.root.clone(true)}:
-    'files' in item?(await parseEntry(item.files,signal)).model:
+    'files' in item?(await parseEntry(item.files,signal,progress)).model:
     item.id==='payload'?componentModel():builtin(item.id==='assembly'?tool:undefined)
   signal.throwIfAborted()
   return {model,info:describe(model),shared}
@@ -27,11 +28,12 @@ async function prepare(item:Source,current:{id:string;model:LibraryModel},tool:A
 export function ModelLook({item,current,tool}:{item:Source;current:{id:string;model:LibraryModel};tool:Attachment}){
   const [view,display]=useState<View|null>(null)
   const [error,fail]=useState('')
+  const [phase,progress]=useState<StepPhase|null>(null)
   useEffect(()=>{
     const controller=new AbortController()
     const {signal}=controller
-    display(null);fail('')
-    prepare(item,current,tool,signal).then(model=>{
+    display(null);fail('');progress(null)
+    prepare(item,current,tool,signal,progress).then(model=>{
       if(!signal.aborted)display(model)
     }).catch(err=>{
       if(!signal.aborted)fail(err instanceof Error?err.message:'无法预览此文件')
@@ -39,6 +41,11 @@ export function ModelLook({item,current,tool}:{item:Source;current:{id:string;mo
     return ()=>controller.abort()
   },[item,current,tool])
   if(error)return <div className="ql-loading" role="alert"><AlertTriangle size={21}/>{error}</div>
+  if(!view&&phase)return <div className="ql-loading lib-quick-progress" role="status">
+    <span>{phaseLabels[phase-1]} · {phase} / {phaseLabels.length}</span>
+    <progress aria-label="STEP 快速查看阶段" max={phaseLabels.length} value={phase}/>
+    <span>关闭快速查看即可取消</span>
+  </div>
   if(!view)return <div className="ql-loading" role="status"><LoaderCircle size={23}/>正在解析 {item.format}…</div>
   return <ModelView view={view}/>
 }

@@ -65,3 +65,15 @@
  .project-sheet .project-row{gap:4px}
  .project-sheet .project-load{padding-inline:4px}
 }
+
+.project-legacy{font-size:12px;margin-top:7px}
+.project-legacy summary{cursor:pointer;color:var(--accent);padding:3px 0}
+.project-legacy p{margin:5px 0}
+
+.recovery-list{margin:10px 0;padding:10px 12px 5px;border-radius:15px;background:var(--subtle)}
+.recovery-list .project-head{margin:0}
+.recovery-item{display:flex;gap:5px 12px;flex-wrap:wrap;justify-content:space-between;font-size:12px;padding:9px 0;border-top:1px solid var(--line)}
+.recovery-item>span{color:var(--soft)}
+.recovery-item>div{width:100%;display:flex;flex-wrap:wrap;gap:4px 12px}
+.recovery-item .remove-snap{margin-left:auto;color:var(--red)}
+.open-confirm p.sample-note{background:var(--subtle);padding:10px 12px;border-radius:12px;color:var(--text)}

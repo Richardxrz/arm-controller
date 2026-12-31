@@ -1,14 +1,13 @@
 import {useLayoutEffect,useRef,useState,useSyncExternalStore} from 'react'
 import {createPortal} from 'react-dom'
 import {Check,ChevronDown,ChevronRight,Keyboard,Mouse,Pin,PinOff,RotateCcw,SlidersHorizontal,X} from 'lucide-react'
-import {bus,useLive} from './engine.ts'
+import {bus,useInputBus,useLive} from './engine.ts'
 import {isLocal,keyName} from './bindings.ts'
 import {joints,palette,type Route} from './signal.ts'
 import {IconBtn,tint} from './ui.tsx'
-import {actuated,hintRoute,inputInfo,pressedJoint,shortKey,shortMouse,validJoint} from './inspector.ts'
+import {actuated,hintRoute,inputInfo,inspectionFocus,opposed,pressedJoint,shortKey,shortMouse,validJoint} from './inspector.ts'
 import './inspector.css'
 
-const down=()=>pressedJoint(bus.routes,bus.input,bus.devices,bus.manual)
 function focusRow(index:number,restore=false){
   const row=document.querySelectorAll<HTMLButtonElement>('.workspace .joint-name')[index]
   row?.focus({preventScroll:true})
@@ -18,7 +17,7 @@ export function useInspection(){
   const [chosen,setChosen]=useState(-1)
   const [fixed,fix]=useState(false)
   const [hover,inspect]=useState(-1)
-  const downIndex=useSyncExternalStore(bus.liveSubscribe,down)
+  const downIndex=useSyncExternalStore(bus.liveSubscribe,()=>pressedJoint(bus.routes,bus.input,bus.devices,bus.manual,chosen))
   const select=(i:number)=>{
     inspect(-1)
     setChosen(validJoint(i)?i:-1)
@@ -52,7 +51,7 @@ export function useInspection(){
     window.addEventListener('keydown',key)
     return()=>window.removeEventListener('keydown',key)
   },[chosen])
-  return {chosen,fixed,fix,select,inspect,focus:chosen>=0?chosen:downIndex>=0?downIndex:hover,
+  return {chosen,fixed,fix,select,inspect,...inspectionFocus(chosen,fixed,downIndex,hover),
           pick:(i:number)=>{if(i>=0||!fixed)select(i)}}
 }
 
@@ -84,7 +83,7 @@ export function JointInspector({joint,fixed,fix,close,map}:{joint:number;fixed:b
       <h2><b>J{joint}</b>{joints[joint]}</h2>
       <div className="panel-options">
         <IconBtn label={fixed?'取消固定关节':'固定关节'} icon={fixed?PinOff:Pin} size={15} active={fixed}
-          title={fixed?'取消固定，点击视口空白处可关闭':'固定后在视口空白处点击仍保留检查器'} onClick={()=>fix(!fixed)}/>
+          title={fixed?'取消固定，键鼠可临时高亮其他关节':'固定检查器与高亮焦点，点击视口空白处仍保留'} onClick={()=>fix(!fixed)}/>
         <IconBtn label="关闭关节检查器" title="关闭检查器并显示事件日志 · Esc" icon={X} size={16} onClick={()=>{focusRow(joint,true);close()}}/>
       </div>
     </header>
@@ -110,14 +109,20 @@ export function JointInspector({joint,fixed,fix,close,map}:{joint:number;fixed:b
 // Keep keyboard hints at the edge of the viewport. The expanded map only
 // reads already-bound inputs and can be dismissed without changing a route.
 export function KeyHints({focus,select,map}:{focus:number;select:Select;map:()=>void}){
-  const {devices,input,routes,manual}=useLive()
+  const {devices,input,routes,manual}=useInputBus()
   const [shown,expand]=useState(false)
   const button=useRef<HTMLButtonElement>(null)
   const deck=useRef<HTMLElement>(null)
-  const current=hintRoute(routes,devices,input,focus)
+  const current=hintRoute(routes,devices,input,focus,manual)
   const route=routes[current]
   const mapped=route&&inputInfo(route,devices)
   const held=route&&mapped?.enabled&&actuated(route,input)
+  const status=!mapped?'':!mapped.enabled?'停用':manual[current]!=null?'手动':held&&opposed(route,input)?'抵消':''
+  const note=status==='手动'?'手动接管中，恢复跟随后输入才会生效':status==='停用'?'设备已停用':
+    status==='抵消'?'正反方向同时按下，相互抵消':held&&current!==focus?'已固定其他关节的高亮':
+    route?.source==='mouse.0'||route?.source==='mouse.1'?'鼠标移动保留当前高亮':
+    held?'当前输入对应此关节':'按下映射键可联动关节、模型和波形'
+  const description=mapped?'J'+current+' '+joints[current]+' · '+mapped.name+' · '+note:'当前无键鼠映射'
   const host=button.current?.closest('.application')
   const close=()=>{expand(false);button.current?.focus({preventScroll:true})}
   useLayoutEffect(()=>{
@@ -160,10 +165,10 @@ export function KeyHints({focus,select,map}:{focus:number;select:Select;map:()=>
   },[shown])
   return <>
     <button ref={button} className="input-switch" aria-label="查看当前按键表" aria-expanded={shown}
-      aria-controls={shown?'route-deck':undefined} title={mapped?'J'+current+' '+joints[current]+' · '+mapped.name+' · 查看全部映射':'当前无键鼠映射，点击查看六轴输入'}
-      data-axis={current} data-held={!!held} data-manual={manual[current]!=null} style={tint(palette[current]||'var(--accent)')}
+      aria-controls={shown?'route-deck':undefined} aria-description={description} title={description+' · 查看全部映射'}
+      data-axis={current} data-held={!!held&&!status} data-manual={manual[current]!=null} style={tint(palette[current]||'var(--accent)')}
       onClick={()=>expand(!shown)}>
-      {mapped?<><b>J{current}</b><SourceValue route={route} compact/>{!mapped.enabled||manual[current]!==null?<span className="held-state">{!mapped.enabled?'停用':'手动'}</span>:null}</>:
+      {mapped?<><b>J{current}</b><SourceValue route={route} compact/>{status&&<span className="held-state">{status}</span>}</>:
         <><Keyboard size={15}/><span>键鼠未映射</span></>}
       <ChevronDown className="input-chevron" size={13}/>
     </button>
@@ -178,8 +183,8 @@ export function KeyHints({focus,select,map}:{focus:number;select:Select;map:()=>
       <header>输入映射 <button aria-label="编辑输入映射" onClick={()=>{expand(false);map()}}><SlidersHorizontal size={13}/>编辑</button></header>
       {routes.map((r,i)=>{
         const {name,device,enabled}=inputInfo(r,devices)
-        const status=manual[i]!==null?'手动':!enabled?'停用':''
-        return <button key={i} className="route-choice" data-row={i} style={tint(palette[i])} data-held={enabled&&actuated(r,input)} aria-pressed={focus===i}
+        const status=!enabled?'停用':manual[i]!=null?'手动':opposed(r,input)?'抵消':''
+        return <button key={i} className="route-choice" data-row={i} style={tint(palette[i])} data-held={!status&&actuated(r,input)} aria-pressed={focus===i}
           aria-label={'查看 J'+i+' '+joints[i]+' '+(device?.name||'')+' '+name+' '+status}
           onClick={()=>{expand(false);select(i);focusRow(i)}}>
           <b>J{i}</b><span className="route-name">{joints[i]}</span>

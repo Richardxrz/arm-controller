@@ -1,9 +1,11 @@
 import {useEffect,useLayoutEffect,useMemo,useRef,useState} from 'react'
-import {Box,FileBox,FolderOpen,Upload,Trash2,Grid2x2,Scan,RotateCcw,TriangleAlert,Cuboid,SlidersHorizontal,X} from 'lucide-react'
+import {Box,Search,Star,FolderOpen,Upload,Trash2,Grid2x2,Scan,RotateCcw,TriangleAlert,Cuboid,SlidersHorizontal,X} from 'lucide-react'
 import {IconBtn,PanelTitle} from '../ui.tsx'
 import {bus} from '../engine.ts'
 import {stepProperties} from '../tool.ts'
-import {componentModel,builtin,parseEntry,listEntries,storeEntry,removeEntry,type Entry} from './catalog.ts'
+import {componentModel,builtin,parseEntry,listEntries,storeEntry,removeEntry,cachedLocally,refreshPreview,type Entry} from './catalog.ts'
+import {filterModels,readStars,writeStars,type Dependency} from './manage.ts'
+import {phaseLabels,type StepPhase} from './stepCache.ts'
 import {describe,preview} from './preview.ts'
 import type {LibraryModel,LibraryJoint} from './types.ts'
 import './library.css'
@@ -22,13 +24,34 @@ function prepare(model:LibraryModel,id:string){
 const example=()=>prepare(builtin(),'builtin')
 const explain=(reason:unknown)=>reason instanceof Error?reason.message:'无法解析，请核对文件格式和内容'
 const formats=['斜视','正视','侧视','俯视']
+const depLabels={ready:'已匹配',missing:'待补齐',ambiguous:'同名冲突',blocked:'外部引用',unsupported:'格式不支持',unused:'未使用'}
+function DependencyList({rows}:{rows:Dependency[]}){
+  const needed=rows.filter(row=>row.status!=='unused')
+  const matched=needed.filter(row=>row.status==='ready').length
+  return <details className="lib-dependencies" open={matched!==needed.length}>
+    <summary>文件依赖 · {needed.length?'匹配 '+matched+' / '+needed.length:'无外部网格'}</summary>
+    <p>只匹配本次预览引用的本地 STL。{matched!==needed.length?'请补齐或区分同名文件后，连同 URDF 重新导入。':''}</p>
+    {rows.map((row,i)=><div key={i} data-status={row.status}>
+      <b>{depLabels[row.status]}</b>
+      <span>{row.reference}{row.count>1?' × '+row.count:''}
+        {row.matches&&row.matches!==row.reference&&<small> → {row.matches}</small>}</span>
+    </div>)}
+  </details>
+}
 
 export function Library(){
   const [current,select]=useState(example)
   const {model,axes,values,info,id}=current
   const [entries,setEntries]=useState<Item[]>([])
-  const look=useQuickLook([...presets,...entries])
+  const [query,search]=useState('')
+  const [stars,setStars]=useState(readStars)
+  const [onlyStars,filterStars]=useState(false)
+  const [volatileStars,warnStars]=useState(false)
+  const matches=useMemo(()=>filterModels([...presets,...entries],query,onlyStars,stars),[entries,query,onlyStars,stars])
+  const look=useQuickLook(matches)
   const [busy,working]=useState('')
+  const [phase,progress]=useState<StepPhase|null>(null)
+  const loader=useRef<AbortController|null>(null)
   const [message,notify]=useState('')
   const [deleting,confirm]=useState<Item|null>(null)
   const [drag,setDrag]=useState(false)
@@ -44,6 +67,7 @@ export function Library(){
   const config=bus.loadStudy.settings
   const attributes=useMemo(()=>(id==='assembly'||id==='payload')?stepProperties(config):null,[config,id])
   const input=entries.find(e=>e.id===id)
+  useLayoutEffect(()=>()=>{loader.current?.abort()},[])
   useEffect(()=>{
     if(loaded.current)return
     loaded.current=true
@@ -61,21 +85,43 @@ export function Library(){
   useLayoutEffect(()=>{api.current?.style(grid,wire)},[model,grid,wire])
   useEffect(()=>{if(inspector.current)inspector.current.scrollTop=0},[model])
 
+  function toggleStar(key:string){
+    const next=new Set(stars)
+    if(stars.has(key))next.delete(key)
+    else next.add(key)
+    setStars(next)
+    warnStars(!writeStars(next,new Set(entries.filter(item=>item.temporary).map(item=>item.id))))
+  }
+  function star(item:{id:string;name:string}){
+    return <IconBtn icon={Star} className="lib-star" active={stars.has(item.id)} size={16}
+      label={'收藏 '+item.name} disabled={!!busy} onClick={()=>{confirm(null);toggleStar(item.id)}}/>
+  }
+  function clearFilters(){search('');filterStars(false);confirm(null)}
+
   async function load(files:File[],prior?:Item){
     if(locked.current||!files.length)return
     locked.current=true;working(prior?'载入模型…':'解析模型…');notify('');confirm(null)
+    const task=loader.current=new AbortController()
     try{
-      const result=await parseEntry(files)
+      const alternatives=prior?undefined:entries.filter(e=>e.format==='STEP').map(e=>e.files[0])
+      const result=await parseEntry(files,task.signal,progress,alternatives)
+      task.signal.throwIfAborted()
       const item:Item=prior??result.entry
       const next=prepare(result.model,item.id)
+      loader.current=null;progress(null)
       if(!prior){
+        working('保存本机副本…')
         try{await storeEntry(item)}
         catch{item.temporary=true;notify('本地存储不可用或空间不足。该模型仅保留到本次会话结束。')}
         setEntries(rows=>[item,...rows.filter(e=>e.id!==item.id)])
+        clearFilters()
+      }else if(!item.temporary&&item.format==='STEP'){
+        working('准备本机预览…')
+        try{await refreshPreview(item)}catch{/* Session reuse remains available. */}
       }
       select(next)
-    }catch(err){notify(explain(err))}
-    finally{locked.current=false;working('')}
+    }catch(err){if(!task.signal.aborted)notify(explain(err))}
+    finally{loader.current=null;locked.current=false;working('');progress(null)}
   }
   async function erase(item:Item){
     if(locked.current)return
@@ -83,6 +129,7 @@ export function Library(){
     try{
       if(!item.temporary)await removeEntry(item.id)
       if(id===item.id)select(example())
+      if(stars.has(item.id))toggleStar(item.id)
       setEntries(rows=>rows.filter(e=>e.id!==item.id))
       confirm(null)
     }catch{notify('未能移除本地副本，请重试。')}
@@ -113,41 +160,50 @@ export function Library(){
     onDragLeave={e=>{if(!e.currentTarget.contains(e.relatedTarget as Node|null))setDrag(false)}}
     onDrop={e=>{e.preventDefault();setDrag(false);if(!look.active)void load([...e.dataTransfer.files])}}>
     <section className="panel lib-list">
-      <PanelTitle icon={FolderOpen} count={entries.length+3}>模型库</PanelTitle>
+      <PanelTitle icon={FolderOpen} count={matches.length}>模型库</PanelTitle>
       <input type="file" multiple ref={file} hidden accept=".urdf,.step,.stp,.stl" aria-label="选择模型文件"
         onChange={e=>{const files=Array.from(e.target.files??[]);e.target.value='';void load(files)}}/>
       <button className="primary lib-add" disabled={!!busy} onClick={choose}><Upload size={15}/>导入模型</button>
+      <div className="lib-filter" data-capture-keys="">
+        <label><Search size={14}/><input type="search" aria-label="搜索模型" placeholder="名称、格式或文件" value={query}
+          maxLength={128} onChange={e=>{search(e.target.value);confirm(null)}}/></label>
+        <IconBtn icon={Star} label="只看收藏" active={onlyStars} onClick={()=>{filterStars(!onlyStars);confirm(null)}}/>
+      </div>
+      {volatileStars&&<p className="lib-temporary" role="status">收藏仅保留在本次会话。</p>}
       <div className="lib-rows" data-ql-list="">
-        {presets.map((item,k)=><div key={item.id} className="lib-item ql-row">
+        {!matches.length&&<div className="lib-empty"><span>{onlyStars&&!query?'暂无收藏':'没有匹配的模型'}</span>
+          <button onClick={clearFilters}>显示全部</button></div>}
+        {presets.map((item,k)=>matches.includes(item)&&<div key={item.id} className="lib-item ql-row">
           <button {...look.keys(item)} className="lib-row" data-id={item.id} aria-pressed={id===item.id} disabled={!!busy}
             onClick={()=>{
               confirm(null);notify('')
               if(id!==item.id)select(item.id==='builtin'?example():prepare(
                 item.id==='assembly'?builtin(config.tool):componentModel(),item.id))
             }}>
-            {item.id==='payload'?<FileBox size={18}/>:<Box size={19}/>}
             <span><strong>{item.name}</strong><small>{['内置原臂 · URDF','六轴机械臂 · 上部接口','内置 STEP · 静态组件'][k]}</small></span>
           </button>
+          {star(item)}
           {look.eye(item,!!busy)}
         </div>)}
-        {entries.map(item=><div key={item.id} className="lib-item ql-row ql-custom">
+        {entries.filter(item=>matches.includes(item)).map(item=><div key={item.id} className="lib-item ql-row ql-custom">
           <button {...look.keys(item)} className="lib-row" data-id={item.id} title={item.name} aria-pressed={item.id===id} disabled={!!busy}
             onClick={()=>{confirm(null);notify('');if(id!==item.id)void load(item.files,item)}}>
-            <FileBox size={18}/><span><strong>{item.name}</strong><small>{item.format} · {item.temporary?'仅本次':'本地副本'}</small></span>
+            <span><strong>{item.name}</strong><small>{item.format} · {item.temporary?'仅本次':'本地副本'}</small></span>
           </button>
+          {star(item)}
           {look.eye(item,!!busy)}
           <IconBtn icon={Trash2} size={15} label={'移除 '+item.name} disabled={!!busy} onClick={()=>confirm(item)}/>
         </div>)}
       </div>
       {deleting&&<div className="lib-confirm">
-        <p>从库中移除「{deleting.name}」？原文件会保留。</p>
+        <p>移除「{deleting.name}」及其本地预览缓存？原文件会保留。</p>
         <div><button className="secondary" disabled={!!busy} onClick={()=>confirm(null)}>取消</button>
         <button className="danger" disabled={!!busy} onClick={()=>void erase(deleting)}>确认移除</button></div>
       </div>}
       <div className="lib-note">
         <strong>拖放文件到这里</strong>
         <span>URDF · STEP / STP · STL</span>
-        <p>导入 URDF 时，请一并选中它引用的 STL 文件。</p>
+        <p>导入 URDF 时，请一并选中它引用的 STL 文件。模型和缓存仅保存在本机。</p>
       </div>
     </section>
     <section className="lib-stage" aria-label="模型预览">
@@ -161,7 +217,11 @@ export function Library(){
         <IconBtn icon={Cuboid} label="线框" active={wire} onClick={()=>setWire(!wire)}/>
         <IconBtn icon={Scan} label="适配视图" onClick={()=>api.current?.fit()}/>
       </div>}
-      {busy&&<p className="lib-busy" role="status">{busy}</p>}
+      {busy&&<div className={'lib-busy'+(phase?' lib-progress':'')} role="status">
+        {phase?<><span>{phaseLabels[phase-1]} · {phase} / {phaseLabels.length}</span>
+          <progress aria-label="STEP 解析阶段" max={phaseLabels.length} value={phase}/>
+          <button className="secondary" onClick={()=>loader.current?.abort()}>取消解析</button></>:busy}
+      </div>}
       {message&&<div className="lib-alert" role="alert"><TriangleAlert size={17}/><span>{message}</span>
         <IconBtn icon={X} label="关闭提示" onClick={()=>notify('')}/></div>}
     </section>
@@ -182,7 +242,12 @@ export function Library(){
           <small>{id==='assembly'?'沿用负载页的装配朝向，关节调整仅用于预览。':'切换俯视，可查看两轮上方的打印接口。'}</small>
         </>}
         {input&&<small title={input.name}>{input.name}</small>}
+        {input&&model.stepPreview&&<small className="lib-cache" data-result={model.stepPreview}>
+          {model.stepPreview==='uncached'?'重新解析 · 未缓存':
+            (model.stepPreview==='reused'?'已复用显示网格':'已生成显示网格')+(cachedLocally(input.files[0])?' · 本机缓存':' · 仅本次')}
+        </small>}
       </div>
+      {model.dependencies&&<DependencyList rows={model.dependencies} key={id}/>}
       {model.warnings.length>0&&<details className="lib-warnings" open>
         <summary>导入提示 · {model.warnings.length}</summary>
         {model.warnings.map((m,i)=><p key={i}>{m}</p>)}

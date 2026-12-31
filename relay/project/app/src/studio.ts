@@ -2,6 +2,7 @@ import {unzlibSync} from 'fflate'
 import studioMap from './studio.bin?inline'
 import * as T from 'three'
 import {bus} from './engine.ts'
+import {plainStage,type VisualMode} from './visualMode.ts'
 
 import {floorZ} from './motors.ts'
 const origin=new T.Vector3(0,floorZ,-39.7)
@@ -75,23 +76,28 @@ export function useGPU(canvas:HTMLCanvasElement,context:WebGL2RenderingContext,s
   const renderer=new T.WebGLRenderer({canvas,context,alpha:true,antialias:false,depth:false,powerPreference:'high-performance'})
   // Resolve the geometry in one bounded multisample target. Avoid allocating
   // a second antialiased depth buffer for the transparent browser compositor.
-  // Bound allocation even in maximised 4K views. Preserve native resolution
-  // on 1× displays and use multisampling for subpixel edge detail.
-  const pixelBudget=1920*1200
   const target=new T.WebGLRenderTarget(1,1,{samples:Math.min(2,renderer.capabilities.maxSamples),
     depthBuffer:true,stencilBuffer:false,resolveDepthBuffer:false,resolveStencilBuffer:false})
   const display=new T.Scene()
   const flat=new T.OrthographicCamera(-1,1,1,-1,0,1)
   const resolve=new T.ShaderMaterial({
-    uniforms:{source:{value:target.texture}},
+    uniforms:{source:{value:target.texture},contour:{value:new T.Vector3()}},
     depthTest:false,depthWrite:false,blending:T.NoBlending,
     vertexShader:`varying vec2 tex;
       void main(){tex=uv;gl_Position=vec4(position.xy,0.,1.);}`,
     fragmentShader:`varying vec2 tex;
       uniform sampler2D source;
+      uniform vec3 contour;
       void main(){
         vec4 fg=texture2D(source,tex);
         gl_FragColor=vec4(fg.rgb/max(.003,fg.a),fg.a);
+        if(contour.x>0. && fg.a>0.){
+          vec2 u=vec2(contour.x,0.), v=vec2(0.,contour.y);
+          float adjacent=min(min(texture2D(source,tex+u).a,texture2D(source,tex-u).a),
+                             min(texture2D(source,tex+v).a,texture2D(source,tex-v).a));
+          vec3 ink=mix(vec3(.013,.028,.066),vec3(.32,.58,.81),contour.z);
+          gl_FragColor.rgb=mix(gl_FragColor.rgb,ink,smoothstep(.1,.92,fg.a-adjacent));
+        }
         gl_FragColor.rgb*=toneMappingExposure;
         #include <colorspace_fragment>
         gl_FragColor.rgb*=fg.a;
@@ -104,6 +110,9 @@ export function useGPU(canvas:HTMLCanvasElement,context:WebGL2RenderingContext,s
   renderer.toneMappingExposure=.95
   renderer.setClearColor(0x000000,0)
   renderer.shadowMap.enabled=true
+  // 光源及投影范围固定，纯镜头变化复用上一次的深度图。
+  renderer.shadowMap.autoUpdate=false
+  renderer.shadowMap.needsUpdate=true
   renderer.shadowMap.type=T.PCFShadowMap
   const lighting=studio()
   scene.environment=lighting
@@ -127,21 +136,45 @@ export function useGPU(canvas:HTMLCanvasElement,context:WebGL2RenderingContext,s
   const fill=new T.DirectionalLight(0xfff9f2,.56)
   fill.position.set(320,150,410)
   scene.add(key,key.target,rim,fill,new T.HemisphereLight(0xe3edff,0xb2bed3,.34))
+  // 在第一次真正提交前批量链接材质，避免边画边等待每种材质的编译日志。
+  // 轮询由视口现有的动画帧驱动，切页后没有额外计时器或悬空的材质回调。
+  let parallel=context.getExtension('KHR_parallel_shader_compile')
+  let warming=false,prepared=false,startedAt=0
+  const ready=(now:number)=>{
+    if(prepared||!parallel)return true
+    if(!warming){
+      warming=true;startedAt=now
+      // 颜色空间和着色器由当前渲染目标决定，必须与 draw 顺序相同。
+      renderer.setRenderTarget(target)
+      try{renderer.compile(scene,camera)}finally{renderer.setRenderTarget(null)}
+      renderer.compile(display,flat)
+    }
+    const ext=parallel
+    const pending=renderer.info.programs?.some(p=>p.program&&
+      !context.getProgramParameter(p.program as WebGLProgram,ext.COMPLETION_STATUS_KHR))
+    if(pending&&now-startedAt<4000)return false
+    prepared=true
+    return true
+  }
   const rebuild=()=>{
+    parallel=context.getExtension('KHR_parallel_shader_compile')
+    warming=prepared=false
     lighting.needsUpdate=true
     renderer.shadowMap.enabled=true;renderer.shadowMap.type=T.PCFShadowMap
+    renderer.shadowMap.autoUpdate=false;renderer.shadowMap.needsUpdate=true
   }
   canvas.addEventListener('webglcontextrestored',rebuild)
   return {
-    resize:(w:number,h:number)=>{
+    ready,
+    resize:(w:number,h:number,ratio:number)=>{
       const size=renderer.getSize(new T.Vector2())
-      const ratio=Math.min(1.5,Math.max(1.16,devicePixelRatio||1),Math.sqrt(pixelBudget/(w*h)))
       if(size.x!==w||size.y!==h||renderer.getPixelRatio()!==ratio){
         renderer.setDrawingBufferSize(w,h,ratio)
         target.setSize(canvas.width,canvas.height)
       }
     },
-    draw:(showGrid:boolean,base:boolean)=>{
+    draw:(showGrid:boolean,base:boolean,shadowChanged=true,mode:VisualMode='realistic')=>{
+      if(shadowChanged)renderer.shadowMap.needsUpdate=true
       const night=bus.prefs.dark
       renderer.toneMappingExposure=night?1.04:.945
       scene.environmentIntensity=night?.93:.755
@@ -153,9 +186,15 @@ export function useGPU(canvas:HTMLCanvasElement,context:WebGL2RenderingContext,s
       floor.material.uniforms.dark.value=bus.prefs.dark?1:0
       shadow.material.color.setHex(bus.prefs.dark?0x080c14:0x1a2839)
       shadow.material.opacity=bus.prefs.dark?.24:.124
+      const outline=resolve.uniforms.contour.value
+      if(mode==='engineering')outline.set(1/target.width,1/target.height,night?1:0)
+      else outline.set(0,0,0)
+      floor.visible=shadow.visible=!plainStage(mode)
       renderer.setRenderTarget(target)
-      renderer.render(scene,camera)
-      renderer.setRenderTarget(null)
+      try{renderer.render(scene,camera)}finally{
+        floor.visible=shadow.visible=true
+        renderer.setRenderTarget(null)
+      }
       renderer.render(display,flat)
     },
     dispose:()=>{

@@ -2,6 +2,8 @@ import {useId,useState} from 'react'
 import {ChevronDown,ChevronLeft,ChevronRight,Download,LineChart,MoveRight,Trash2} from 'lucide-react'
 import {saveControllerCsv} from '../bridge.ts'
 import type {Reading,WireTrace} from './records.ts'
+import {SourcePin} from '../io/SourcePin.tsx'
+import {wireSource} from '../io/sourceData.ts'
 
 const round=(x:number)=>Number.isInteger(x)?String(x):String(+x.toFixed(3))
 const num=(x:number)=>x.toLocaleString('zh-CN')
@@ -121,6 +123,7 @@ export function TracePreview({trace,live,onLog,clear,warn}:Props){
       <button className="mac-plain" disabled={!trace.size} onClick={()=>send(false)}><Download size={14}/>导出控制器 CSV</button>
       <button className="mac-primary" disabled={!trace.size} onClick={()=>send(true)}>在日志中查看<MoveRight size={14}/></button>
     </div>}
+    {!confirm&&!live&&!!trace.size&&<SourcePin scope="当前记录和异常" build={()=>wireSource(trace)}/>}
     {confirm&&!live&&<div className="wire-buttons wire-confirm" role="group" aria-label="清空控制器缓存">
       <span>清空后将无法恢复本次读数。</span>
       <button className="mac-plain" onClick={()=>ask(false)}>取消</button><button className="mac-primary" onClick={clear}>确认清空</button>

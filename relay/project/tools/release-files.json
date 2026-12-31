@@ -315,6 +315,8 @@
     "project/native/controller_csv_test.cpp",
     "project/native/drive_catalogue.hpp",
     "project/native/drive_mass.hpp",
+    "project/native/exchange.hpp",
+    "project/native/exchange_test.cpp",
     "project/native/input_csv.hpp",
     "project/native/input_csv_test.cpp",
     "project/native/load_cli.cpp",

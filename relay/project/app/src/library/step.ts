@@ -1,12 +1,12 @@
 import * as T from 'three'
 import {unzlibSync} from 'fflate'
 import type {LibraryModel} from './types.ts'
-type Solid={p:Float32Array;n?:Float32Array;i:Uint32Array;color?:number[];name:string}
+import {abortable,stepParts,type Solid,type StepProgress} from './stepCache.ts'
 type Payload={code:string;wasm:string}
-const host=window as Window&{RelayCAD?:Payload}
 // Quick Look sessions can overlap the first local parser load.
 let pending:Promise<Payload>|undefined
 function loadCAD():Promise<Payload>{
+  const host=window as Window&{RelayCAD?:Payload}
   if(host.RelayCAD)return Promise.resolve(host.RelayCAD)
   if(!pending)pending=new Promise<Payload>((resolve,reject)=>{
     const el=document.createElement('script')
@@ -26,9 +26,11 @@ const program=`
 self.onmessage=async ({data})=>{
   try{
     const occ=await occtimportjs({wasmBinary:data.binary,printErr:()=>{},print:()=>{}})
+    self.postMessage({phase:3})
     const parsed=occ.ReadStepFile(data.file,{linearUnit:'millimeter'})
     if(!parsed.success||!parsed.meshes?.length)throw Error('STEP 中没有可显示的实体或曲面')
     if(parsed.meshes.length>1200)throw Error('零件数超过 1200，请先拆分装配')
+    self.postMessage({phase:4})
     let count=0
     const transfer=[]
     const parts=parsed.meshes.map(mesh=>{
@@ -45,11 +47,10 @@ self.onmessage=async ({data})=>{
   }catch(e){self.postMessage({error:e.message?.match(/[一-龥]/)?e.message:'STEP 解析失败，请检查文件是否完整'})}
 }
 `
-async function triangulate(file:File,signal?:AbortSignal):Promise<Solid[]>{
-  const data=new Uint8Array(await file.arrayBuffer())
-  if(!new TextDecoder().decode(data.subarray(0,1024)).includes('ISO-10303-21;'))throw Error('无效的 STEP 文件，需要 ISO-10303-21 格式')
+async function triangulate(data:Uint8Array<ArrayBuffer>,signal?:AbortSignal,progress?:StepProgress):Promise<Solid[]>{
   signal?.throwIfAborted()
-  const {code,wasm}=await loadCAD()
+  progress?.(2)
+  const {code,wasm}=await abortable(loadCAD(),signal)
   signal?.throwIfAborted()
   const binary=unzlibSync(Uint8Array.from(atob(wasm),s=>s.charCodeAt(0)))
   const url=URL.createObjectURL(new Blob([code,'\n',program],{type:'text/javascript'}))
@@ -61,7 +62,12 @@ async function triangulate(file:File,signal?:AbortSignal):Promise<Solid[]>{
       abort=()=>fail(signal?.reason)
       signal?.addEventListener('abort',abort,{once:true})
       timeout=window.setTimeout(()=>fail(Error('STEP 解析超过 45 秒，请先简化模型')),45000)
-      w.onmessage=({data})=>data.parts?ok(data.parts):fail(Error(data.error))
+      w.onmessage=({data})=>{
+        if(signal?.aborted)return
+        if(data.phase===3||data.phase===4)progress?.(data.phase)
+        else if(data.parts)ok(data.parts)
+        else fail(Error(data.error))
+      }
       w.onerror=e=>{e.preventDefault();fail(Error('无法运行 STEP 解析器，请检查浏览器是否支持 WebAssembly'))}
       w.postMessage({file:data,binary},[data.buffer,binary.buffer])
     })
@@ -70,9 +76,15 @@ async function triangulate(file:File,signal?:AbortSignal):Promise<Solid[]>{
     window.clearTimeout(timeout);worker?.terminate();URL.revokeObjectURL(url)
   }
 }
-export async function readSTEP(file:File,signal?:AbortSignal):Promise<LibraryModel>{
-  const root=new T.Group(),parts=await triangulate(file,signal)
+export async function readSTEP(file:File,signal?:AbortSignal,progress?:StepProgress,alternates?:File[]):Promise<LibraryModel>{
   signal?.throwIfAborted()
+  progress?.(1)
+  const data=new Uint8Array(await abortable(file.arrayBuffer(),signal))
+  if(!new TextDecoder().decode(data.subarray(0,1024)).includes('ISO-10303-21;'))throw Error('无效的 STEP 文件，需要 ISO-10303-21 格式')
+  const {parts,state}=await stepParts(file,data.buffer,()=>triangulate(data,signal,progress),signal,alternates)
+  signal?.throwIfAborted()
+  progress?.(5)
+  const root=new T.Group()
   for(const s of parts){
     const g=new T.BufferGeometry()
     g.setAttribute('position',new T.BufferAttribute(s.p,3))
@@ -84,5 +96,5 @@ export async function readSTEP(file:File,signal?:AbortSignal):Promise<LibraryMod
     obj.name=s.name||file.name
     root.add(obj)
   }
-  return {name:file.name,root,format:'STEP',parts:parts.length,joints:[],warnings:[]}
+  return {name:file.name,root,format:'STEP',parts:parts.length,joints:[],warnings:[],stepPreview:state}
 }

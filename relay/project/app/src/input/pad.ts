@@ -68,6 +68,11 @@ export class PadTrace {
   get size(){return this.rows.length-this.head}
   get span(){return this.size>1?this.rows.at(-1)!.ms-this.rows[this.head].ms:0}
   get live(){return this.reason===null}
+  // 只复制用户明确选中的已停止记录，保留原值精度，不包含设备名称或按键文本。
+  snapshot(){
+    if(this.live)throw Error('请先停止手柄观察。')
+    return this.rows.slice(this.head).map(({ms,axes,buttons})=>({ms,axes:axes.slice(),buttons:buttons.slice()}))
+  }
   constructor(selected:number|null=null){this.slot=selected}
   stop(reason:End){
     if(!this.live)return

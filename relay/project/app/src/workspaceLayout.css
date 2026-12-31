@@ -1,0 +1,175 @@
+/* 保留原始网格的节点与层次。隐藏面板时，视角、检查器和波形状态都留在原组件里。 */
+.workspace.work-layout{position:relative}
+.workspace.work-layout[data-omit~="scene"]>.scene:not(.full),
+.workspace.work-layout[data-omit~="devices"]>.devices,
+.workspace.work-layout[data-omit~="joints"]>.joints,
+.workspace.work-layout[data-omit~="monitor"]>.monitor,
+.workspace.work-layout[data-omit~="chart"]>.chart,
+.workspace.work-layout[data-omit~="events"]>.events:not(.joint-inspector),
+.workspace.work-layout:has(>.scene.full)>:is(.layout-grip,.layout-restore){display:none}
+.workspace.work-layout>.layout-restore{
+  position:absolute;z-index:4;right:12px;bottom:10px;
+  display:flex;align-items:center;gap:5px;padding:7px 11px;
+  border-radius:17px;border:1px solid var(--line);font-size:12px;font-weight:520;
+  color:var(--accent);background:var(--panel);box-shadow:var(--cast)
+}
+.workspace.work-layout>.layout-restore[data-target="scene"]{top:8px;bottom:auto}
+.workspace.work-layout>.layout-restore:hover{background:var(--active)}
+.workspace.work-layout:not([data-size="desktop"])>.layout-restore[data-target="scene"]{top:44px}
+.workspace.work-layout[data-omit~="events"]:not([data-size="mobile"])>.events.joint-inspector{
+  position:absolute;grid-area:auto;right:var(--pad);bottom:9px;z-index:7;
+  width:min(324px,calc(100% - 20px));height:min(212px,calc(100% - 18px));box-shadow:var(--cast);
+}
+.workspace.work-layout[data-size="desktop"]:is([data-side="left"],[data-docked],[data-secondary="top"],[data-layout="demo"])>.scene:not(.full){margin:0}
+.workspace.work-layout[data-size="desktop"][data-layout="model"]>.scene:not(.full){margin-bottom:0}
+.workspace.work-layout[data-size="desktop"][data-secondary="top"]>.monitor{bottom:8px}
+.workspace.work-layout[data-sizing]{-webkit-user-select:none;user-select:none}
+.work-layout>.layout-grip{
+  position:absolute;z-index:5;display:flex;align-items:center;justify-content:center;
+  touch-action:none;user-select:none;-webkit-user-select:none;outline:none;
+}
+.work-layout>.layout-grip[data-axis="x"]{
+  left:calc(-6px - var(--gap)/2);top:0;bottom:0;width:12px;cursor:col-resize;
+}
+.work-layout>.layout-grip[data-axis="y"]{
+  top:calc(-6px - var(--gap)/2);left:0;right:0;height:12px;cursor:row-resize;
+}
+.work-layout>.layout-grip::before,.work-layout>.layout-grip::after{
+  content:"";display:block;position:absolute;border-radius:7px;
+  background:color-mix(in srgb,var(--text) 23%,transparent);
+  transition:background-color var(--ui-speed) var(--ease);
+}
+.work-layout>.layout-grip::before{background:transparent}
+.layout-grip[data-axis="x"]::before{width:2px;height:98%}
+.layout-grip[data-axis="x"]::after{width:3px;height:min(35px,32%)}
+.layout-grip[data-axis="y"]::before{height:2px;width:98%}
+.layout-grip[data-axis="y"]::after{height:3px;width:min(35px,32%)}
+.work-layout>.layout-grip:is(:hover,:focus-visible,:active)::before{
+  background:color-mix(in srgb,var(--accent) 24%,transparent)
+}
+.work-layout>.layout-grip:is(:hover,:focus-visible,:active)::after{background:var(--accent)}
+.work-layout>.layout-grip:focus-visible::after{box-shadow:0 0 0 3px color-mix(in srgb,var(--accent) 18%,transparent)}
+.work-layout>.layout-grip[data-axis="x"]{z-index:6}
+
+/* 固定输入栏复用输入监视和设备列表，保留原本的按钮和事件绑定。 */
+@media(min-width:1001px) and (min-height:641px){
+  .application .workspace.work-layout[data-docked]>.devices,
+  .application .workspace.work-layout[data-docked]>.monitor{
+    width:auto;height:auto;max-height:none;align-self:stretch;justify-self:stretch;transform:none;
+    border:1px solid var(--edge-soft);border-radius:18px;background:var(--frost);box-shadow:var(--cast);
+    align-items:stretch;flex-direction:column;gap:0;bottom:auto;z-index:auto;transition:none;
+  }
+  .application .workspace.work-layout[data-docked]>.devices{grid-area:devices}
+  .application .workspace.work-layout[data-docked]>.monitor{grid-area:monitor}
+  .work-layout[data-docked]>.devices .device-trigger{display:none}
+  .workspace.work-layout[data-docked]>:is(.devices,.monitor) .panel-head{
+    display:flex;width:auto;height:var(--head);order:0;justify-content:space-between;padding:0 13px;
+    margin:0;border-top:0;gap:4px
+  }
+  .workspace.work-layout[data-docked]>:is(.devices,.monitor) .panel-head h2{display:flex;gap:6px;font-size:13px}
+  .workspace.work-layout[data-docked]>.devices .device-list{padding:6px;flex:1}
+  .workspace.work-layout[data-docked]>.devices .device-row{gap:4px;padding-right:8px}
+  .workspace.work-layout[data-docked]>.devices .glyph{width:32px}
+  .workspace.work-layout[data-docked]>.devices .glyph svg{width:18px;height:18px}
+  .workspace.work-layout[data-docked]>.devices .dev-label{display:flex}
+  .workspace.work-layout[data-docked]>.devices .device-row .dot{position:static;outline:none}
+  .workspace.work-layout[data-docked]>.devices .dev-label strong{font-size:12.5px}
+  .workspace.work-layout[data-docked]>.devices .dev-label small{font-size:11px}
+  .workspace.work-layout[data-docked]>.monitor .controller-readout{min-height:32px;gap:6px}
+  .workspace.work-layout[data-docked]>.monitor .mouse-icon{display:block;width:18px}
+  .workspace.work-layout[data-docked]>.monitor .input-switch{max-width:calc(100% - 38px);padding-inline:6px;gap:5px}
+  .workspace.work-layout[data-docked]>.monitor .mouse-position{display:flex;justify-content:center;margin:0;padding:0 4px 8px}
+  .workspace.work-layout[data-docked]>.monitor .open-map{display:flex;margin:4px auto 7px;align-self:center}
+  .workspace.work-layout[data-narrow]>.chart .panel-head{
+    position:relative;flex-wrap:wrap;align-content:center;height:60px;gap:2px;padding:0 13px
+  }
+  .workspace.work-layout[data-narrow]>.chart .panel-head h2{width:100%;height:23px;font-size:12.5px}
+  .workspace.work-layout[data-narrow]>.chart .legend{gap:10px}
+  .workspace.work-layout[data-narrow]>.chart .legend button{font-size:11px;gap:4px}
+  .workspace.work-layout[data-narrow]>.chart .legend button i{width:10px}
+  .workspace.work-layout[data-narrow]>.chart .options-end{gap:4px}
+  .workspace.work-layout[data-narrow]>.scene:not(.full) .scene-head .tools{gap:1px;padding:4px}
+  .workspace.work-layout[data-narrow]>.scene:not(.full) .scene-head .tools .ib{width:27px;height:28px}
+  .workspace.work-layout[data-narrow]>.scene:not(.full) .drive-button span{display:none}
+  .workspace.work-layout[data-narrow]>.scene:not(.full) .axes{right:3px;scale:.82}
+  .workspace.work-layout[data-narrow]>.scene:not(.full) .coords{left:10px;gap:10px}
+  .workspace.work-layout[data-narrow]:not([data-docked])>.monitor .mouse-icon,
+  .workspace.work-layout[data-narrow]:not([data-docked])>.monitor .open-map,
+  .workspace.work-layout[data-narrow]:not([data-docked])>.monitor .panel-head{display:none}
+  .workspace.work-layout[data-narrow]:not([data-docked])>.monitor .input-switch{max-width:135px}
+  .workspace.work-layout:not([data-layout="daily"])>.joints .joint-stack{
+    grid-template-rows:repeat(6,minmax(50px,1fr));overflow-y:auto;scrollbar-width:thin;
+  }
+}
+
+/* 原生对话框靠窗口侧边停放，左边的工作台随草稿同步排布。 */
+.mac-sheet.layout-editor{
+  width:min(438px,calc(100vw - 24px));margin:auto 14px auto auto;
+  background:var(--panel);background:linear-gradient(145deg,color-mix(in srgb,var(--panel) 96%,transparent),var(--panel));
+}
+.mac-sheet.layout-editor::backdrop{background:#1414251f;backdrop-filter:none;-webkit-backdrop-filter:none}
+.layout-editor .sheet-head small{display:block;margin-top:3px}
+.layout-editor .sheet-head h2 svg{color:var(--accent)}
+.layout-editor .sheet-scroll{padding-block:14px;scrollbar-width:thin}
+.layout-editor .sheet-scroll section+section{margin-top:15px;padding-top:14px;border-top:1px solid var(--edge-soft)}
+.layout-editor .sheet-scroll h3{display:flex;align-items:center;justify-content:space-between;font-size:13px;font-weight:610;letter-spacing:-.1px;margin-bottom:9px}
+.layout-editor .sheet-scroll h3 small{font-size:11.5px;color:var(--soft);font-weight:480}
+.layout-editor .sheet-scroll p{margin-top:8px}
+.layout-presets{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:5px}
+.layout-presets button{display:flex;flex-direction:column;gap:8px;padding:8px 3px 7px;border-radius:13px;min-width:0;color:var(--medium);font-size:11.5px}
+.layout-presets button:hover,.layout-panels button:hover,.layout-choices button:hover{background:var(--hover)}
+.layout-presets button[aria-pressed="true"]{background:var(--active);color:var(--accent);font-weight:600;box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--accent) 33%,transparent)}
+.layout-mini{
+  box-sizing:border-box;width:min(100%,54px);aspect-ratio:1.5;padding:3px;display:grid;gap:2px;
+  border-radius:7px;background:var(--field);border:1px solid var(--line);
+  grid-template-columns:1fr 27%;grid-template-rows:1fr 27%;
+}
+.layout-mini i{border-radius:2px;background:color-mix(in srgb,currentColor 24%,transparent)}
+.layout-mini i:first-child{background:color-mix(in srgb,currentColor 55%,transparent)}
+.layout-mini i:last-child,.layout-mini.model i:nth-child(n+3),.layout-mini.demo i:nth-child(n+2),
+.layout-mini.analysis i:nth-child(n+4){display:none}
+.layout-mini.model,.layout-mini.demo{grid-template-rows:1fr}
+.layout-mini.demo{grid-template-columns:1fr}
+.layout-mini.analysis i:first-child{grid-row:1/3}
+.layout-mini.input{grid-template-columns:19% 1fr 22%}
+.layout-mini.input i:first-child{grid-column:2;grid-row:1}
+.layout-mini.input i:nth-child(2){grid-column:1;grid-row:1/3}
+.layout-mini.input i:last-child{display:block}
+.layout-panels{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:5px}
+.layout-panels button{justify-content:flex-start;gap:8px;min-width:0;border-radius:11px;background:var(--subtle);padding:9px 11px;font-size:12px;color:var(--medium)}
+.layout-panels button[aria-checked="true"]{color:var(--text)}
+.layout-panels button[aria-checked="true"]>svg{color:var(--accent)}
+.layout-panels button span{display:flex;align-items:center;flex:none;margin-left:auto;border-radius:9px;width:27px;height:16px;padding:2px;background:var(--line-strong)}
+.layout-panels button span::before{content:"";width:12px;height:12px;flex:none;border-radius:50%;background:white;box-shadow:0 1px 2px #0c123825}
+.layout-panels button span svg{order:-1;color:var(--on-accent);stroke-width:2.7}
+.layout-panels button[aria-checked="true"] span{background:var(--accent)}
+.layout-positions{display:grid;gap:8px;font-size:12px}
+.layout-choices{display:flex;align-items:center;justify-content:space-between;gap:6px}
+.layout-choices>div{display:grid;grid-template-columns:repeat(2,1fr);min-width:146px;background:var(--subtle);padding:3px;border-radius:11px}
+.layout-choices button{padding:4px 7px;font-size:12px;color:var(--medium);border-radius:8px}
+.layout-choices button[aria-pressed="true"]{background:var(--frost);color:var(--text);font-weight:560;box-shadow:0 1px 3px #161a2c20,inset 0 0 0 1px var(--rim)}
+.layout-slider{display:grid;grid-template-columns:68px minmax(0,1fr) 49px auto;gap:10px;align-items:center;font-size:12px;min-height:29px}
+.layout-slider output{font-size:11.5px;color:var(--medium);font-variant-numeric:tabular-nums;text-align:right}
+.layout-slider input{width:100%;margin:0;accent-color:var(--accent);cursor:ew-resize}
+.layout-editor .sheet-tools button{gap:5px}
+.layout-editor .layout-revert{display:flex;gap:12px;align-items:center}
+@media(max-width:395px){
+ .layout-editor .layout-revert{gap:4px}
+ .layout-editor .layout-revert button:last-child:not(:first-child){width:24px}
+ .layout-editor .layout-revert span{display:none}
+}
+@media(max-width:480px){
+  .mac-sheet.layout-editor{margin:auto}
+  .layout-presets,.layout-panels{gap:3px}
+  .layout-presets button{gap:5px;font-size:11px}
+  .layout-panels button{padding:9px 7px;gap:5px}
+  .layout-choices>div{min-width:128px}
+  .layout-editor .sheet-tools{padding-inline:12px;gap:5px}
+}
+@media(max-width:360px){
+  .layout-presets button{font-size:10.5px;padding-inline:1px}
+  .layout-choices>div{min-width:112px}
+  .layout-panels button{font-size:11.5px}
+}
+@media(prefers-reduced-motion:reduce){.work-layout>.layout-grip::after,.work-layout>.layout-grip::before{transition:none}}
+.application.reduce .work-layout>.layout-grip::before,.application.reduce .work-layout>.layout-grip::after{transition:none}

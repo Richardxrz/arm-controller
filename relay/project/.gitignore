@@ -8,3 +8,4 @@ __pycache__/
 .DS_Store
 relay-qa.json
 relay-qa.png
+app/dist-web/

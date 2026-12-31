@@ -19,6 +19,7 @@ function sameRoute(a:Route,b:Route){
 }
 function sameClip(a:Recording,b:Recording){
   if(a.name!==b.name||a.date!==b.date||a.frames.length!==b.frames.length)return false
+  if(!equal(a.trace,b.trace))return false
   if(a.frames===b.frames)return true
   for(let i=0;i<a.frames.length;i++){
     const u=a.frames[i],v=b.frames[i]

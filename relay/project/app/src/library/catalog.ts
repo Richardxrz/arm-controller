@@ -6,9 +6,11 @@ import {toolPlacement,attachment,type Attachment} from '../tool.ts'
 import {joints,rad} from '../signal.ts'
 import {readURDF} from './urdf.ts'
 import {readSTEP} from './step.ts'
+import type {StepProgress} from './stepCache.ts'
+import type {Entry} from './storage.ts'
+export {listEntries,storeEntry,removeEntry,cachedLocally,refreshPreview,type Entry} from './storage.ts'
 import type {LibraryModel} from './types.ts'
 
-export type Entry={id:string;name:string;format:LibraryModel['format'];files:File[]}
 export function componentModel():LibraryModel{
   const root=new T.Group()
   const mesh=loadMesh(false)
@@ -39,7 +41,7 @@ async function readSTL(file:File):Promise<LibraryModel>{
   root.add(new T.Mesh(g,new T.MeshStandardMaterial({color:0xcab6bf,metalness:.5,roughness:.35,side:T.DoubleSide})))
   return {name:file.name,root,format:'STL',parts:1,joints:[],warnings:['STL 不含单位，按毫米预览。']}
 }
-export async function parseEntry(files:File[],signal?:AbortSignal){
+export async function parseEntry(files:File[],signal?:AbortSignal,progress?:StepProgress,alternates?:File[]){
   signal?.throwIfAborted()
   if(files.length>160||files.reduce((n,f)=>n+f.size,0)>48*1024*1024)throw Error('一次最多选择 160 个文件，总大小不超过 48 MB')
   const urdf=files.filter(f=>/\.urdf$/i.test(f.name))
@@ -50,41 +52,11 @@ export async function parseEntry(files:File[],signal?:AbortSignal){
   if(urdf.length&&files.length!==assets.length+1)throw Error('请选择一个 URDF 及其配套的 STL 文件')
   let parsed:LibraryModel
   if(urdf.length)parsed=await readURDF(main,assets)
-  else if(/\.(step|stp)$/i.test(main.name))parsed=await readSTEP(main,signal)
+  else if(/\.(step|stp)$/i.test(main.name))parsed=await readSTEP(main,signal,progress,alternates)
   else if(assets.length)parsed=await readSTL(main)
   else throw Error('请选择 URDF、STEP、STP 或 STL 文件')
   signal?.throwIfAborted()
   const id=Array.from(crypto.getRandomValues(new Uint32Array(4))).join('-')
   const entry:Entry={id,name:main.name,format:parsed.format,files}
   return {entry,model:parsed}
-}
-
-type Stored=Omit<Entry,'files'>&{files:{name:string;content:ArrayBuffer}[]}
-function query<T>(mode:IDBTransactionMode,action:(s:IDBObjectStore)=>IDBRequest<T>):Promise<T>{
-  return new Promise((resolve,reject)=>{
-    const req=indexedDB.open('relay-models',1)
-    req.onupgradeneeded=()=>req.result.createObjectStore('assets',{keyPath:'id'})
-    req.onerror=()=>reject(req.error)
-    req.onblocked=()=>reject(Error('本机模型库被占用'))
-    req.onsuccess=()=>{
-      const db=req.result
-      try{
-        const tx=db.transaction('assets',mode)
-        const io=action(tx.objectStore('assets'))
-        tx.oncomplete=()=>resolve(io.result)
-        tx.onabort=()=>reject(tx.error)
-      }catch(e){reject(e)}finally{db.close()}
-    }
-  })
-}
-export async function listEntries():Promise<Entry[]>{
-  const items:Stored[]=await query('readonly',s=>s.getAll())
-  return items.map(entry=>({...entry,files:entry.files.map(f=>new File([f.content],f.name))}))
-}
-export async function storeEntry(entry:Entry):Promise<void>{
-  const files=await Promise.all(entry.files.map(async f=>({name:f.name,content:await f.arrayBuffer()})))
-  await query('readwrite',s=>s.put({...entry,files}))
-}
-export async function removeEntry(id:string):Promise<void>{
-  await query('readwrite',s=>s.delete(id))
 }

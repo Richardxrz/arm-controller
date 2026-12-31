@@ -107,7 +107,7 @@ def archive(dest: Path, prefix: str, files: dict):
                     raise RuntimeError('归档内容变化 ' + name)
 
 
-def setup(dest: Path, files: dict, compiler: Path):
+def setup(dest: Path, files: dict, compiler: Path, *, trial: bool = False):
     def nspath(name):
         return str(name).replace('/', '\\').replace('$', '$$')
 
@@ -129,6 +129,7 @@ def setup(dest: Path, files: dict, compiler: Path):
         for name, lines in [('install', install), ('uninstall', remove)]:
             (Path(folder) / (name + '.nsh')).write_text('\n'.join(lines) + '\n', encoding='utf-8-sig')
         subprocess.run([str(compiler), '/INPUTCHARSET', 'UTF8', '/V2', '/DVERSION=' + VERSION,
+                        *(['/DRELAY_TRIAL'] if trial else []),
                         '/DBUNDLE=' + folder, '/DOUTPUT=' + str(dest), '/DSIZE_KIB=' + str(size),
                         str(HERE / 'setup.nsi')], cwd=HERE, check=True)
     if not dest.is_file() or dest.stat().st_size < 1_000_000:
@@ -140,7 +141,10 @@ def main():
     parser.add_argument('output', type=Path, help='在仓库外生成发布文件')
     parser.add_argument('--portable', type=Path, help='已部署的 Windows x64 应用目录')
     parser.add_argument('--makensis', type=Path, help='NSIS 的 Bin/makensis.exe')
+    parser.add_argument('--trial', action='store_true',help='生成与正式版独立的 0.22 系列试用安装包')
     args = parser.parse_args()
+    if args.trial and (not args.makensis or not VERSION.startswith('0.22.')):
+        parser.error('--trial 适用于 0.22 系列，须指定 --makensis 和 --portable')
     if args.makensis and not args.portable:
         parser.error('创建安装包时需要 --portable')
     dest = args.output.resolve()
@@ -159,7 +163,8 @@ def main():
     if win:
         archive(path('Relay-Windows-x64.zip'), 'Relay-Windows-' + VERSION, win)
         if args.makensis:
-            setup(path('Relay-Setup-x64.exe'), win, args.makensis.resolve())
+            filename = 'Relay-' + VERSION + '-Preview-Setup-x64.exe' if args.trial else 'Relay-Setup-x64.exe'
+            setup(path(filename), win, args.makensis.resolve(), trial=args.trial)
     (dest / 'SHA256SUMS.txt').write_bytes(manifest(result))
     for name, file in result.items():
         print(name, file.stat().st_size, sha(file), flush=True)

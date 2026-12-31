@@ -1,9 +1,11 @@
+import {version} from './version.ts'
 import {useEffect,useLayoutEffect,useRef,useState} from 'react'
 import {motion} from 'motion/react'
 import {Activity,ArrowRight,Check,Clock3,Database,Download,FileDigit,Focus,HardDrive,History,Monitor,MousePointer2,Network,Plus,RotateCcw,Settings2,Trash2,Upload,X} from 'lucide-react'
-import {bus,useLive,useStateBus} from './engine.ts'
+import {bus,useLive,useStateBus,useStatusBus} from './engine.ts'
 import {defaults,fmt,joints,mapped,palette,type Route} from './signal.ts'
 import {useReplay} from './replay/useReplay.ts'
+import {ClipDetails} from './replay/ClipDetails.tsx'
 import {ReplayTransport} from './replay/Transport.tsx'
 import {DeviceList,JointMonitor} from './Workbench.tsx'
 import {Glyph,IconBtn,PanelTitle,Picker,Switch,tint} from './ui.tsx'
@@ -40,7 +42,7 @@ export function Devices({id,select,add,map,inputs}:DeviceProps){
           <span className="muted-text">{d.active?'已启用':'已停用'}</span><Switch label={'启用 '+d.name} checked={d.active} change={()=>toggleDevice(d.id)}/>
         </div>
       </article>
-      <DeviceDiagnostics key={d.id} device={d} map={map}/>
+      <DeviceDiagnostics key={d.id} device={d} map={map} inputs={inputs}/>
     </section>
   </main>
 }
@@ -89,7 +91,7 @@ export function Mapping({done}:{done:()=>void}){
 
 function ClipHint(){
   const {record,elapsed}=useLive(!!bus.record)
-  return <p className="clip-note">{record?'录制中 '+fmt(elapsed)+' · 停止后可回放':'可在「项目与存档」导出完整片段。CSV 仅包含时间和关节角度。'}</p>
+  return <p className="clip-note">{record?'录制中 '+fmt(elapsed)+' · 停止后可回放':'完整片段保留中断点。CSV 仅含时间和角度。'}</p>
 }
 
 export function Playback(){
@@ -100,7 +102,8 @@ export function Playback(){
   const [focus,select]=useState(-1)
   const [ask,confirm]=useState(false)
   const clip=captures.find(c=>c.id===id)||captures[captures.length-1]
-  const timeline=useReplay(clip.frames,!!look.active)
+  const [inspected,inspect]=useState<number|null>(null)
+  const timeline=useReplay(clip.frames,!!look.active||inspected===clip.id)
   const [loads,showLoad]=useState(false)
   const {index,seek}=timeline
   const v=clip.frames[index].v
@@ -124,8 +127,9 @@ export function Playback(){
       </div>)}
       </div>
       <ClipHint/>
-      <input hidden ref={file} type="file" accept=".csv,text/csv" aria-label="选择录制文件" onChange={e=>{const f=e.target.files?.[0];if(f)void bus.importClip(f);e.target.value=''}}/>
-      <button className="secondary load" onClick={()=>file.current?.click()}><Upload size={15}/>导入 CSV</button>
+      <button className="trace-launch" aria-label="完整片段" onClick={()=>{timeline.pause();inspect(clip.id)}}><History size={14}/>完整片段<ArrowRight size={13}/></button>
+      <input hidden ref={file} type="file" accept=".relayclip,.csv,text/csv" aria-label="选择录制文件" onChange={e=>{const f=e.target.files?.[0];if(f)void bus.importClip(f);e.target.value=''}}/>
+      <button className="secondary load" title="导入 .relayclip 或七列 CSV" onClick={()=>file.current?.click()}><Upload size={15}/>导入 CSV / 片段</button>
       <button className="secondary" onClick={()=>bus.export(clip.frames)}><Download size={15}/>导出 CSV</button>
       {clip.id!==0&&<button className="remove" onClick={()=>{
         if(!ask){confirm(true);return}
@@ -135,6 +139,7 @@ export function Playback(){
     </article>
     <Viewer loads={loads} angles={v} selected={focus} pick={select}/>
     <JointMonitor loads={loads} showLoad={showLoad} clip={clip.frames} index={index} seek={timeline.seekTo} angles={v} focus={focus} pin={focus} select={select}/>
+    {inspected===clip.id&&<ClipDetails clip={clip} index={index} jump={timeline.jump} close={()=>inspect(null)}/>}
     <ReplayTransport r={timeline} name={clip.name} focus={focus} select={select}/>
     <Chart loads={loads} clip={clip.frames} time={seek} focus={focus} inspect={select}/>
     {look.active&&<QuickLook {...look.controls} name={look.active.name} info={look.active.frames.length.toLocaleString('zh-CN')+' 帧'}>
@@ -144,7 +149,7 @@ export function Playback(){
 }
 
 function ReceptionInfo(){
-  const {backend,rate,reception}=useStateBus()
+  const {backend,rate,reception}=useStatusBus()
   const {samples,batch,missing,repeat,invalid,badBatch,broken,p95,times}=reception.snapshot()
   const ymax=Math.max(60,Math.ceil(Math.max(...times,0)/20)*20)
   const graph=times.map((v,i)=>((240-times.length+i)*360/239).toFixed(1)+','+(67-64*v/ymax).toFixed(1)).join(' ')
@@ -174,6 +179,7 @@ export function Dialog({mode,close:requestClose,added}:{mode:Exclude<DialogId,nu
   const {prefs,setting,devices,backend}=useStateBus()
   const number=devices.filter(d=>d.type==='node').length+1
   const [name,set]=useState('虚拟节点 '+number)
+  const invalidName=/[\u0000-\u001f\u007f\u202a-\u202e\u2066-\u2069]/.test(name)
   const same=devices.some(d=>d.name===name.trim())
   const ref=useRef<HTMLDialogElement>(null)
   const close=()=>{ref.current?.close();requestClose()}
@@ -195,15 +201,16 @@ export function Dialog({mode,close:requestClose,added}:{mode:Exclude<DialogId,nu
     onClick={e=>{if(e.target===ref.current)close()}} initial={bus.reduced?false:{opacity:0,scale:.99}} animate={{opacity:1,scale:1}} exit={{opacity:0}} transition={{duration:bus.reduced?0:.14}}>
     <div className="modal-in">
       <header><h2 id="dialog-title">{mode==='add'?<><Plus size={18}/>添加虚拟设备</>:mode==='health'?<><Activity size={18}/>采样诊断</>:mode==='mode'?<><Focus size={18}/>模拟环境</>:<><Settings2 size={18}/>工作台设置</>}</h2><IconBtn label="关闭" icon={X} onClick={close}/></header>
-      {mode==='add'?<form onSubmit={e=>{e.preventDefault();if(!name.trim()||same||number>12)return;const id=bus.add(name.trim());added(id);close()}}>
+      {mode==='add'?<form onSubmit={e=>{e.preventDefault();if(!name.trim()||invalidName||same||number>12)return;const id=bus.add(name.trim());added(id);close()}}>
         <div className="device-box"><Glyph type="node"/><div><strong>双通道模拟节点</strong><p>两路连续信号，可分别映射到关节。</p></div></div>
         <label>设备名称<input maxLength={16} value={name} onChange={e=>set(e.target.value)} required autoFocus onFocus={e=>e.target.select()}/></label>
+        {invalidName&&<p className="field-error">请移除名称中的控制字符或方向标记。</p>}
         {same&&<p className="field-error">已存在同名设备</p>}
         {number>12&&<p className="field-error">已达 12 个节点，请先移除一个节点。</p>}
-        <div className="actions"><button type="button" className="secondary" onClick={close}>取消</button><button type="submit" className="primary" disabled={!name.trim()||same||number>12}>添加设备</button></div>
+        <div className="actions"><button type="button" className="secondary" onClick={close}>取消</button><button type="submit" className="primary" disabled={!name.trim()||invalidName||same||number>12}>添加设备</button></div>
       </form>:mode==='health'?<ReceptionInfo/>:mode==='prefs'?<>
         {items.map(([key,label,note])=><div className="setting-row" key={key}><div><strong>{label}</strong><p>{note}</p></div><Switch label={label} checked={prefs[key]} change={()=>setting(key)}/></div>)}
-        <p className="caption">Relay 0.21.0 · {backend}</p>
+        <p className="caption">Relay {version} · {backend}</p>
       </>:<>
         <p className="intro">这是一份离线交互原型，所有机械臂动作仅显示在屏幕内。</p>
         {[

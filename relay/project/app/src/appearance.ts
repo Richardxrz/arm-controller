@@ -93,7 +93,7 @@ const washColors:Record<Sky,[string,string,string,string,string]>={
   aurora:  ['#e1dfed','#b9a6e5','#92c8d6','#f4dfed','#9c9bbc'],
   graphite:['#dfe2e5','#a4b1bd','#b7bec7','#f6efe4','#a6aeb4']
 }
-export function studio(wall:Sky,amount=70){
+export function washLayers(wall:Sky,amount=70){
   const intensity=Math.min(1,Math.max(0,amount/100))
   const [base,main,cool,warm,rim]=washColors[wall]
   const gray='#dfe2e5'
@@ -102,16 +102,23 @@ export function studio(wall:Sky,amount=70){
   const left=hue(main),right=hue(cool),glow=hue(warm),shade=mix('#bcc2ca',rim,intensity)
   // 在浅色透明连杆背后用中性的柔光遮一小部分高亮区域。
   const shadeBehind=!intensity?gray:wall==='glacier'?'#718696':wall==='sakura'?'#8996a9':'#838c94'
-  return [
-    'radial-gradient(ellipse 38% 33% at 40% 28%,'+alpha(shadeBehind,intensity*(wall==='glacier'?.42:.19))+',transparent 98%)',
-    'radial-gradient(ellipse 48% 35% at 41% 65%,'+alpha(mix(center,'#ffffff',.35),.68)+',transparent 97%)',
-    'radial-gradient(ellipse 47% 63% at 17% -10%,'+mix(glow,'#ffffff',.25)+' 2%,transparent 98%)',
-    'radial-gradient(ellipse 43% 62% at 80% 3%,'+alpha(mix(right,'#fffaff',.21),.87)+',transparent 96%)',
-    'radial-gradient(ellipse 48% 60% at 94% 51%,'+alpha(left,.83)+',transparent 96%)',
-    'radial-gradient(ellipse 48% 53% at -7% 33%,'+left+' 6%,transparent 97%)',
-    'radial-gradient(ellipse 41% 59% at 11% 95%,'+right+',transparent 96%)',
-    'radial-gradient(ellipse 44% 67% at 59% 99%,'+alpha(glow,.88)+',transparent 100%)',
-    'linear-gradient(161deg,'+mix(center,'#ffffff',.24)+','+center+' 43%,'+mix(center,shade,.57)+' 86%,'+shade+')'
+  const lights:[number,number,number,number,string,number,number][]=[
+    [38,33,40,28,alpha(shadeBehind,intensity*(wall==='glacier'?.42:.19)),0,98],
+    [48,35,41,65,alpha(mix(center,'#ffffff',.35),.68),0,97],
+    [47,63,17,-10,mix(glow,'#ffffff',.25),2,98],
+    [43,62,80,3,alpha(mix(right,'#fffaff',.21),.87),0,96],
+    [48,60,94,51,alpha(left,.83),0,96],
+    [48,53,-7,33,left,6,97],
+    [41,59,11,95,right,0,96],
+    [44,67,59,99,alpha(glow,.88),0,100],
+  ]
+  return {lights,base:[mix(center,'#ffffff',.24),center,mix(center,shade,.57),shade]}
+}
+export function studio(wall:Sky,amount=70){
+  const {lights,base}=washLayers(wall,amount)
+  return [...lights.map(([rx,ry,x,y,color,from,to])=>
+    'radial-gradient(ellipse '+rx+'% '+ry+'% at '+x+'% '+y+'%,'+color+(from?' '+from+'%':'')+',transparent '+to+'%)'),
+    'linear-gradient(161deg,'+base[0]+','+base[1]+' 43%,'+base[2]+' 86%,'+base[3]+')'
   ].join(',')
 }
 export const hasArt=(look:Look,dark:boolean)=>look.sky&&(dark||look.art===true)

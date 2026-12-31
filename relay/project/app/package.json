@@ -1,6 +1,6 @@
 {
   "name": "relay-workbench",
-  "version": "0.21.0",
+  "version": "0.22.0",
   "private": true,
   "type": "module",
   "scripts": {
@@ -8,6 +8,7 @@
     "prebuild": "node cad.mjs",
     "dev": "vite --host 127.0.0.1",
     "build": "tsc --noEmit && vite build",
+    "build:web": "vite build --config vite.web.ts --mode web",
     "check": "tsc --noEmit",
     "assembly": "tsc --noEmit -p tsconfig.assembly.json && vite build --config vite.assembly.ts",
     "test": "node --experimental-strip-types --test tests/*.test.ts"

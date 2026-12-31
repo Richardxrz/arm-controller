@@ -1,11 +1,15 @@
-# Relay 0.21.0 · 机械臂工作台
+# Relay 0.22.0 · 机械臂工作台
+
+[工作台交接示例](Relay.html#handoff) · [只读来源](Relay.html#devices) · [节点映射](Relay.html#mapping) · [布局](Relay.html#layout)
+
+在「完整片段」核对第 61 帧的中断。导出 .relay 交换工程，.relayclip 交换单段，团队旧版请用兼容导出。外部模型与原始日志另存。
 
 [打开工作台](Relay.html)　[图文指南](先读我.html)　[完整操作说明](使用说明.html)
 
 ## 打开程序
 
 - Windows 免安装版请先完整解压，运行 Windows 文件夹中的 Relay.exe。保留整个文件夹。建议用新目录体验，以便保留之前的版本。
-- Windows 安装版适用于当前用户，会沿用原来的安装信息。预览版建议优先使用免安装包。
+- Windows 0.22 试用安装包使用独立目录和卸载项。安装前先导出已有工程，试用包未签名。
 - Mac 版请完整解压，用 Safari 或 Chrome 打开 Relay.html。请保留同目录中的 Relay-CAD.js。如需在本机编译 Qt 程序，请查看[Mac 构建步骤](Mac%20构建.html)。当前包未包含签名的 .app。
 - 单文件版直接双击 Relay-Offline.html。计算和模型预览都在本机运行。
 

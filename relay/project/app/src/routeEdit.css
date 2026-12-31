@@ -1,0 +1,176 @@
+/* Shared draft controls */
+.mapping .route-history,.route-files .route-file-pick,.route-file-rows>div,.patch-tools,.patch-modes,.patch-row,
+.patch-row>span,.patch-reverse,.patch-joints{display:flex;align-items:center}
+.mapping .route-history{background:var(--subtle);border-radius:18px;gap:2px;padding:2px;flex:none}
+.mapping .route-history button{border-radius:50%;width:29px;height:29px;color:var(--medium)}
+.mapping .route-history button:enabled:hover,.patch-tools .patch-arrange:hover,.patch-joints button:hover{background:var(--panel);color:var(--accent)}
+.mapping .route-history button:disabled,.patch-properties button:disabled{opacity:.42;cursor:default}
+.mapping.detail .profiles{column-gap:clamp(7px,1.1vw,14px)}
+.mapping.detail .route-title>div{flex-wrap:wrap}
+.mapping .route-title,.mapping.detail .route-title>div{min-width:0}
+@media(min-width:741px) and (max-width:930px){
+ .mapping.detail .profiles{column-gap:7px}
+ .mapping.detail .profiles :is(.profile-tools,.profile-presets) button{font-size:11.6px;padding:0 7px;gap:4px}
+ .mapping.detail .profiles :is(.profile-tools,.profile-presets) button svg{display:none}
+ .mapping.detail .profiles .profile-state{gap:4px;font-size:11.5px}
+ .mapping.detail .profiles .profile-state strong{max-width:8vw}
+ .mapping.detail .route-title .route-tabs button{padding:0 7px;gap:3px}
+ .mapping.detail .page-title .actions button{padding-inline:8px}
+}
+@media(max-width:740px){
+ .mapping.detail .route-title>div{gap:7px}
+ .mapping.detail .profiles .profile-tools{flex-wrap:wrap}
+ .mapping.detail .route-tabs button{font-size:12px;padding-inline:8px}
+ .mapping.detail .route-history button{height:27px;width:27px}
+}
+@media(max-width:470px){
+ .mapping.detail .profiles .profile-tools{flex-basis:100%}
+ .mapping.detail .profiles .profile-tools button{flex:1}
+ .mapping.detail .route-title>div{align-items:start;flex-direction:column}
+}
+@media(max-width:365px){
+ .mapping.detail .route-tabs button{padding-inline:9px}
+ .mapping.detail .route-tabs button svg{display:none}
+}
+
+/* File exchange has its own review step, even when the local library is read-only. */
+.mapping-sheet.route-files .route-file-pick{
+ width:100%;text-align:left;gap:13px;justify-content:flex-start;
+ border-radius:15px;padding:13px 16px;color:var(--accent);background:var(--active);
+ border:1px dashed color-mix(in srgb,var(--accent) 46%,transparent)
+}
+.route-files .route-file-pick:hover,.route-files .route-file-pick[data-over=true]{
+ box-shadow:inset 0 0 0 2px var(--accent)
+}
+.route-file-pick>*{pointer-events:none}
+.route-file-pick svg{flex:none}
+.route-file-pick span{display:grid;min-width:0;gap:4px}
+.route-file-pick strong{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:13px}
+.route-file-pick small,.route-files .route-file-warning{font-size:12px;color:var(--medium)}
+.route-file-heading{display:block;color:var(--text);font-size:13px;font-weight:550;margin-block:15px 8px}
+.route-file-rows{padding:6px 13px;border-radius:14px;background:var(--subtle)}
+.route-file-rows>div{gap:9px;padding-block:7px;font-size:12px;color:var(--text)}
+.route-file-rows>div+div{border-top:1px solid var(--edge-soft)}
+.route-file-rows b,.route-file-rows svg{color:var(--tint);flex:none}
+.route-file-rows span{flex:1;min-width:0;overflow-wrap:anywhere}
+.route-file-rows small{font-size:11.5px;color:var(--medium);white-space:nowrap}
+.route-files .route-file-warning{color:var(--warn);line-height:1.5}
+.mapping-sheet.route-files p{margin-top:9px}
+.route-files .mac-primary{gap:5px}
+
+/* Node editor. Scale the SVG, labels and controls together so ports stay aligned
+   when the panel or page changes size. */
+.mapping.detail .map-panel.route-studio{
+ isolation:isolate;background:var(--sheet);border:1px solid var(--rim);border-radius:20px;
+ box-shadow:var(--silver);gap:0;overflow:auto;container-type:inline-size
+}
+.patch-tools,.patch-inspector{padding:10px 16px;flex:none}
+.patch-tools{gap:12px;border-bottom:1px solid var(--edge-soft);justify-content:space-between}
+.patch-tools>span{font-size:12px;line-height:1.45;color:var(--medium);flex:1;min-width:0}
+.patch-modes,.patch-joints{border-radius:18px;background:var(--subtle);gap:2px;padding:3px}
+.patch-tools button,.patch-joints button{height:27px;gap:5px;font-size:12px;color:var(--medium);border-radius:16px;padding:0 10px}
+.patch-modes button:hover{background:var(--hover)}
+.patch-modes button[aria-pressed=true],.patch-joints button[aria-pressed=true]{color:var(--text);background:var(--panel);box-shadow:var(--silver);font-weight:560}
+.patch-tools .patch-arrange{color:var(--accent)}
+.patch-scroll{
+ flex:1 1 0;position:relative;display:flex;overflow:auto;overscroll-behavior-x:contain;min-height:216px;
+ background:radial-gradient(color-mix(in srgb,var(--soft) 20%,transparent) .8px,transparent 1px) 0 0 / 16px 16px,var(--subtle);
+ scroll-padding-inline:18px
+}
+.patch-scroll:focus-visible{outline-offset:-3px}
+.patch-size{margin:auto;flex:none;position:relative;overflow:clip}
+.patch-stage{position:absolute;left:0;top:0;transform-origin:left top;user-select:none;-webkit-user-select:none}
+.patch-lines{position:absolute;left:0;top:0;pointer-events:none;overflow:hidden}
+.patch-lines path{fill:none;stroke:var(--tint);stroke-width:1.6;opacity:.58}
+.patch-lines rect{fill:var(--sheet);stroke:var(--edge-soft)}
+.patch-lines text{font:530 12px var(--ui);fill:var(--medium);font-variant-numeric:tabular-nums}
+.patch-lines [data-focus=true] path,.patch-lines [data-live=true] path{stroke-width:2.6;opacity:1}
+.patch-lines [data-focus=true] text,.patch-lines [data-live=true] text{fill:var(--tint)}
+.patch-lines [data-state=missing] path{stroke:var(--red)}
+.patch-lines [data-state=shared] path{stroke:var(--warn)}
+.patch-lines [data-state=off] path{stroke:var(--soft)}
+.patch-lines :is([data-state=off],[data-state=missing]) path{stroke-dasharray:5 5}
+.patch-lines :is([data-live=true],[data-flow=true]) path{stroke-dasharray:8 4}
+.patch-lines path.patch-wire-preview{stroke:var(--accent);stroke-width:3;opacity:1;stroke-dasharray:5 5}
+@media(prefers-reduced-motion:no-preference){
+ .application:not(.reduce) .patch-lines :is([data-live=true],[data-flow=true]) path{animation:patch-flow .7s linear infinite}
+}
+@keyframes patch-flow{to{stroke-dashoffset:-24}}
+.patch-node{position:absolute;--pin:var(--tint);border-radius:14px}
+.patch-card{
+ width:100%;height:100%;border:1px solid var(--line);background:var(--panel);border-radius:inherit;
+ box-shadow:var(--silver);gap:4px;padding:0 12px 0 7px;justify-content:flex-start;text-align:left;
+ touch-action:none;cursor:grab;color:var(--text)
+}
+.patch-node[data-kind=math] .patch-card{padding-left:12px;padding-right:14px}
+.patch-node[data-kind=joint] .patch-card{padding-right:8px;padding-left:10px}
+.patch-card>svg{flex:none;color:var(--soft);opacity:.66}
+.patch-card>span{flex:1;display:grid;min-width:0;gap:3px}
+.patch-card strong,.patch-card small{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;line-height:1.22}
+.patch-card strong{font-size:12.5px;font-weight:575}
+.patch-card small{font-size:11.5px;color:var(--medium)}
+.patch-card em,.patch-card output{font-size:12px;color:var(--pin);font-variant-numeric:tabular-nums;font-style:normal;font-weight:560;white-space:nowrap}
+.patch-card em{background:var(--subtle);border-radius:12px;padding:3px 7px}
+.patch-node:is([data-state=shared],[data-state=manual]){--pin:var(--warn)}
+.patch-node[data-state=missing]{--pin:var(--red)}
+.patch-node[data-state=off]{--pin:var(--soft)}
+.patch-node:is([data-state=missing],[data-state=off]) .patch-card{border-style:dashed;border-color:var(--pin)}
+.patch-node:is([data-focus=true],[data-live=true],:hover) .patch-card{
+ border-color:color-mix(in srgb,var(--pin) 72%,transparent);
+ background:color-mix(in srgb,var(--pin) 6%,var(--panel))
+}
+.patch-node[data-live=true] .patch-card,.patch-node[data-target=true] .patch-card{
+ box-shadow:0 0 0 3px color-mix(in srgb,var(--pin) 18%,transparent),var(--silver)
+}
+.patch-node[data-moving=true]{z-index:3}
+.patch-node[data-moving=true] .patch-card{cursor:grabbing;box-shadow:var(--shadow-float)}
+.patch-node[data-ready=true] .patch-card{cursor:crosshair;border-color:var(--accent)}
+.patch-node[data-target=true] .patch-card{background:var(--active)}
+.patch-port,.patch-dot{
+ position:absolute;top:50%;transform:translateY(-50%);touch-action:none;color:var(--pin);border-radius:50%
+}
+.patch-port{width:26px;height:30px;cursor:crosshair}
+.patch-port.patch-out{right:-13px}
+.patch-port.patch-in{left:-13px}
+.patch-port span,.patch-dot{height:11px;width:11px;border-radius:50%;border:2px solid var(--panel);background:var(--pin);box-shadow:0 0 0 1px var(--pin)}
+.patch-dot{width:8px;height:8px;pointer-events:none}
+.patch-dot.patch-start{left:-4px}
+.patch-dot.patch-end{right:-4px}
+.patch-port:is(:hover,:focus-visible,[aria-pressed=true]) span,.patch-node[data-ready=true] .patch-in span{transform:scale(1.25);background:var(--accent);box-shadow:0 0 0 1px var(--accent)}
+.patch-port:disabled{cursor:default}
+.patch-inspector{display:grid;gap:8px;border-top:1px solid var(--edge-soft)}
+.patch-row{justify-content:space-between;gap:14px;min-width:0}
+.patch-row>span{gap:5px;min-width:0;color:var(--soft);font-size:12px}
+.patch-row .patch-issue{color:var(--warn)}
+.patch-issue svg{flex:none}
+.patch-issue span{overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+.patch-joints button{height:23px;font-size:12px;padding:0 9px;color:var(--medium)}
+.patch-joints button[aria-pressed=true],.patch-joints button:hover{color:var(--tint)}
+.patch-properties{display:grid;grid-template-columns:auto minmax(104px,1fr) minmax(124px,1.08fr) minmax(78px,.55fr) auto auto;align-items:center;gap:10px}
+.patch-properties strong{font-size:12.5px;font-weight:570;color:var(--tint)}
+.patch-properties .patch-missing{color:var(--red);font-size:12px}
+.patch-properties .picker select{width:100%;min-width:0}
+.patch-reverse{font-size:12px;gap:7px;color:var(--medium)}
+@media(max-width:740px){
+ .mapping.detail .map-panel.route-studio{overflow:visible;border-radius:16px;flex:none}
+ .route-studio .patch-scroll{flex:none;height:354px}
+}
+@container(max-width:670px){
+ .patch-tools,.patch-inspector{padding:9px 11px}
+ .patch-tools,.patch-row{flex-wrap:wrap;gap:7px}
+ .patch-tools>span{order:2;flex-basis:100%;font-size:11.5px}
+ .patch-row>span{font-size:11.5px}
+ .patch-properties{grid-template-columns:minmax(0,1fr) minmax(0,1.05fr) auto;gap:7px}
+ .patch-properties strong{grid-column:1/3}
+ .patch-properties>.ib{grid-row:1;grid-column:3}
+ .patch-properties>.picker:first-of-type{grid-column:1}
+ .patch-properties .source-line,.patch-properties .patch-missing{grid-column:2/4;min-width:0}
+ .patch-properties .patch-reverse{grid-column:2/4;justify-content:flex-end}
+}
+@container(max-width:355px){
+ .patch-joints{width:100%}
+ .patch-joints button{flex:1;padding-inline:4px}
+ .patch-tools button{font-size:11.5px;padding-inline:7px}
+ .patch-properties .picker select{font-size:11px;padding-left:6px}
+ .patch-issue span{white-space:normal;overflow-wrap:anywhere}
+}

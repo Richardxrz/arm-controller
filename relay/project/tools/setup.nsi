@@ -11,9 +11,17 @@ ShowUninstDetails nevershow
 !include "LogicLib.nsh"
 !include "x64.nsh"
 !include "FileFunc.nsh"
+!ifdef RELAY_TRIAL
+!define APP "Relay 机械臂工作台 0.22 试用版"
+!define APPKEY "Software\Microsoft\Windows\CurrentVersion\Uninstall\Relay.ArmWorkbench.Preview022"
+!define PRODUCT "{4D72B688-82AB-432A-8FA2-5B81AFE37991}"
+!define FOLDER "Relay Arm Preview 0.22"
+!else
+!define FOLDER "Relay Arm"
 !define APP "Relay 机械臂工作台"
 !define APPKEY "Software\Microsoft\Windows\CurrentVersion\Uninstall\Relay.ArmWorkbench"
 !define PRODUCT "{C64B45CB-934D-4E49-A4ED-C80CE70C25EA}"
+!endif
 !define ENTRY "${APP}.lnk"
 !define MUI_ICON "..\native\relay.ico"
 !define MUI_UNICON "..\native\relay.ico"
@@ -23,6 +31,9 @@ ShowUninstDetails nevershow
 !define MUI_FINISHPAGE_TITLE "Relay 已安装"
 !define MUI_FINISHPAGE_TEXT "今后可从开始菜单打开「${APP}」。安装目录中的「先读我.html」提供图文说明和示例。"
 !define MUI_FINISHPAGE_RUN
+!ifdef RELAY_TRIAL
+!define MUI_FINISHPAGE_RUN_NOTCHECKED
+!endif
 !define MUI_FINISHPAGE_RUN_TEXT "立即打开 Relay"
 !define MUI_FINISHPAGE_RUN_FUNCTION LaunchRelay
 !define MUI_FINISHPAGE_SHOWREADME
@@ -35,7 +46,7 @@ ShowUninstDetails nevershow
 
 Name "${APP} ${VERSION}"
 OutFile "${OUTPUT}"
-InstallDir "$LOCALAPPDATA\Programs\Relay Arm"
+InstallDir "$LOCALAPPDATA\Programs\${FOLDER}"
 BrandingText "Relay   ·   ${VERSION}"
 VIProductVersion "${VERSION}.0"
 VIAddVersionKey /LANG=2052 "CompanyName" "Relay Contributors"
@@ -67,6 +78,11 @@ Function .onInit
     SetErrorLevel 20
     Abort
   ${EndIf}
+!ifdef RELAY_TRIAL
+  ${If} ${FileExists} "D:\."
+    StrCpy $INSTDIR "D:\Programs\Relay-0.22-Preview"
+  ${EndIf}
+!endif
   ReadRegStr $Prior HKCU "${APPKEY}" "InstallLocation"
   ${If} $Prior != ""
     StrCpy $INSTDIR "$Prior"
@@ -118,7 +134,9 @@ Function CheckDirectory
   ${DoWhile} $1 != ""
     ${If} $1 != "."
     ${AndIf} $1 != ".."
+!ifndef RELAY_TRIAL
     ${AndIf} $1 != "RelayData"
+!endif
       StrCpy $Problem "这个文件夹中已有其他文件。请选择一个独立的空文件夹，以免覆盖数据。"
       ${ExitDo}
     ${EndIf}

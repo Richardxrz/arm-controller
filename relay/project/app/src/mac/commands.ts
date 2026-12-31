@@ -1,10 +1,11 @@
-import {Gamepad2,FileChartColumn,Activity,Box,ChevronLeft,Command,Settings2,Workflow,ChartNoAxesCombined,Layers,History,Palette,Search,SunMoon,PanelsTopLeft,Grid2X2,Cable,Rotate3D,Move3D,Hand,PanelTop,Upload,Sun,Monitor,MousePointer2,FolderOpen,type LucideIcon} from 'lucide-react'
+import {presetIds,layoutTitles} from '../layout.ts'
+import {Gauge,Gamepad2,FileChartColumn,Activity,Box,ChevronLeft,Command,Settings2,Workflow,ChartNoAxesCombined,Layers,History,Palette,Search,SunMoon,PanelsTopLeft,Grid2X2,Cable,Rotate3D,Move3D,Hand,PanelTop,Upload,Sun,Monitor,MousePointer2,FolderOpen,type LucideIcon} from 'lucide-react'
 import {collection,skies} from '../appearance.ts'
 import {joints} from '../signal.ts'
 
 export type RunCommand=(id:string)=>void
 export type Action={id:string;name:string;group:string;tags:string;icon:LucideIcon}
-export const toolKeys=['theme','spot','prefs','dark','grid','health','gesture','edit','project','inputs'] as const
+export const toolKeys=['theme','spot','prefs','dark','grid','health','performance','layout','gesture','edit','project','inputs'] as const
 export type Tool=typeof toolKeys[number]
 export const defaultBar:Tool[]=['spot','theme','dark','prefs']
 export const entry=(id:string,name:string,group:string,tags:string,icon:LucideIcon):Action=>({id,name,group,tags,icon})
@@ -16,7 +17,9 @@ export const tools:Record<Tool,Action>={
   prefs:entry('prefs','工作台设置','工具','设置 偏好 preferences settings',Settings2),
   dark:entry('dark','切换主题','外观','白天 黑夜 夜间 日间 浅色 深色 light dark',SunMoon),
   grid:entry('grid','地面网格','视图','参考线 grid',Grid2X2),
-  health:entry('health','采样诊断','工具','采样率 帧率 延迟 统计 性能 诊断 health fps hz',Activity),
+  layout:entry('layout','工作台布局','工作台','工作空间 面板 位置 尺寸 拖拽 布局 layout workspace',PanelsTopLeft),
+  health:entry('health','采样诊断','工具','采样率 延迟 统计 接收 诊断 health hz',Activity),
+  performance:entry('performance','画面性能','工具','帧率 卡顿 帧间隔 优化 渲染 流畅 自动 精细 画质 fps performance',Gauge),
   gesture:entry('gesture','手势设置','视图','触控板 鼠标 缩放 旋转 gestures trackpad',Hand),
   edit:entry('edit','自定义工具栏','工具','按钮 排序 隐藏 导航 拖动 toolbar bar',PanelTop)
 }
@@ -35,7 +38,7 @@ export function readTools(){
 export function actions(dark:boolean):Action[]{
   const group='打开页面'
   return [
-    tools.theme,tools.project,
+    tools.theme,tools.project,entry('evidence','参数来源','文件','可信度 实测 估算 参数依据 资料 待核对 evidence',FileChartColumn),
     entry('library','模型库',group,'CAD 预览 URDF STEP STL library models 模型库 mxk',Box),
     entry('mapping','输入映射',group,'键盘 鼠标 键位 配置 方案 按键 绑定 key mapping',Workflow),
     entry('playback','数据回放',group,'录制 记录 replay CSV playback 历史 曲线',History),
@@ -45,12 +48,15 @@ export function actions(dark:boolean):Action[]{
     tools.inputs,
     entry('controller','自定义控制器','设备中心','串口接收 串口诊断 STM32 ESP32 传感器 串行 自定义设备 串口日志 UART USB CDC Serial COM',Cable),
     entry('logs','数据日志','设备中心','多源 输入 信号 曲线 传感器 采样 时间戳 只读 CSV 诊断 STM32 ESP32 log',FileChartColumn),
-    tools.prefs,tools.health,tools.edit,
+    tools.prefs,tools.layout,tools.performance,tools.health,tools.edit,
+    ...presetIds.map(key=>entry('layout:'+key,layoutTitles[key]+'布局','工作台','布局 工作空间 '+key,PanelsTopLeft)),
+    entry('layout:reset','还原默认布局','工作台','恢复 面板 默认 重置',PanelsTopLeft),
     {...tools.dark,name:dark?'切换至浅色':'切换至深色'},
     entry('importModel','导入模型','模型库','打开 拖入 文件 STEP STL URDF import',Upload),
-    entry('importClip','导入 CSV','数据回放','导入历史动作 回放 import csv',FolderOpen),
+    entry('importClip','导入 CSV / 片段','数据回放','完整片段 录制 导入历史动作 回放 import csv relayclip',FolderOpen),
     entry('mode','查看模拟环境','工具','数据来源 环境 模拟',Monitor),
     ...joints.map((name,i)=>entry('j:'+i,'J'+i+'  '+name,'关节检查器','关节 检查器 定位 电机 轴 '+(i+1)+' joint',Move3D)),
+    ...['写实模式','工程模式','透视模式','线框模式'].map(view=>entry('view:'+view,view,'显示模式','材质 外壳 轮廓 网格 透明 model wireframe xray',Layers)),
     ...['斜视','正视','侧视','俯视','居中适配','重置视角','放大视图'].map((view,i)=>entry('view:'+view,view,'模型视图','镜头 摄像机 视角 视图 camera '+['iso','front','side','top','center','reset','full'][i],Rotate3D)),
     tools.gesture,tools.grid,
     entry('marks','关节标注','视图','标记 标注 label',Layers),

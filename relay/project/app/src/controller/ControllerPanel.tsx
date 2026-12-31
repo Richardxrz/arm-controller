@@ -4,7 +4,7 @@ import {isDesktop,nativePorts} from '../bridge.ts'
 import {describePortError,listNative,observePort,rates,webSerial,type BrowserPort,type PortChoice,type Source} from './ports.ts'
 import {demoTrace,parsePaste,WireTrace,wireExample} from './records.ts'
 import {TracePreview} from './TracePreview.tsx'
-import './controller.css'
+import {wireStops} from '../io/sourceData.ts'
 
 type Stage='overview'|'setup'|'paste'
 type Capture={job:AbortController;trace:WireTrace;stop:string;timer:number;timeout:number;lastGood:number}
@@ -83,7 +83,7 @@ export function ControllerPanel({cache,onLog}:Props){
       if(cap){
         clearInterval(cap.timer);clearTimeout(cap.timeout)
         cap.job.abort();cap.trace.finish()
-        if(cap.trace.size)cache.current=cap.trace
+        if(cap.trace.size){wireStops.set(cap.trace,'background');cache.current=cap.trace}
       }
     }
   },[cache])
@@ -159,6 +159,8 @@ export function ControllerPanel({cache,onLog}:Props){
       if(current.current===cap){
         current.current=null
         draft.finish();setPhase('idle');resetSelection();consent(false)
+        wireStops.set(draft,issue?'failed':/超时|未收到/.test(cap.stop)?'timeout':
+          /隐藏|前台/.test(cap.stop)?'background':'stopped')
         if(draft.size||(!cache.current&&draft.hasBytes)){
           keep(draft);setStage('overview')
         }else{

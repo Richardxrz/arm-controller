@@ -4,6 +4,7 @@ import {isLocal,pairOf} from './bindings.ts'
 import {bus} from './engine.ts'
 import {shortKey} from './inspector.ts'
 import {activeRoutes,pathFor,type RouteLane} from './RouteMap.ts'
+import {RouteCanvas} from './RouteCanvas.tsx'
 import {type RouteWorkspace} from './RouteWorkspace.tsx'
 import {joints,mapped,palette} from './signal.ts'
 import {Glyph,IconBtn,tint} from './ui.tsx'
@@ -56,6 +57,10 @@ function Detail({view,value,clear}:{view:RouteWorkspace;value:Selection;clear:()
   </footer>
 }
 export function RouteGraph({view}:{view:RouteWorkspace}){
+  return view.canvas?<RouteCanvas view={view}/>:<Overview view={view}/>
+}
+
+function Overview({view}:{view:RouteWorkspace}){
   const {map}=view
   const [selection,choose]=useState<Selection>(view.graph!==null&&view.graph>=0?view.graph:null)
   const [hover,over]=useState<Selection>(null)

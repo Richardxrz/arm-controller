@@ -3,9 +3,15 @@ import {validSaved} from './bindings.ts'
 import {initialDevices,durationLimit,Hz,type Device,type Route,type Frame} from './signal.ts'
 import {exportProfile,importProfile,type Settings} from './loadRig.ts'
 
-export type Recording={name:string;date:string;frames:Frame[]}
+import {defaultLayout,parseLayout,type WorkbenchLayout} from './layout.ts'
+import {parseEvidence,parseViewpoint,type EvidenceMap,type Viewpoint} from './workspaceState.ts'
+import {maxRevisions,revisionBudget,reasons,type Trace,type Revision} from './captureContext.ts'
+
+export type Recording={name:string;date:string;frames:Frame[];trace?:Trace}
+export type Workspace={layout:WorkbenchLayout;viewpoint:Viewpoint|null;evidence:EvidenceMap}
+export const freshWorkspace=():Workspace=>({layout:defaultLayout(),viewpoint:null,evidence:{}})
 export type Project={
-  created:string;look:Look;devices:Device[];routes:Route[];profile:Settings;clips:Recording[]
+  created:string;look:Look;devices:Device[];routes:Route[];profile:Settings;clips:Recording[];workspace?:Workspace
 }
 export const projectLimit=32*1024*1024
 export const maxClips=12
@@ -73,7 +79,7 @@ function checkedRow(row:unknown,last:number):asserts row is number[]{
 function count(n:number){
   check(n>=2&&n<=durationLimit*Hz+1,'录制长度应在 2 到 12001 帧之间')
 }
-function decodeClip(clip:unknown):Recording{
+function decodeClip(clip:unknown,complete:boolean):Recording{
   check(object(clip)&&Array.isArray(clip.frames),'录制片段无法读取')
   count(clip.frames.length)
   let last=-1
@@ -82,7 +88,10 @@ function decodeClip(clip:unknown):Recording{
     last=row[0]
     return {t:last,v:row.slice(1,7),...(row[7]?{cut:true}:{})}
   })
-  return {name:label(clip.name,48),date:label(clip.date,40),frames}
+  const base={name:label(clip.name,48),date:label(clip.date,40),frames}
+  if(clip.trace===undefined)return base
+  check(complete,'旧版项目不能带有未声明的录制信息')
+  return {...base,trace:readTrace(clip.trace,frames)}
 }
 function time(value:unknown){
   check(typeof value==='string'&&value.length===24&&Number.isFinite(Date.parse(value))&&new Date(value).toISOString()===value,'项目保存时间无效')
@@ -95,8 +104,9 @@ export function decodeProject(text:string):Project{
   limit(text)
   let data:unknown
   try{data=JSON.parse(text.replace(/^\uFEFF/,''))}catch{throw Error('文件不完整或不是 Relay 项目')}
-  check(object(data)&&data.format==='relay-project'&&data.version===1,'请选择兼容的 Relay 项目文件（.relay）')
-  check(Object.keys(data).length===fields.length&&fields.every(key=>Object.hasOwn(data,key)),'项目字段缺失或版本不匹配')
+  check(object(data)&&data.format==='relay-project'&&(data.version===1||data.version===2),'请选择兼容的 Relay 项目文件（.relay）')
+  const required=data.version===2?[...fields,'workspace']:fields
+  check(Object.keys(data).length===required.length&&required.every(key=>Object.hasOwn(data,key)),'项目字段缺失或版本不匹配')
   const created=time(data.created)
   const look=cleanLook(data.look)
   const devices=devicesOf(data.devices)
@@ -104,30 +114,109 @@ export function decodeProject(text:string):Project{
   check(object(data.profile)&&data.profile.model==='relay-arm2-load-v2','项目参数版本不兼容')
   const profile=importProfile(JSON.stringify(data.profile))
   check(Array.isArray(data.clips)&&data.clips.length<=maxClips,'项目最多包含 12 条录制')
-  return {created,look,devices,routes,profile,clips:data.clips.map(decodeClip)}
+  const clips=data.clips.map(clip=>decodeClip(clip,data.version===2))
+  return {created,look,devices,routes,profile,clips,...(data.version===2?{workspace:readWorkspace(data.workspace)}:{})}
 }
-export function encodeProject(project:Project):string{
+const encodeDevices=(devices:Device[])=>devices.map(d=>({id:d.id,active:d.active,...(d.type==='node'?{name:d.name}:{})}))
+const profileData=(settings:Settings)=>JSON.parse(exportProfile(settings))
+export function encodeProject(project:Project,legacy=false):string{
   const devices=devicesOf(project.devices)
+  const complete=!legacy&&(!!project.workspace||project.clips.some(c=>c.trace))
   const metadata={
-    format:'relay-project',version:1,created:time(project.created),look:cleanLook(project.look),
-    devices:devices.map(d=>({id:d.id,active:d.active,...(d.type==='node'?{name:d.name}:{})})),
-    routes:routesOf(project.routes,devices),profile:JSON.parse(exportProfile(project.profile))
+    format:'relay-project',version:complete?2:1,created:time(project.created),look:cleanLook(project.look),
+    devices:encodeDevices(devices),routes:routesOf(project.routes,devices),profile:profileData(project.profile),
+    ...(complete?{workspace:readWorkspace(project.workspace??freshWorkspace())}:{})
   }
   check(project.clips.length<=maxClips,'项目最多包含 12 条录制')
-  const clips=project.clips.map(clip=>{
-    count(clip.frames.length)
-    let last=-1
-    const frames=clip.frames.map(f=>{
-      const row=[f.t,...f.v,f.cut?1:0]
-      checkedRow(row,last);last=f.t
-      return row
-    })
-    return {name:label(clip.name,48),date:label(clip.date,40),frames}
-  })
+  const clips=project.clips.map(clip=>packClip(clip,complete))
   const text=JSON.stringify({...metadata,clips})
   limit(text)
   return text
 }
+function readWorkspace(workspace:unknown):Workspace{
+  check(object(workspace)&&Object.keys(workspace).length===3,'工程缺少工作台配置')
+  return {layout:parseLayout(workspace.layout),viewpoint:parseViewpoint(workspace.viewpoint),evidence:parseEvidence(workspace.evidence)}
+}
+
+function readTrace(value:unknown,frames:Frame[]):Trace{
+  check(object(value)&&Array.isArray(value.revisions)&&Array.isArray(value.events)&&
+    value.revisions.length>0&&value.revisions.length<=maxRevisions&&value.events.length<=frames.length,'录制上下文的数量异常')
+  const {sampleHz,sourceStart,incompleteFrom}=value
+  check(sampleHz===Hz&&typeof sourceStart==='number'&&sourceStart>=0&&Number.isSafeInteger(Math.round(sourceStart*Hz))&&Math.abs(sourceStart*Hz-Math.round(sourceStart*Hz))<1e-5,'录制采样时基无效')
+  let last=0
+  const events=value.events.map((row:unknown):[number,number]=>{
+    check(Array.isArray(row)&&row.length===2&&Number.isInteger(row[0])&&row[0]>last&&row[0]<frames.length&&
+      Number.isInteger(row[1])&&row[1]>=1&&row[1]<=255,'片段事件越界或重复')
+    last=row[0]
+    return [row[0],row[1]]
+  })
+  check(!frames[0].cut,'录制起点不能是中断帧')
+  for(const [index,bits] of events){
+    if(bits&(reasons.manual|reasons.follow|reasons.mapping|reasons.gap|reasons.other))
+      check(frames[index].cut,'中断事件缺少对应的切点')
+  }
+  for(let i=1;i<frames.length;i++){
+    const ticks=(frames[i].t-frames[i-1].t)*Hz
+    check(Math.abs(ticks-Math.round(ticks))<1e-4&&Math.round(ticks)>=1,'采样时刻不在记录时钟上')
+    if(ticks>1.5)check(frames[i].cut,'不连续的样本缺少中断点')
+  }
+  const changes=new Set(events.filter(([,mask])=>mask&(reasons.mapping|reasons.device|reasons.settings|reasons.source)).map(([index])=>index))
+  const markers=new Set(events.map(([frame])=>frame))
+  frames.forEach((f,i)=>{if(i&&f.cut)check(markers.has(i),'中断点缺少事件说明')})
+  last=-1
+  const revisions=value.revisions.map((v:unknown):Revision=>{
+    check(object(v)&&typeof v.frame==='number'&&Number.isInteger(v.frame)&&v.frame>last&&v.frame<frames.length&&
+      (last<0?v.frame===0:changes.has(v.frame)),'片段配置版本与事件不匹配')
+    const devices=devicesOf(v.devices)
+    const routes=routesOf(v.routes,devices)
+    check(object(v.profile)&&v.profile.model==='relay-arm2-load-v2','录制参数版本不兼容')
+    last=v.frame
+    changes.delete(last)
+    return {frame:last,devices,routes,profile:importProfile(JSON.stringify(v.profile)),evidence:parseEvidence(v.evidence)}
+  })
+  check(new TextEncoder().encode(JSON.stringify(revisions)).length<=revisionBudget,'录制的配置历史过大')
+  check(incompleteFrom===null?changes.size===0:typeof incompleteFrom==='number'&&incompleteFrom>last&&incompleteFrom===Math.min(...changes),
+    '录制的配置历史不连续')
+  return {started:time(value.started),sourceStart,sampleHz,events,revisions,incompleteFrom:incompleteFrom as number|null}
+}
+
+function packClip(clip:Recording,complete:boolean){
+  count(clip.frames.length)
+  let last=-1
+  const frames=clip.frames.map(f=>{
+    const row=[f.t,...f.v,f.cut?1:0]
+    checkedRow(row,last);last=f.t
+    return row
+  })
+  const base={name:label(clip.name,48),date:label(clip.date,40),frames}
+  if(!complete||!clip.trace)return base
+  const {started,sourceStart,sampleHz,events,revisions,incompleteFrom}=clip.trace
+  const trace={started,sourceStart,sampleHz,events:events.map(([f,bits])=>[f,bits] as [number,number]),incompleteFrom,
+    revisions:revisions.map(row=>({
+      frame:row.frame,devices:encodeDevices(row.devices),routes:routesOf(row.routes,row.devices),
+      profile:profileData(row.profile),evidence:parseEvidence(row.evidence)
+    }))}
+  readTrace(trace,clip.frames)
+  return {...base,trace}
+}
+
+export const recordingLimit=5*1024*1024
+function limitRecording(value:string){
+  check(value.length<=recordingLimit&&new TextEncoder().encode(value).length<=recordingLimit,'完整片段不能超过 5 MB')
+}
+export function encodeRecording(clip:Recording){
+  const data=JSON.stringify({format:'relay-recording',version:1,clip:packClip(clip,true)})
+  limitRecording(data)
+  return data
+}
+export function decodeRecording(value:string):Recording{
+  limitRecording(value)
+  let row:unknown
+  try{row=JSON.parse(value.replace(/^\uFEFF/,''))}catch{throw Error('无法读取完整片段，请检查文件是否完整')}
+  check(object(row)&&Object.keys(row).length===3&&row.format==='relay-recording'&&row.version===1,'请选择兼容的 .relayclip 片段')
+  return decodeClip(row.clip,true)
+}
+
 export function describe(project:Project){
   return {
     created:project.created,clips:project.clips.length,

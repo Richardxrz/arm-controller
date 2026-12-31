@@ -2,8 +2,9 @@ import {useEffect, useMemo, useRef, useState, type PointerEvent} from 'react'
 import {ChevronDown, CircleAlert, Columns3, FileChartColumn, FileUp, ListFilter, ScanSearch, Trash2} from 'lucide-react'
 import {demoCsv, demoLog, importLogs, logHeader, previewLogs, type LogBook, type LogTrack, type LogSource} from './logCsv.ts'
 import {formatLogNumber as fmt, inspectSeries} from './logSeries.ts'
-import './logReview.css'
 import {LogMatching} from './LogMatching.tsx'
+import {SourcePin} from './SourcePin.tsx'
+import {logSource} from './sourceData.ts'
 import {timeLabel, weatherExample, type LogTable, type Match} from './logWide.ts'
 
 const example = demoCsv().replace(/\r\n/g, '\n')
@@ -105,7 +106,7 @@ function Trace({track, origin}: {track: LogTrack; origin?: LogSource['origin']})
   </>
 }
 
-function LogSelectors({book}: {book: LogBook}) {
+function LogSelectors({book,demo}: {book: LogBook;demo:boolean}) {
   const [sourceIndex, selectSource] = useState(0)
   const [channelIndex, selectChannel] = useState(0)
   const source = book.sources[sourceIndex]
@@ -135,6 +136,7 @@ function LogSelectors({book}: {book: LogBook}) {
       {source.file} · {source.name} · {source.clock ? '时钟 ' + source.clock : '来源独立计时'} · {channel.name}
     </span></p>
     <Trace key={sourceIndex + ':' + channelIndex} track={channel} origin={source.origin}/>
+    <SourcePin key={sourceIndex} scope={'当前来源的 '+source.tracks.length+' 个通道'} build={()=>logSource(source,demo)}/>
   </>
 }
 
@@ -246,7 +248,7 @@ export function LogReview({incoming}: {incoming?: File} = {}) {
         {data && !loading && <button className="log-link" type="button" onClick={() => replace(null)}><Trash2 size={14}/>清空</button>}
       </div>
       {!plan && error && <div className="log-error" role="alert"><CircleAlert size={16}/><span>{error}{data && ' 已保留当前数据。'}</span></div>}
-      {data ? <LogSelectors key={revision} book={data.book}/> :
+      {data ? <LogSelectors key={revision} book={data.book} demo={data.demo}/> :
         <div className="log-empty">
           <FileChartColumn size={28}/>
           <p>拖入 CSV 或 TSV 文件，按来源查看通道与时间质量。</p>

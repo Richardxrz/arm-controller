@@ -1,6 +1,10 @@
-# Relay 0.21.0 · 六轴机械臂工作台
+# Relay 0.22.0 · 六轴机械臂工作台
 
-[在线工作台](https://richardxrz.github.io/arm-controller/relay/) · [下载 0.21.0](https://github.com/Richardxrz/arm-controller/releases/tag/relay-v0.21.0) · [离线图文入口](先读我.html) · [项目及快捷操作](使用说明.md) · [软件复核](验证/控制器与日志复核.md)
+[在线工作台](https://richardxrz.github.io/arm-controller/relay/) · [历史下载 0.21.0](https://github.com/Richardxrz/arm-controller/releases/tag/relay-v0.21.0) · [离线图文入口](先读我.html) · [项目及快捷操作](使用说明.md) · [0.22 平台复核](验证/工作平台0.22.md)
+
+**0.22 在线试用**　[设备与来源](https://richardxrz.github.io/arm-controller/relay/#devices) · [节点映射](https://richardxrz.github.io/arm-controller/relay/#mapping) · [工作台布局](https://richardxrz.github.io/arm-controller/relay/#layout) · [交接示例](https://richardxrz.github.io/arm-controller/relay/#handoff)
+
+打开 121 帧示例可先导出预览副本。切换后在「完整片段」定位到第 61 帧，核对中断和两版配置。交接一条录制请用 .relayclip，交接配置和录制请用 .relay。与旧版协作请选「与 0.19–0.21 版协作」。请单独保存外部模型和输入日志。
 
 按 Ctrl + K（Mac 用 ⌘ K）搜索「自定义控制器」，点「查看示例」就能看温度、湿度和光照曲线。切到「手柄观察 → 体验示例」可拖动虚拟摇杆。在「数据日志 → 匹配列」用「环境示例」预览自己的表格该怎么导入。三种体验都不需要连接设备。
 

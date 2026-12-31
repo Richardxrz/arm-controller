@@ -1,0 +1,19 @@
+.mac-sheet.evidence-sheet{width:min(466px,calc(100vw - 18px))}
+.evidence-body{display:grid;gap:10px}
+.evidence-body .sheet-caption{line-height:1.6;margin:0 0 2px}
+.evidence-block{min-width:0;display:grid;gap:5px;padding:10px 12px;background:var(--subtle);border-radius:15px}
+.evidence-block>div{display:flex;align-items:center;gap:6px}
+.evidence-block strong{font-size:13px;margin-right:auto}
+.evidence-block small{font-size:11px;color:var(--soft)}
+.evidence-block input,.evidence-block select{color:var(--text);font:12px var(--ui);padding:5px 8px;background:var(--panel);border:1px solid var(--line);border-radius:8px;min-width:0}
+.evidence-block input{width:100%;box-sizing:border-box;height:31px}
+.evidence-block input:focus-visible,.evidence-block select:focus-visible{outline:2px solid var(--accent)}
+.evidence-sheet .sheet-tools span{font-size:11px;flex:1}
+.evidence-sheet .sheet-tools button{white-space:nowrap}
+.project-evidence{display:flex;align-items:center;gap:6px;margin:6px 0 8px;text-align:left}
+@media(max-width:430px){
+  .evidence-sheet .sheet-scroll{padding:10px}
+  .evidence-block{padding:8px}
+  .evidence-sheet .sheet-tools{flex-wrap:wrap}
+  .evidence-sheet .sheet-tools span{flex-basis:100%}
+}

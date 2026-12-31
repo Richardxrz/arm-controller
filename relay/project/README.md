@@ -1,17 +1,27 @@
-# Relay 0.21.0 · I/O 控制终端
+# Relay 0.22.0 · I/O 控制终端
 
 以下命令均从源码包的 `project` 目录执行。关于带载模型的构建与复测，请参阅[更新工程数据](tools/负载构建.md)与[复测步骤](../lab/复测.md)。
 
 工作台用虚拟控制器、两种虚拟板卡和窗口键鼠验证输入、映射、关节显示与回放。独立的「输入观察」可读游戏手柄状态、带时间戳的串口文本和日志文件。观察值不进入模拟映射，程序没有向执行器发指令的路径。
 
-## 本次更新
+## 0.22 工作平台
+
+- 离线包用 `npm run build` 构建。在线资源用 `npm run build:web`，模型流按原始字节还原，输入观察、诊断和主题等面板按需加载。网页构建测试执行 `node --test web/check.mjs`。
+- `io/SourceCenter.tsx` 统一展示模拟输入、窗口输入和用户主动加入的快照。`io/comparison.ts` 按首帧与手填偏移比较两条曲线，区分时钟域、重复时刻和缺失样本。
+- `RouteCanvas.tsx`、`RouteEdit.ts` 和 `RouteFiles.tsx` 管理草稿连线、撤销、重做与方案文件。工作台布局在 `WorkspaceLayout.tsx`，相机与参数依据见 `workspaceState.ts`。
+- `captureContext.ts` 对每段记录保留设置版本与事件。`project.ts` 读取工程 v1/v2、完整片段 v1，`native/exchange.hpp` 在 Qt 写文件前检查封装、帧、切点与映射结构。二者不接受文件指定的外部资源。
+- 录制期间，`mac/recovery.ts` 以每段独立键将最近片段写入本机，成功存档后再清理。`mac/storage.ts` 只向同源窗口通知目录变化，不广播工程文件或按键。
+- `library/stepCache.ts` 校验本机内容、尺寸与索引后才复用网格。工作台的工程、透视及线框显示均不改动装配文件。
+- 在仓库根目录执行 `python tools/build_pages.py --refresh-relay` 只更新已列明的资源。先按上面的顺序构建两个前端，核对快照与清单，再用 `python -m unittest tests.test_pages` 验证。浏览器验收命令见[工作平台复核](../验证/工作平台0.22.md)。
+
+## 基础模块
 
 - `app/src/controller/` 负责接收传感器文本、拆分字节流、标记重复时间与跳号、导出有效帧。浏览器通过 Web Serial 获取手动选择的端口，桌面版经 `native/port_observer.h` 以只读方式打开端口。桌面保存前使用 `native/controller_csv.hpp` 再验一次内容与上限。协议与例子见[操作说明](../使用说明.md)。
 - `app/src/io/logWide.ts` 负责 CSV、TSV 的列匹配和时间换算。按文件、来源与时钟分组，先用整数纳秒求相对差，再转换到显示单位。
 - `app/src/input/` 只在前台主动观察手柄，使用单调时间标记本次读取。导出为长表 CSV。在 Qt 端经过 `native/input_csv.hpp` 的数值、通道和时间边界检查再使用 QSaveFile 保存。
 - `app/src/io/` 分文件、来源、时钟和通道分析 CSV，`measure.ts` 对工作台的固定频率模拟信号单独检查。手柄与文件读取均不能写入模拟映射。
 - `RouteWorkspace.tsx`、`RouteGraph.tsx`、`RouteMap.ts` 显示已应用映射和草稿、定位编辑并提示冲突。`app/src/replay/` 以实际帧时间复核 A/B 选段，导出时保持原始片段不变。
-- 旧版 .relay 格式仍为 v1。恢复前可对比五类数据，保留本机副本。输入日志、控制器及手柄缓存和 A/B 标记不进入项目文件。
+- 旧版 .relay 格式为 v1，新版默认为 v2。恢复前可对比工作区和记录，保留本机副本。输入日志、控制器及手柄缓存和 A/B 标记不进入项目文件。
 
 - 外观参数在 `app/src/appearance.ts`，控制层、面板和主题库在 `app/src/mac/`，透明度与交互高光不改变机械模型。
 - `app/src/telemetry.ts` 提供只读通道快照，`MappingStore.ts` 管理本机命名方案。输入源仍使用原来的虚拟信号和本窗口键鼠。
@@ -167,7 +177,7 @@ python ../lab/interface19.py --engine edge --out ../../../relay-check --gallery
 python ../lab/interface19.py --engine webkit --out ../../../relay-check
 ```
 
-在 project 目录继续验证 0.21.0 的专项交互。以下命令使用 WebKit，可将 `webkit` 替换为 `edge` 运行另一套浏览器测试。所有测试都使用合成输入和临时浏览器环境。
+旧版 0.21.0 的专项交互脚本用于对应版本的回归。以下命令使用 WebKit，可将 `webkit` 替换为 `edge` 运行另一套浏览器测试。所有测试都使用合成输入和临时浏览器环境。
 
 ```sh
 python ../lab/controller21.py --engine webkit --page app/dist/index.html --out ../../../relay-check/controller

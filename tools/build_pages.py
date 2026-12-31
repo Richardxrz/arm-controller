@@ -11,8 +11,14 @@
 """
 from __future__ import annotations
 
+import argparse
 import shutil
 from pathlib import Path
+
+if __package__:
+    from . import relay_web
+else:
+    import relay_web
 
 ROOT = Path(__file__).resolve().parents[1]
 UI = ROOT / "client_web" / "ui"
@@ -20,7 +26,6 @@ OUT = ROOT / "docs"
 DEMO = OUT / "demo"
 PAGES = ROOT / "pages"
 RELAY = ROOT / "relay"
-DIST = RELAY / "project" / "app" / "dist"
 SHIM = PAGES / "demo-shim.js"
 
 # 前端页面：只带演示需要的
@@ -42,7 +47,7 @@ def add_relay_link(html: str) -> str:
         raise ValueError("未找到原版演示标题")
     link = ('<a href="../relay/" style="display:inline-block;color:#ffbad7;'
             'font-size:12px;white-space:nowrap;margin-left:5px;'
-            'text-underline-offset:3px">新版 Relay 0.21.0 ↗</a>')
+            'text-underline-offset:3px">新版 Relay 0.22.0 ↗</a>')
     return html.replace(title, title.replace("</h1>", f" {link}</h1>"))
 
 
@@ -50,11 +55,11 @@ def build_site() -> None:
     # 只打包演示需要的资源。缺失或多余的文件需先核对，避免把本机文件一并发布。
     assets = {
         "index.html": PAGES / "index.html",
+        "asset/relay-0.22.0.jpg": PAGES / "asset" / "relay-0.22.0.jpg",
         "asset/relay-0.21.0.jpg": PAGES / "asset" / "relay-0.21.0.jpg",
         "asset/relay-0.18.0.jpg": PAGES / "asset" / "relay-0.18.0.jpg",
         "asset/relay-0.17.0.jpg": PAGES / "asset" / "relay-0.17.0.jpg",
-        "relay/index.html": DIST / "index.html",
-        "relay/Relay-CAD.js": DIST / "Relay-CAD.js",
+        **relay_web.public_files(),
         "relay/compare/index.html": RELAY / "负载示例" / "六轴负载对照.html",
         "demo/demo-shim.js": SHIM,
         "asset/demo.png": PAGES / "asset" / "demo.png",
@@ -92,9 +97,14 @@ def build_site() -> None:
 
 
 def main() -> None:
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--refresh-relay", action="store_true", help="从已构建的 dist-web 更新获准的网页资源及校验清单")
+    args = parser.parse_args()
     if OUT.is_symlink() or OUT.resolve() != ROOT.resolve() / "docs":
         raise ValueError("站点输出目录必须是项目内的 docs")
     OUT.mkdir(parents=True, exist_ok=True)
+    if args.refresh_relay:
+        relay_web.refresh(OUT)
     build_site()
     (OUT / ".nojekyll").write_text("", encoding="utf-8")
     n = sum(1 for _ in OUT.rglob("*") if _.is_file())

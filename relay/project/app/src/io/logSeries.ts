@@ -5,7 +5,7 @@ export const formatLogNumber = (n: number) => String(Number(n.toPrecision(6)))
 
 // All decisions about order and continuity use one channel in file order.
 // The time index is only for locating the nearest sample with the pointer.
-export function inspectSeries(points: readonly LogPoint[]) {
+export function inspectSeries(points: readonly (LogPoint & {cut?:boolean})[]) {
   if (!points.length) throw new Error('通道中没有记录。')
   const seen = new Set<number>()
   const positive: number[] = []
@@ -75,7 +75,7 @@ export function inspectSeries(points: readonly LogPoint[]) {
 
 // Bound SVG complexity independently of input length. For dense series draw
 // each occupied time column's min/max, with no interpolation across columns.
-function makePlot(points: readonly LogPoint[], x: (v: number) => number, y: (v: number) => number,
+function makePlot(points: readonly (LogPoint & {cut?:boolean})[], x: (v: number) => number, y: (v: number) => number,
   flags: ReadonlyMap<number, QualityFlag[]>) {
   const width = 720, height = 150
   const dense = points.length > width * 2
@@ -96,7 +96,7 @@ function makePlot(points: readonly LogPoint[], x: (v: number) => number, y: (v: 
     points.forEach((p, i) => {
       const xy = (x(p.time) * width).toFixed(2) + ' ' + (y(p.value) * height).toFixed(2)
       // Round line caps make single observations visible even at a discontinuity.
-      path.push(!i || flags.has(i) ? 'M' + xy + 'h0' : 'L' + xy)
+      path.push(!i || p.cut || flags.has(i) ? 'M' + xy + 'h0' : 'L' + xy)
     })
   }
   return {path: path.join(''), dense}

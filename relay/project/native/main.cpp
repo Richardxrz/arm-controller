@@ -95,17 +95,19 @@ static void projectResult(QPointer<Workbench> window,int attempts){
             if(!window)return;
             const auto state=value.toString();
             const auto bytes=qApp->property("projectBytes").toInt();
+            const int mapping=qApp->property("mappingBytes").toInt();
+            const int recorded=qApp->property("recordingFrames").toInt();
             const auto input=qApp->property("inputCsvVerified").toBool();
             const auto controller=qApp->property("controllerCsvVerified").toBool();
-            if(attempts>0&&(state=="pending"||(state=="ready"&&(!bytes||!input||!controller)))){
+            if(attempts>0&&(state=="pending"||(state=="ready"&&(!bytes||!input||!controller||!mapping||!recorded)))){
                 QTimer::singleShot(120,window.data(),[window,attempts]{projectResult(window,attempts-1);});
                 return;
             }
             const auto clips=qApp->property("projectClips").toInt();
             const auto frames=qApp->property("projectFrames").toInt();
             // 上一步录制了一段，内置演示不应写进项目。
-            const bool ok=state=="ready"&&bytes>0&&clips==1&&frames>=2&&input&&controller;
-            const QJsonObject result{{"status",state},{"bytes",bytes},{"clips",clips},{"frames",frames},{"savedPoint",state=="ready"},{"inputCsv",input},{"controllerCsv",controller},{"ok",ok}};
+            const bool ok=state=="ready"&&bytes>0&&clips==1&&frames>=2&&input&&controller&&mapping>0&&recorded==frames;
+            const QJsonObject result{{"status",state},{"bytes",bytes},{"clips",clips},{"frames",frames},{"savedPoint",state=="ready"},{"inputCsv",input},{"controllerCsv",controller},{"mappingBytes",mapping},{"recordingFrames",recorded},{"ok",ok}};
             const auto report=QJsonDocument(result).toJson();
             QFile dump(QStringLiteral("project-qa.json"));
             const bool written=dump.open(QIODevice::WriteOnly)&&dump.write(report)==report.size();
@@ -153,6 +155,20 @@ static void checkProject(Workbench &window){
               else dialog.dispatchEvent(new Event('cancel',{cancelable:true}))
             }
             await waitFor(closed,'project-open')
+            await click('nav','数据回放')
+            // 上一项检查明确选中过内置演示。回到本次生成的片段，再核对两个导出的帧数。
+            const recorded=await waitFor(()=>document.querySelector('.replay .clip:not([data-clip="0"])'),'no-recorded-clip')
+            recorded.click()
+            await waitFor(()=>recorded.classList.contains('chosen'),'recorded-clip-not-selected')
+            document.querySelector('.replay .trace-launch')?.click()
+            await click('.trace-sheet','导出完整片段')
+            document.querySelector('.trace-sheet [aria-label="关闭片段详情"]')?.click()
+            await waitFor(closed,'trace-open')
+            await click('nav','输入映射')
+            await click('.tab-host:not([hidden])','方案文件')
+            await click('.route-files','导出草稿')
+            document.querySelector('.route-files [aria-label="关闭方案文件"]')?.click()
+            await waitFor(closed,'mapping-open')
             // 此段仅在 --verify 中运行。测试期间不调用浏览器的真实设备接口。
             Object.defineProperty(navigator,'getGamepads',{configurable:true,value:()=>[
               {index:0,connected:true,axes:[.25,-.75],mapping:'standard',timestamp:1,
@@ -266,7 +282,7 @@ int main(int argc,char **argv){
     QApplication::setAttribute(Qt::AA_ShareOpenGLContexts);
     QApplication app(argc,argv);
     app.setApplicationName(QStringLiteral("Relay"));
-    app.setApplicationVersion(QStringLiteral("0.21.0"));
+    app.setApplicationVersion(QStringLiteral("0.22.0"));
     app.setWindowIcon(QIcon(QStringLiteral(":/brand/relay.png")));
     LocalResources resources;
     const bool verifying=app.arguments().contains("--verify");

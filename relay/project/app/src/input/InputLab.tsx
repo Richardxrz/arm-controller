@@ -9,7 +9,8 @@ import {demoTrace} from '../controller/records.ts'
 import {ControllerPanel} from '../controller/ControllerPanel.tsx'
 import {ExamplePad} from './ExamplePad.tsx'
 import {PadChecks} from './PadChecks.tsx'
-import './input.css'
+import {SourcePin} from '../io/SourcePin.tsx'
+import {padSource} from '../io/sourceData.ts'
 
 type Page='pad'|'controller'|'logs'
 const pages=[
@@ -263,6 +264,7 @@ export function InputLab({close,logs,initialController=false,initialDemo=false}:
         </div>
         <p className="sheet-caption"><Activity size={13}/> 保留最近 30 秒，关闭输入观察时清除。{data.total>size?'更早的读数已移除。':''}
           {running?'导出或打开日志会停止观察。':'缓存来自手柄 '+(data.selected!+1)+'。'}</p>
+        {!running&&question===null&&<SourcePin scope="当前手柄缓存" build={()=>padSource(data)}/>}
         {!running&&exampleEntry}
       </>}
       {problem&&<p className="mac-error" role="alert">{problem}</p>}

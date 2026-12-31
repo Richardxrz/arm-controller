@@ -1,5 +1,7 @@
-import {useEffect,useState} from 'react'
-import {ArrowRight,Bookmark,ChevronRight,CircleAlert,FolderOpen,Info,Keyboard,Mouse,Pencil,RotateCcw,Trash2,TriangleAlert,X} from 'lucide-react'
+import {useEffect,useReducer,useState} from 'react'
+import {ArrowRight,Bookmark,ChevronRight,CircleAlert,FolderOpen,Info,Keyboard,Mouse,Pencil,Redo2,RotateCcw,FileJson,Undo2,Trash2,TriangleAlert,X} from 'lucide-react'
+import {beginEditing,revise,type Edit} from './RouteEdit.ts'
+import {RouteFiles} from './RouteFiles.tsx'
 import {isLocal,preset} from './bindings.ts'
 import {bus} from './engine.ts'
 import {Sheet} from './mac/Sheet.tsx'
@@ -9,7 +11,24 @@ import {copyRows,describeRow,deviceFor,duplicate,fromApplied,mappingIssues,plain
   type Issue,type Library,type MappingRow,type Profile} from './MappingStore.ts'
 
 export function useMapping(devices:Device[]){
-  const [draft,edit]=useState(()=>fromApplied(bus.routes,devices))
+  const [history,dispatch]=useReducer(revise,devices,items=>beginEditing(fromApplied(bus.routes,items)))
+  const {rows:draft,layout}=history.now
+  const edit=(next:Edit)=>dispatch({type:'rows',next})
+  const canUndo=!!history.past.length,canRedo=!!history.future.length
+  useEffect(()=>{
+    const shortcut=(e:KeyboardEvent)=>{
+      if(e.defaultPrevented||e.isComposing||e.altKey||!(e.ctrlKey||e.metaKey)||
+        document.querySelector('dialog[open],.island.expanded,[role=dialog]'))return
+      const target=e.target
+      if(target instanceof Element&&(target.closest('input,textarea,select,[contenteditable=true]')||
+        (target!==document.body&&!target.closest('.mapping'))))return
+      if(e.code!=='KeyZ'&&!(e.code==='KeyY'&&!e.shiftKey))return
+      e.preventDefault()
+      dispatch({type:e.shiftKey||e.code==='KeyY'?'redo':'undo'})
+    }
+    window.addEventListener('keydown',shortcut)
+    return ()=>window.removeEventListener('keydown',shortcut)
+  },[])
   const current=fromApplied(bus.routes,devices)
   const issues=mappingIssues(draft,devices)
   const missing=issues.some(x=>x.kind==='missing')
@@ -32,7 +51,7 @@ export function useMapping(devices:Device[]){
     bus.apply(draft.map(plainRoute))
     return true
   }
-  return {draft,edit,current,issues,missing,changed,options,replace,update,apply,devices}
+  return {draft,edit,current,issues,missing,changed,options,replace,update,apply,devices,layout,dispatch,canUndo,canRedo}
 }
 export type Editor=ReturnType<typeof useMapping>
 
@@ -158,6 +177,7 @@ export function Profiles({editor}:{editor:Editor}){
   const {draft,edit,current,changed}=editor
   const [library,sync]=useState(()=>readLibrary())
   const [panel,show]=useState<Panel|null>(null)
+  const [fileOpen,files]=useState(false)
   const [preferred,choose]=useState('')
   const count=changed.filter(Boolean).length
   useEffect(()=>{
@@ -191,12 +211,20 @@ export function Profiles({editor}:{editor:Editor}){
         <span>{editor.missing?'预览 · 需重选设备':count?'预览 · '+count+' 轴待应用':'已应用'}</span>
         {count>0&&<IconBtn icon={RotateCcw} size={13} label="撤销预览" title="还原为工作台当前映射" onClick={()=>edit(current)}/>}
       </div>
+      <div className="route-history" role="group" aria-label="草稿历史">
+        <IconBtn icon={Undo2} label="撤销上一步" title="撤销上一步 · Ctrl / ⌘ Z" aria-keyshortcuts="Control+Z Meta+Z"
+          disabled={!editor.canUndo} onClick={()=>editor.dispatch({type:'undo'})}/>
+        <IconBtn icon={Redo2} label="重做上一步" title="重做 · Ctrl / ⌘ Shift Z" aria-keyshortcuts="Control+Shift+Z Meta+Shift+Z Control+Y"
+          disabled={!editor.canRedo} onClick={()=>editor.dispatch({type:'redo'})}/>
+      </div>
       <div className="profile-tools">
         <button onClick={e=>{e.currentTarget.focus({preventScroll:true});show({mode:'save'})}} title="另存当前六轴映射"><Bookmark size={15}/>保存方案</button>
         <button onClick={e=>{e.currentTarget.focus({preventScroll:true});show({mode:'list'})}} aria-label="载入方案"><FolderOpen size={15}/>载入方案
           {library.items.length>0&&<small>{library.items.length}</small>}</button>
+        <button aria-label="方案文件" title="导入或导出 JSON 映射" onClick={e=>{e.currentTarget.focus({preventScroll:true});files(true)}}><FileJson size={15}/>方案文件</button>
       </div>
     </div>
+    {fileOpen&&<RouteFiles editor={editor} close={()=>files(false)}/>}
     {panel&&<ProfileSheet key={panel.mode} panel={panel} library={library} rows={draft} base={base} actions={{create,preview,show}}/>}
   </>
 }

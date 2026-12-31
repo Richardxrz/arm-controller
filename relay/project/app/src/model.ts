@@ -174,9 +174,22 @@ export function model(includeCosmetic=false){
   }
   addDrives(pivots,parts,materials)
   let built=false
+  // 附件在壳体之后占用独立的材质槽。未选用外壳时只预留槽位，
+  // 等首次切换再生成外壳网格，已有网格始终引用同一个材质数组。
+  let reserved=-1
+  const reserveShell=()=>{
+    if(built||reserved>=0)return
+    reserved=materials.length
+    materials.push(new T.MeshStandardMaterial())
+  }
   const ensureShell=()=>{
     if(built)return
     addShell(frame,pivots,parts,materials,offsets)
+    if(reserved>=0){
+      materials[reserved].dispose()
+      materials[reserved]=materials.pop()!
+      reserved=-1
+    }
     built=true
     frame.updateMatrixWorld(true)
   }
@@ -189,7 +202,7 @@ export function model(includeCosmetic=false){
     frame.updateMatrixWorld(true)
   }
   pose(home)
-  return {frame,pivots,parts,materials,pose,ensureShell}
+  return {frame,pivots,parts,materials,pose,reserveShell,ensureShell}
 }
 export type Arm=ReturnType<typeof model>
 

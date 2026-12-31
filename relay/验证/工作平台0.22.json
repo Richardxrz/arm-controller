@@ -1,0 +1,232 @@
+{
+  "version": "0.22.0",
+  "scope": "Windows x64 · 合成数据与无设备浏览器 · 本机网页和 Qt 临时配置",
+  "checks": {
+    "frontend": 254,
+    "webAssets": 5,
+    "repository": 39,
+    "qtCpp": 7,
+    "browserRegression": [
+      "edge-pad21",
+      "edge-controller21",
+      "edge-logs21",
+      "edge-interface20-input",
+      "edge-interface20-projects",
+      "edge-interface19-shell",
+      "edge-interface19-glass",
+      "edge-interface19-projects",
+      "edge-routes20",
+      "edge-replay20"
+    ]
+  },
+  "cadSample": "bracket.step",
+  "browser": {
+    "edge": {
+      "handoff": {
+        "previewOnly": true,
+        "frame": 61,
+        "revisions": 2
+      },
+      "mapping": {
+        "dragSwap": true,
+        "paired": true,
+        "undo": true,
+        "reimport": true,
+        "focus": "J3",
+        "pin": "J2"
+      },
+      "devices": {
+        "sources": 9,
+        "outOfRangeRejected": true,
+        "units": "数值差 A − B —\n相对时差 A − B 0 ms\n单位不同，不计算数值差。"
+      },
+      "workspaces": {
+        "presets": 5,
+        "dragged": true,
+        "smallest": 320
+      },
+      "visuals": {
+        "modes": 4,
+        "finishPreserved": true,
+        "independentPlayback": true,
+        "demo": true
+      },
+      "project": {
+        "frames": 253,
+        "cuts": 2,
+        "revisions": 2,
+        "view": "正视"
+      },
+      "recovery": {
+        "frames": 211,
+        "events": 1,
+        "keptUntilDiscard": true,
+        "disableRespected": true
+      },
+      "windows": {
+        "disabledSync": true,
+        "deletedSync": true,
+        "newerDraftProtected": true,
+        "archived": true
+      },
+      "crash": {
+        "rendererCrash": true,
+        "exactCheckpoint": true,
+        "frames": 203
+      },
+      "library": {
+        "engine": "edge",
+        "ok": true,
+        "stage": "完成",
+        "pageErrors": 0,
+        "blockedRequests": 0,
+        "cancelled": true,
+        "parts": 1,
+        "triangles": 264,
+        "search": true,
+        "favorites": true,
+        "warmWorkers": 0,
+        "cacheRecovery": true,
+        "failedImportPreservedModel": true,
+        "dependencyChecks": [
+          "ready",
+          "missing",
+          "blocked",
+          "unsupported",
+          "unused"
+        ],
+        "removedWithCache": true
+      }
+    },
+    "webkit": {
+      "handoff": {
+        "previewOnly": true,
+        "frame": 61,
+        "revisions": 2
+      },
+      "mapping": {
+        "dragSwap": true,
+        "paired": true,
+        "undo": true,
+        "reimport": true,
+        "focus": "J3",
+        "pin": "J2"
+      },
+      "devices": {
+        "sources": 9,
+        "outOfRangeRejected": true,
+        "units": "数值差 A − B —\n相对时差 A − B 0 ms\n单位不同，不计算数值差。"
+      },
+      "workspaces": {
+        "presets": 5,
+        "dragged": true,
+        "smallest": 320
+      },
+      "visuals": {
+        "modes": 4,
+        "finishPreserved": true,
+        "independentPlayback": true,
+        "demo": true
+      },
+      "project": {
+        "frames": 273,
+        "cuts": 2,
+        "revisions": 2,
+        "view": "正视"
+      },
+      "recovery": {
+        "frames": 207,
+        "events": 1,
+        "keptUntilDiscard": true,
+        "disableRespected": true
+      },
+      "windows": {
+        "disabledSync": true,
+        "deletedSync": true,
+        "newerDraftProtected": true,
+        "archived": true
+      },
+      "library": {
+        "engine": "webkit",
+        "ok": true,
+        "stage": "完成",
+        "pageErrors": 0,
+        "blockedRequests": 0,
+        "cancelled": true,
+        "parts": 1,
+        "triangles": 264,
+        "search": true,
+        "favorites": true,
+        "warmWorkers": 0,
+        "cacheRecovery": true,
+        "failedImportPreservedModel": true,
+        "dependencyChecks": [
+          "ready",
+          "missing",
+          "blocked",
+          "unsupported",
+          "unused"
+        ],
+        "removedWithCache": true
+      }
+    }
+  },
+  "cutExample": {
+    "frames": 121,
+    "cutFrame": 61,
+    "changedModes": {
+      "csv": 16,
+      "relayclip": 0,
+      "relayV1": 0,
+      "relayV2": 0
+    }
+  },
+  "compatibility": {
+    "oldVersion": "0.21.0",
+    "newVersion": "0.22.0",
+    "sequence": [
+      1,
+      1,
+      2
+    ],
+    "frames": 253,
+    "cuts": 2,
+    "equal": [
+      "clips",
+      "routes",
+      "devices",
+      "look",
+      "profile"
+    ]
+  },
+  "qtProject": {
+    "bytes": 25868,
+    "clips": 1,
+    "controllerCsv": true,
+    "frames": 193,
+    "inputCsv": true,
+    "mappingBytes": 522,
+    "ok": true,
+    "recordingFrames": 193,
+    "savedPoint": true,
+    "status": "ready"
+  },
+  "packagedBrowser": {
+    "edge": {
+      "zip": "pass",
+      "single": "pass",
+      "local": "pass"
+    },
+    "webkit": {
+      "zip": "pass",
+      "single": "pass",
+      "local": "pass"
+    }
+  },
+  "limits": [
+    "未在 macOS 实机运行",
+    "未连接外部硬件",
+    "未进行长稳和大模型达标测试",
+    "安装器未签名，未在用户环境中执行安装卸载"
+  ]
+}

@@ -1,4 +1,5 @@
 import {useState} from 'react'
+import {WorkspaceGrid} from './WorkspaceLayout.tsx'
 import {JointInspector,KeyHints,useInspection} from './Inspector.tsx'
 import {Activity,Check,CheckCircle2,ChevronRight,CircleAlert,CircleDot,ClipboardList,Info,Keyboard,Network,PanelLeftClose,PanelLeftOpen,Plus,RotateCcw,SlidersHorizontal,Trash2} from 'lucide-react'
 import {AnimatePresence,motion} from 'motion/react'
@@ -8,7 +9,7 @@ import {Chart} from './Chart.tsx'
 import {SourceBadge} from './Controls.tsx'
 import {isLocal} from './bindings.ts'
 import {Viewer} from './Viewer.tsx'
-import {bus,useLive,useStateBus} from './engine.ts'
+import {bus,useInputBus,useLive,useStateBus} from './engine.ts'
 import {joints,palette,clamp,type Frame,type Device} from './signal.ts'
 import {Glyph,IconBtn,PanelTitle,tint} from './ui.tsx'
 
@@ -39,7 +40,7 @@ export function DeviceList({select,add,selected}:{select:(d:string)=>void;add:()
 
 type MonitorProps={focus:number;select:(i:number)=>void;map:()=>void}
 function KeyMonitor(props:MonitorProps){
-  const {input,connected}=useLive()
+  const {input,connected}=useInputBus()
   return <div className="controller-readout">
     <KeyHints {...props}/>
     <div className={'mouse-icon'+(connected('mouse')?'':' off')}>
@@ -55,7 +56,7 @@ function KeyMonitor(props:MonitorProps){
 }
 
 function AxesReadout(){
-  const {input,connected}=useLive()
+  const {input,connected}=useInputBus(true)
   const toString=(x:number)=>(x>=0?'+':'')+x.toFixed(2)
   const enabled=connected('mouse')
   return <div className="mouse-position" aria-label="鼠标相对坐标">
@@ -102,9 +103,10 @@ function JointValue({index,value,replay}:{index:number;value:number;replay:boole
 }
 
 export function JointMonitor({focus=-1,inspect,pin,select,angles,loads,showLoad,clip,index,seek}:{loads:boolean;showLoad:(v:boolean)=>void;clip?:Frame[];index?:number;seek?:(t:number)=>void;focus?:number;inspect?:(i:number)=>void;pin?:number;select?:(i:number)=>void;angles?:number[]}){
-  const {last,manual,overrides}=useLive(!angles)
-  useStateBus()
   const [view,open]=useState<View|null>(null)
+  // 分析弹窗持有打开时的快照，避免每 100 ms 重绘固定的峰值表。
+  const {last,manual,overrides}=useLive(!angles&&!view)
+  useStateBus()
   const [detail,setDetail]=useState(1)
   const v=angles||last.v
   const frames=clip||bus.samples
@@ -176,7 +178,7 @@ function EventLog(){
 
 export function Workbench({open,add,map}:{open:(id:string)=>void;add:()=>void;map:()=>void}){
   const [loads,showLoad]=useState(false)
-  const {chosen,fixed,fix,focus,select,inspect,pick}=useInspection()
+  const {chosen,fixed,fix,focus,activity,select,inspect,pick}=useInspection()
   const editRoute=()=>{
     map()
     requestAnimationFrame(()=>{
@@ -185,14 +187,14 @@ export function Workbench({open,add,map}:{open:(id:string)=>void;add:()=>void;ma
       field?.scrollIntoView({block:'nearest',inline:'nearest'})
     })
   }
-  return <main className="workspace" data-inspecting={chosen>=0?'true':undefined}>
+  return <WorkspaceGrid inspecting={chosen>=0}>
     <DeviceList select={open} add={add}/>
-    <Viewer loads={loads} selected={focus} pick={pick}/>
+    <Viewer loads={loads} selected={focus} activity={activity} pick={pick}/>
     <JointMonitor loads={loads} showLoad={showLoad} inspect={inspect} focus={focus} pin={chosen} select={select}/>
     <Monitor open={()=>open('keys')} focus={focus} select={select} map={map}/>
     <Chart loads={loads} focus={focus} inspect={inspect}/>
     {chosen<0?<EventLog/>:<JointInspector joint={chosen} fixed={fixed} fix={fix} close={()=>select(-1)} map={editRoute}/>}
-  </main>
+  </WorkspaceGrid>
 }
 
 export function DeviceMeter({values,labels}:{values:number[];labels:string[]}){

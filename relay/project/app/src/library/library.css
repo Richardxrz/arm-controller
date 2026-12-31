@@ -5,15 +5,28 @@
 }
 .lib-layout .panel-head{height:51px;padding:0 var(--lib-pad)}
 .lib-layout .lib-add{height:36px;margin:0 var(--lib-pad) 12px;border-radius:13px;box-shadow:var(--silver);font-size:13px}
+.lib-filter,.lib-temporary{grid-column:1/-1;margin:0 var(--lib-pad) 8px;font-size:12px;color:var(--soft)}
+.lib-filter{display:flex;align-items:center;gap:5px;min-width:0}
+.lib-filter label{display:flex;align-items:center;gap:6px;flex:1;min-width:0;height:31px;padding:0 8px;color:var(--soft);border-radius:11px;background:var(--subtle);box-shadow:inset 0 0 0 1px var(--line)}
+.lib-filter label:focus-within{box-shadow:inset 0 0 0 1.5px var(--accent)}
+.lib-filter input[type=search]{padding:0;margin:0;background:transparent;border:0;outline:none;box-shadow:none;color:var(--medium);font:inherit;width:100%;min-width:0;flex:1}
+.lib-filter input::placeholder{color:var(--soft)}
+.lib-filter .ib{flex:none;width:31px;height:31px;border-radius:11px}
+.lib-filter .ib.on{background:var(--control);box-shadow:var(--silver)}
+.lib-empty{color:var(--soft);padding:16px 8px;display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:8px;font-size:12px}
+.lib-empty button{color:var(--accent);padding:5px}
 .lib-rows{min-height:0;flex:1;padding:0 9px 7px;overflow:auto}
 .lib-item{display:flex;align-items:center;gap:2px;margin-top:3px;position:relative}
 .lib-item .ib{position:absolute;right:5px;width:26px;height:26px;opacity:.85}
+.lib-item .ib.lib-star{left:5px;right:auto;margin:0;color:var(--soft);opacity:.84}
+.lib-filter .ib.on,.lib-item .lib-star.on{color:var(--accent);opacity:1}
+.lib-filter .ib.on svg,.lib-star.on svg{fill:currentColor}
 .lib-layout .lib-row{
  display:flex;justify-content:flex-start;text-align:left;gap:11px;border-radius:13px;padding:10px 11px;
  min-width:0;width:100%;color:var(--medium);line-height:1.38;
 }
 .lib-row svg{color:var(--soft)}
-.lib-item .lib-row{padding-right:34px}
+.lib-layout .lib-item .lib-row{padding-left:35px}
 .lib-row span{display:flex;flex-direction:column;align-items:stretch;gap:4px;min-width:0}
 .lib-row strong,.lib-row small,.lib-joints label span,.lib-name,.lib-facts small{
  display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap
@@ -55,6 +68,11 @@
  font-size:13px;line-height:1.55;text-align:center;width:max-content;max-width:95%;color:var(--medium)
 }
 .lib-busy{pointer-events:none}
+.lib-busy.lib-progress,.ql-loading.lib-quick-progress{gap:12px;flex-direction:column;pointer-events:auto}
+.lib-busy.lib-progress{min-width:min(240px,95%);padding:17px;z-index:1}
+.lib-progress progress,.lib-quick-progress progress{height:7px;width:175px;max-width:100%;accent-color:var(--accent)}
+.lib-progress .secondary{height:29px;font-size:12px;border-radius:10px;padding:0 14px}
+.lib-quick-progress span:last-child{color:var(--soft);font-size:12px}
 .lib-alert{top:49px;transform:translateX(-50%);color:var(--warn);text-align:left;padding:7px 8px 7px 14px;gap:8px;border-radius:16px;background:var(--panel)}
 .lib-alert span{overflow-wrap:anywhere;max-height:85px;overflow:auto}
 .lib-drop{position:absolute;inset:5px var(--pad);z-index:2;pointer-events:none;flex-direction:column;gap:10px;font-size:17px;color:var(--accent);border:2px dashed var(--line-strong)}
@@ -69,6 +87,15 @@
 .lib-facts{padding:13px 0;overflow-wrap:anywhere}
 .lib-size{font-size:13px;margin-top:3px;color:var(--medium);font-weight:530;user-select:text}
 .lib-facts small+div+small{margin-top:5px}
+.lib-facts small.lib-cache{color:var(--accent);margin-top:5px}
+.lib-inspector .lib-dependencies{font-size:12px;border-top:1px solid var(--edge-soft);padding:10px 0;max-height:218px;overflow:auto;color:var(--medium)}
+.lib-dependencies summary{cursor:pointer;font-weight:550}
+.lib-dependencies p{line-height:1.6;margin:7px 0 4px;font-size:11px;color:var(--soft)}
+.lib-dependencies div{display:flex;gap:6px;align-items:baseline;padding:4px 0}
+.lib-dependencies b{flex:none;font-size:11px;color:var(--warn);font-weight:540}
+.lib-dependencies [data-status=ready] b{color:var(--accent)}
+.lib-dependencies [data-status=unused] b,.lib-dependencies small{color:var(--soft)}
+.lib-dependencies div span{overflow-wrap:anywhere;user-select:text;min-width:0}
 .lib-inspector .lib-warnings{border-radius:12px;background:var(--subtle);font-size:12px;padding:9px 11px;margin-bottom:12px;color:var(--warn);max-height:180px;overflow:auto}
 .lib-warnings summary{cursor:pointer;font-weight:570}
 .lib-warnings p{margin-top:6px;overflow-wrap:anywhere;user-select:text}
@@ -99,6 +126,7 @@
  .lib-layout .lib-list{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;padding:0 0 8px}
  .lib-layout .lib-add{margin:0 10px 0 0;font-size:12px;height:30px}
  .lib-layout .panel-head{height:44px}
+  .lib-filter{margin-bottom:6px}
  .lib-rows{grid-column:1/-1;display:flex;gap:6px;padding-bottom:4px}
  .lib-item,.lib-rows>.lib-row{flex:none;width:max-content;max-width:76vw;margin:0}
  .lib-layout .lib-row{padding-top:7px;padding-bottom:7px}
@@ -114,8 +142,7 @@
  .lib-drop{position:fixed;inset:22% 5vw}
 }
 @media(max-height:555px) and (min-width:741px){
- .lib-note strong{display:none}
- .lib-note{padding:9px;font-size:11px}
+ .lib-note{display:none}
  .lib-inspector .lib-help{padding:10px 0}
 }
 @media(max-width:326px){

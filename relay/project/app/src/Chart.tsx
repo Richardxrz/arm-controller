@@ -3,6 +3,7 @@ import {Activity,Pause,Play} from 'lucide-react'
 import {bus,useStateBus} from './engine.ts'
 import {type Frame,findFrame,clamp,palette,joints,lightInk,darkInk} from './signal.ts'
 import {reasons,type LoadRow} from './loads.ts'
+import {PlotWindow,plotRefresh} from './plotWindow.ts'
 import {IconBtn,PanelTitle,Picker,tint} from './ui.tsx'
 
 const pad={left:43,right:22,top:12,bottom:29}
@@ -128,9 +129,19 @@ export function Chart({loads,clip,time,focus=-1,inspect}:ChartProps){
     canvas.setAttribute('aria-label','六个关节的角度变化')
     ref.current!.appendChild(canvas)
     const ctx=canvas.getContext('2d')!
-    let w=0,h=0,job=0,prev=-100
-    const schedule=()=>{if(!job&&!document.hidden)job=requestAnimationFrame(tick)}
-    wake.current=schedule
+    const series=new PlotWindow()
+    const scene=canvas.closest('main')?.querySelector('.scene')
+    let w=0,h=0
+    let inView=typeof IntersectionObserver==='undefined'
+    const redraw=plotRefresh(bus.sampleSubscribe,draw)
+    const refresh=()=>{
+      const {clip,frozen,loads}=state.current
+      if(!loads)series.clear()
+      const visible=inView&&w>0&&h>0&&!document.hidden&&!scene?.classList.contains('full')
+      // 只在可见且实时跟随时订阅新批次。回放、暂停和指针悬停由显式更新唤醒。
+      redraw.update(visible,!clip&&!frozen)
+    }
+    wake.current=refresh
     const resize=()=>{
       const dpr=Math.min(window.devicePixelRatio||1,1.5)
       w=canvas.clientWidth;h=canvas.clientHeight
@@ -138,19 +149,16 @@ export function Chart({loads,clip,time,focus=-1,inspect}:ChartProps){
       if(canvas.width!==width)canvas.width=width
       if(canvas.height!==height)canvas.height=height
       ctx.setTransform(dpr,0,0,dpr,0,0)
-      schedule()
+      refresh()
     }
-    const tick=(now:number)=>{
-      job=0
+    function draw(){
       if(document.hidden)return
-      if(now-prev<31.8){schedule();return}
-      prev=now
       const {clip,time,muted,span,frozen,focus,loads}=state.current
-      if(!clip&&!frozen)schedule()
       const raw=clip||frozen||bus.samples
       if(!raw.length)return
-      const samples=loads?bus.loadStudy.series(clip?raw:raw.slice(Math.max(0,findFrame(raw,Math.max(0,raw[raw.length-1].t-31))))):raw
-      canvas.setAttribute('aria-label',loads?'六轴输出扭矩估算，单位牛米':'六个关节的角度变化')
+      const samples=loads?series.read(bus.loadStudy,raw,!!clip):raw
+      const label=loads?'六轴输出扭矩估算，单位牛米':'六个关节的角度变化'
+      if(canvas.getAttribute('aria-label')!==label)canvas.setAttribute('aria-label',label)
       const length=samples[samples.length-1].t
       const width=clip?Math.max(.01,Math.min(span,length)):span
       const start=clip?clamp((time||0)-width*.52,0,Math.max(0,length-width)):0
@@ -163,11 +171,19 @@ export function Chart({loads,clip,time,focus=-1,inspect}:ChartProps){
       }
     }
     const observer=new ResizeObserver(resize)
+    const intersection=typeof IntersectionObserver==='undefined'?null:new IntersectionObserver(entries=>{
+      inView=!!entries.at(-1)?.isIntersecting
+      refresh()
+    })
+    const full=scene&&typeof MutationObserver!=='undefined'?new MutationObserver(refresh):null
+    if(scene)full?.observe(scene,{attributes:true,attributeFilter:['class']})
+    intersection?.observe(canvas)
     resize();observer.observe(canvas)
-    document.addEventListener('visibilitychange',schedule)
+    document.addEventListener('visibilitychange',refresh)
     return ()=>{
-      document.removeEventListener('visibilitychange',schedule)
-      observer.disconnect();cancelAnimationFrame(job)
+      redraw.dispose();wake.current=()=>{}
+      document.removeEventListener('visibilitychange',refresh)
+      intersection?.disconnect();full?.disconnect();observer.disconnect()
       canvas.remove();plots.set(key,canvas)
     }
   },[])

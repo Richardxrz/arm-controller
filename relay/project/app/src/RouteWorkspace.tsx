@@ -1,5 +1,5 @@
 import {useLayoutEffect,useState,type MouseEvent} from 'react'
-import {ArrowRight,Check,ClipboardCheck,GitCompareArrows,Network,Pencil,RotateCcw,Table2,TriangleAlert,X} from 'lucide-react'
+import {ArrowRight,Check,ClipboardCheck,GitCompareArrows,Network,Workflow,Pencil,RotateCcw,Table2,TriangleAlert,X} from 'lucide-react'
 import {bus} from './engine.ts'
 import {Sheet} from './mac/Sheet.tsx'
 import {copyRows} from './MappingStore.ts'
@@ -8,6 +8,9 @@ import {routeMap,type RouteLane} from './RouteMap.ts'
 import {joints,palette} from './signal.ts'
 import {IconBtn,tint} from './ui.tsx'
 import './RouteWorkspace.css'
+import './routeEdit.css'
+
+const canvasView=-2
 
 export function useRouteWorkspace(editor:Editor,done:()=>void){
   const [graph,openGraph]=useState<number|null>(null)
@@ -46,7 +49,7 @@ export function useRouteWorkspace(editor:Editor,done:()=>void){
     }
   }
   const request=(e:MouseEvent<HTMLButtonElement>)=>map.confirm?inspect(e):commit()
-  return {graph,map,review,open,locate,restore,inspect,request,commit,close:()=>show(false),table:()=>openGraph(null)}
+  return {graph,map,editor,canvas:graph===canvasView,openCanvas:()=>openGraph(canvasView),review,open,locate,restore,inspect,request,commit,close:()=>show(false),table:()=>openGraph(null)}
 }
 export type RouteWorkspace=ReturnType<typeof useRouteWorkspace>
 
@@ -55,12 +58,13 @@ export function RouteTitle({view}:{view:RouteWorkspace}){
   return <div className="route-title">
     <div><h1>输入映射</h1>
       <div className="route-tabs" role="group" aria-label="映射视图">
-        <button aria-pressed={view.graph===null} onClick={view.table}><Table2 size={14}/>表格编辑</button>
-        <button aria-pressed={view.graph!==null} onClick={()=>view.open()} title="查看输入来源、通道与仿真关节的连接"><Network size={14}/>连接图</button>
+        <button aria-pressed={view.graph===null} onClick={view.table} title="简单模式 · 逐行编辑输入映射"><Table2 size={14}/>表格编辑</button>
+        <button aria-pressed={view.graph!==null&&!view.canvas} onClick={()=>view.open()} title="查看输入来源、通道与仿真关节的连接"><Network size={14}/>连接图</button>
+        <button data-open-patch="" aria-pressed={view.canvas} onClick={view.openCanvas} title="高级模式 · 拖动节点，连接通道与关节"><Workflow size={14}/>节点编辑</button>
       </div>
     </div>
     {manual?<p className="route-override-note">{manual} 由手动值接管，应用前请审查。</p>:
-    <p>{view.graph===null?'切换方案只更新预览，点击「应用映射」后生效。':'连接图显示草稿。点关节查看差异，点通道编辑。'}</p>}
+    <p>{view.graph===null?'简单模式 · 编辑草稿，点击「应用映射」后生效。':view.canvas?'高级模式 · 连线只改变草稿，点击「应用映射」后生效。':'连接图显示草稿。点关节查看差异，点通道编辑。'}</p>}
   </div>
 }
 

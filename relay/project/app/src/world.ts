@@ -1,6 +1,8 @@
 import * as T from 'three'
 import {OrbitControls} from 'three/examples/jsm/controls/OrbitControls.js'
 import {useGPU} from './studio.ts'
+import {displayPerf} from './displayPerf.ts'
+import {frameRate,MotionBudget,RenderPacer,renderRatio} from './renderPacing.ts'
 import {finishes,sheetOpacity} from './finish.ts'
 import {bounds,model} from './model.ts'
 import {expandFrame,orbitPath,progress} from './orbit.ts'
@@ -8,6 +10,8 @@ import {bindGestures} from './gestures.ts'
 import {oblique,projection} from './framing.ts'
 import {bus} from './engine.ts'
 import {home} from './signal.ts'
+import {JointCue} from './inspector.ts'
+import {showCoords,VisualPass,type VisualMode} from './visualMode.ts'
 import {attachDisplay} from './toolMesh.ts'
 import {software} from './software.ts'
 
@@ -16,10 +20,11 @@ export type CameraState={
   position:T.Vector3;target:T.Vector3;extent:T.Vector3;zoom:number;adaptive:boolean
 }
 export type StageParams={
+  cameraChanged?:()=>void; visual?:()=>VisualMode;
   saved:CameraState|null;
   payload:SVGSVGElement; showPayload:()=>boolean;
   root:HTMLDivElement; overlay:HTMLElement; gizmo:SVGSVGElement; position:HTMLDivElement;
-  pose:(now:number)=>number[]; live:()=>boolean; selected:()=>number; onPick:(i:number)=>void; onCenter:()=>void
+  pose:(now:number)=>number[]; live:()=>boolean; selected:()=>number; activity?:()=>number; onPick:(i:number)=>void; onCenter:()=>void
 }
 const cameraDirections:Record<CameraView,number[]>={
   斜视:oblique,正视:[0,.045,1],侧视:[1,.08,.001],俯视:[0,1,.0001]
@@ -35,8 +40,9 @@ function prepare(root:HTMLDivElement){
   scene.add(arm.frame)
   const camera=new T.OrthographicCamera(-300,300,240,-240,1,5000)
   const context=canvas.getContext('webgl2',{alpha:true,antialias:false,depth:false,powerPreference:'high-performance'})
-  // Reserve the shell material index before preparing the depth-buffered CPU path.
-  arm.ensureShell()
+  // 软件光栅器需要提前展开所有索引，WebGL 则按需生成外壳。
+  if(context&&bus.finish!=='樱铠')arm.reserveShell()
+  else arm.ensureShell()
   const syncTool=attachDisplay(arm,!context)
   syncTool(bus.loadStudy.settings.tool)
   const engine=context?useGPU(canvas,context,scene,camera):software(canvas,camera,arm)
@@ -63,13 +69,30 @@ export function createViewer(params:StageParams){
   unused=null
   const {canvas,camera,context,engine,arm}=stage
   if(canvas.parentElement!==root)root.appendChild(canvas)
-  root.dataset.mode=context?'webgl':'cpu'
+  const path=context?'webgl':'cpu'
+  root.dataset.mode=path
+  const reports=params.live()
+  const cue=reports&&context?new JointCue():null
+  const pass=reports?new VisualPass():null
+  let lastVisual:VisualMode='realistic'
+  let lastInput=-1
+  const pacer=new RenderPacer(),budget=new MotionBudget()
+  let onScreen=true,lost=false,blurred=!document.hasFocus(),modal=false,checkAfter=0
+  let paused:boolean|undefined
+  const covered=()=>blurred||modal
+  const blocked=()=>lost||!onScreen||document.hidden
+  const syncPause=()=>{
+    const next=blocked()||covered()
+    if(reports&&paused!==next){paused=next;displayPerf.pause(next)}
+  }
   const controls=new OrbitControls(camera,canvas)
   controls.enableDamping=true;controls.dampingFactor=.17
   controls.minZoom=.33;controls.maxZoom=5.5;controls.panSpeed=.86
   controls.maxPolarAngle=Math.PI/2+.12;controls.rotateSpeed=.71
   controls.zoomSpeed=.8
-  let w=0,h=0,size=new T.Vector3(),req=0,alive=true,previous=-100
+  let w=0,h=0,size=new T.Vector3(),req=0,alive=true
+  let resizePending=true,ratio=0,light=false,drew=false,sceneDirty=true
+  let grid:boolean|undefined,dark:boolean|undefined
   let force=true,cameraChanged=true
   let adaptive=params.saved?.adaptive??true,dragging=false
   let scale=0,rulerRoom=104,topTools=false
@@ -80,16 +103,43 @@ export function createViewer(params:StageParams){
     if(top!==topTools||room!==rulerRoom)scale=0
     topTools=top;rulerRoom=room
   }
-  const schedule=()=>{if(alive&&!req&&!document.hidden)req=requestAnimationFrame(tick)}
+  const schedule=()=>{if(alive&&!req&&!blocked())req=requestAnimationFrame(tick)}
   const invalidate=()=>{force=true;schedule()}
+  const wake=()=>{
+    if(!alive)return
+    syncPause()
+    pacer.reset()
+    if(blocked()){cancelAnimationFrame(req);req=0;return}
+    invalidate()
+  }
+  const checkModal=()=>{
+    const next=!!document.querySelector('dialog[open]:not(.gesture-panel)')
+    checkAfter=performance.now()+150
+    if(next!==modal){modal=next;wake()}
+  }
+  const focus=()=>{blurred=false;checkModal();wake()}
+  const blur=()=>{blurred=true;wake()}
+  const visibility=()=>{checkModal();wake()}
+  const contextLost=()=>{lost=true;wake()}
+  const restored=()=>{lost=false;sceneDirty=resizePending=true;wake()}
+  const modeChanged=()=>{budget.reset();wake()}
+  // 数据到达再唤醒静止的工作台，并给 50 ms 的显示插值留出收尾时间。
+  let interpolateUntil=0
+  const sample=()=>{
+    if(!alive||blocked()||bus.manual.every(v=>v!==null))return
+    interpolateUntil=performance.now()+85
+    schedule()
+  }
   const changed=()=>{if(dragging)adaptive=false;cameraChanged=true;schedule()}
   controls.addEventListener('change',changed)
-  const frame=()=>{
-    const width=Math.max(1,root.clientWidth),heightPx=Math.max(1,root.clientHeight)
-    if(width<2||heightPx<2)return
-    if(w!==width||h!==heightPx){
-      w=width;h=heightPx;scale=0;layout()
-      engine.resize(w,h)
+  const frame=(measure=true)=>{
+    if(measure||!w||!h){
+      const width=root.clientWidth,heightPx=root.clientHeight
+      if(width<2||heightPx<2)return
+      if(w!==width||h!==heightPx){
+        w=width;h=heightPx;scale=0;layout()
+        resizePending=true
+      }
     }
     const aspect=w/h
     projection(camera,aspect,size,h,topTools)
@@ -113,11 +163,15 @@ export function createViewer(params:StageParams){
     fromSize:T.Vector3,toSize:T.Vector3,startZoom:number,finalZoom:number,zoomClock?:ReturnType<typeof progress>}
   let transition:Tween|null=null
   const stopMove=()=>{if(transition)adaptive=false;transition=null}
-  const dragStart=()=>{dragging=true;stopMove()}
-  const dragEnd=()=>{dragging=false}
+  let pendingDamping=false
+  const dragStart=()=>{dragging=pendingDamping=true;stopMove()}
+  const dragEnd=()=>{dragging=false;params.cameraChanged?.()}
   // Discard any remaining drag momentum before a preset or direct manipulation.
   // Do not let a previous orbit continue underneath the user's next gesture.
   const steady=()=>{
+    // 同一次滚动序列只需清理一次先前拖拽的惯性。
+    if(!pendingDamping&&!dragging){camera.updateMatrixWorld();return}
+    pendingDamping=false
     const held=camera.position.clone(),pivot=controls.target.clone()
     controls.enableDamping=false;controls.update()
     controls.target.copy(pivot);camera.position.copy(held);controls.update()
@@ -127,6 +181,7 @@ export function createViewer(params:StageParams){
   controls.addEventListener('start',dragStart)
   controls.addEventListener('end',dragEnd)
   const moveTo=(destination:T.Vector3,direction:T.Vector3,extent:T.Vector3,zoom:number,duration:number)=>{
+    params.cameraChanged?.()
     const from=camera.position.clone().sub(controls.target).normalize()
     const center=controls.target.clone()
     if(bus.reduced||!duration){
@@ -151,7 +206,7 @@ export function createViewer(params:StageParams){
     camera.zoom=T.MathUtils.lerp(m.startZoom,m.finalZoom,z)
     size.lerpVectors(m.fromSize,m.toSize,k)
     if(k>=1&&z>=1)transition=null
-    frame()
+    frame(false)
   }
   let lastMask=-1,finish='',skin=''
   const surface=()=>{
@@ -170,10 +225,13 @@ export function createViewer(params:StageParams){
     })
     finish=bus.finish
   }
+  const fixedBoxes=new Map<CameraView,T.Box3>()
   let lastStudy:typeof bus.loadStudy|undefined
   const layers=()=>{
     if(lastMask===bus.hiddenMotors&&skin===bus.finish&&lastStudy===bus.loadStudy)return
     lastStudy=bus.loadStudy
+    sceneDirty=true
+    fixedBoxes.clear()
     stage.syncTool(lastStudy.settings.tool)
     root.dataset.payload=lastStudy.settings.tool.enabled?'step':'manual'
     root.dataset.grams=String(lastStudy.rig.tool.grams)
@@ -196,16 +254,23 @@ export function createViewer(params:StageParams){
     const aim=camera.clone()
     aim.position.copy(direction).multiplyScalar(1300)
     aim.lookAt(0,0,0);aim.updateMatrixWorld()
-    arm.pose(useCurrent?params.pose(performance.now()):home)
     layers()
-    const box=bounds(arm,aim)
-    // 默认构图同时容纳工作姿态和 CAD 零位。主动点「居中适配」仍只对当前姿态取景。
+    // 固定姿态的精确投影按视角缓存，显隐、换肤及附件变化会清空缓存。
+    let fixed: T.Box3|undefined
     if(!useCurrent){
-      arm.pose([0,0,0,0,0,0]);box.union(bounds(arm,aim))
-      arm.pose(params.pose(performance.now()));box.union(bounds(arm,aim))
+      fixed=fixedBoxes.get(mode)
+      if(!fixed){
+        arm.pose(home)
+        fixed=bounds(arm,aim)
+        arm.pose([0,0,0,0,0,0])
+        fixed.union(bounds(arm,aim))
+        fixedBoxes.set(mode,fixed)
+      }
     }
-    const center=box.getCenter(new T.Vector3()).applyMatrix4(aim.matrixWorld)
     arm.pose(params.pose(performance.now()))
+    const box=bounds(arm,aim)
+    if(fixed)box.union(fixed)
+    const center=box.getCenter(new T.Vector3()).applyMatrix4(aim.matrixWorld)
     moveTo(center,direction,box.getSize(new T.Vector3()),1,animate?-1:0)
   }
   // Project the eight cached corners of each part instead of scanning the
@@ -258,25 +323,70 @@ export function createViewer(params:StageParams){
   let prevPose:number[]=[]
   function tick(now:number){
     req=0
-    if(!alive||document.hidden)return
+    if(!alive||blocked())return
+    if(now>=checkAfter)checkModal()
     if(w===0||h===0)frame()
     if(w===0||h===0)return
-    if(now-previous<(context?13.6:31.5)){schedule();return}
-    previous=now
-    if(params.live())schedule()
-    if(transition){advance(now);if(transition)schedule()}
+    const dim=covered()
+    const interactive=!!transition||dragging||cameraChanged
+    if(!pacer.ready(now,frameRate(path,interactive,dim))){schedule();return}
+    if(reports&&now<interpolateUntil)schedule()
+    const started=performance.now()
     controls.enableDamping=!bus.reduced
-    controls.update()
+    if(transition){advance(now);if(transition)schedule()}
+    else controls.update()
     const pose=params.pose(now)
     const moved=pose.some((v,i)=>v!==prevPose[i])
-    if(!force&&!cameraChanged&&!moved)return
-    arm.pose(pose)
+    const low=budget.light(now,displayPerf.mode,path,drew&&(cameraChanged||moved),dim)
+    if(low)schedule() // 静止后仍需一次完整清晰度绘制，包括暂停回放的视口。
+    const input=reports?(params.activity?.()??-1):-1
+    const inputChanged=input!==lastInput
+    const visual=reports?(params.visual?.()??'realistic'):'realistic'
+    const visualChanged=visual!==lastVisual
+    if(!force&&!inputChanged&&!visualChanged&&!cameraChanged&&!moved&&low===light){
+      if(reports&&!req)displayPerf.idle()
+      return
+    }
+    if(moved||force)arm.pose(pose)
     prevPose=pose
     layers()
     surface()
-    keepInFrame()
-    engine.draw(bus.prefs.grid,skin==='樱铠'||!(lastMask&1))
-    if(bus.prefs.coords && (force||bus.manual.every(v=>v!==null)||now-lastPosition>126||lastPosition<0)){
+    if(moved||sceneDirty||cameraChanged)keepInFrame()
+    const shadowChanged=sceneDirty||moved||visualChanged
+    const nextRatio=renderRatio(path,w,h,window.devicePixelRatio,low)
+    const resizeNeeded=resizePending||ratio!==nextRatio
+    if(inputChanged||shadowChanged||cameraChanged||resizeNeeded||grid!==bus.prefs.grid||dark!==bus.prefs.dark){
+      if(resizeNeeded){
+        engine.resize(w,h,nextRatio)
+        ratio=nextRatio;resizePending=false
+      }
+      if('ready' in engine&&!engine.ready(now)){
+        if(!root.dataset.preparing)root.dataset.preparing='yes'
+        force=true;schedule();return
+      }
+      if(root.dataset.preparing)delete root.dataset.preparing
+      light=low
+      const refresh=visualChanged||sceneDirty||dark!==bus.prefs.dark
+      grid=bus.prefs.grid;dark=bus.prefs.dark
+      const base=skin==='樱铠'||!(lastMask&1)
+      if(pass&&refresh&&(visualChanged||visual!=='realistic')){
+        pass.prepare(arm.parts,arm.materials,visual,dark,skin==='樱铠',lastMask)
+      }
+      const paint=(materials=arm.materials)=>{
+        if(cue&&(inputChanged||refresh))cue.select(arm.parts,input,bus.prefs.dark)
+        if(cue&&input>=0)cue.draw(()=>engine.draw(grid!,base,shadowChanged,visual))
+        else engine.draw(grid!,base,shadowChanged,visual,input,dark,materials)
+      }
+      // Keep inspection materials local to this draw, including nested key cues.
+      if(pass&&visual!=='realistic')pass.draw(paint)
+      else paint()
+      lastInput=input;lastVisual=visual
+      sceneDirty=false;drew=true
+      const elapsed=performance.now()-started
+      budget.submitted(now,elapsed,dim)
+      if(reports)displayPerf.frame(now,elapsed,canvas.width/w,path,light)
+    }
+    if(showCoords(visual,bus.prefs.coords) && (force||bus.manual.every(v=>v!==null)||now-lastPosition>126||lastPosition<0)){
       // J5 origin in the URDF base frame, in millimetres, not a calibrated TCP.
       arm.pivots[5].getWorldPosition(point)
       const values=[point.x,-point.z,point.y]
@@ -306,8 +416,23 @@ export function createViewer(params:StageParams){
     }
     force=cameraChanged=false
   }
-  document.addEventListener('visibilitychange',invalidate)
-  canvas.addEventListener('webglcontextrestored',invalidate)
+  const visibilityObserver=typeof IntersectionObserver==='undefined'?null:new IntersectionObserver(entries=>{
+    if(!alive||!entries.length)return
+    const visible=entries[entries.length-1].isIntersecting
+    if(visible!==onScreen){onScreen=visible;wake()}
+  })
+  visibilityObserver?.observe(root)
+  const unsubscribe=displayPerf.subscribe(modeChanged)
+  const stopSamples=reports?bus.sampleSubscribe(sample):null
+  const stopManual=reports?bus.liveSubscribe(schedule):null
+  document.addEventListener('visibilitychange',visibility)
+  document.addEventListener('focusin',checkModal,true)
+  window.addEventListener('resize',invalidate)
+  window.addEventListener('focus',focus)
+  window.addEventListener('blur',blur)
+  canvas.addEventListener('webglcontextlost',contextLost)
+  canvas.addEventListener('webglcontextrestored',restored)
+  checkModal();syncPause()
   if(params.saved){
     const s=params.saved
     controls.target.copy(s.target)
@@ -328,9 +453,10 @@ export function createViewer(params:StageParams){
   const hitAt=(x:number,y:number)=>{
     camera.updateMatrixWorld()
     ray.setFromCamera(screenPoint(x,y),camera)
-    return ray.intersectObjects(arm.parts,false).find(hit=>hit.object.visible)?.object as T.Mesh|undefined
+    return ray.intersectObjects(arm.parts.filter(p=>p.visible),false)[0]?.object as T.Mesh|undefined
   }
   const shift=(offset:T.Vector3)=>{
+    params.cameraChanged?.()
     camera.position.add(offset)
     controls.target.add(offset)
     controls.update()
@@ -393,6 +519,7 @@ export function createViewer(params:StageParams){
       return {adaptive,position:camera.position.clone(),target:controls.target.clone(),zoom:camera.zoom,extent:size.clone()}
     },
     zoom:(k:number)=>{
+      params.cameraChanged?.()
       adaptive=false
       // A button zoom takes over the visible scale while a preset finishes its orbit.
       // Additional clicks accumulate against the button target only.
@@ -411,13 +538,24 @@ export function createViewer(params:StageParams){
     },
     dispose:()=>{
       alive=false;cancelAnimationFrame(req)
+      cue?.dispose();pass?.dispose()
       resize.disconnect()
       controls.removeEventListener('start',dragStart)
       controls.removeEventListener('end',dragEnd)
       controls.removeEventListener('change',changed);controls.dispose()
       unbind()
-      canvas.removeEventListener('webglcontextrestored',invalidate)
-      document.removeEventListener('visibilitychange',invalidate)
+      visibilityObserver?.disconnect()
+      stopSamples?.();stopManual?.()
+      unsubscribe()
+      canvas.removeEventListener('webglcontextlost',contextLost)
+      canvas.removeEventListener('webglcontextrestored',restored)
+      document.removeEventListener('visibilitychange',visibility)
+      document.removeEventListener('focusin',checkModal,true)
+      window.removeEventListener('resize',invalidate)
+      window.removeEventListener('focus',focus)
+      window.removeEventListener('blur',blur)
+      if(reports)displayPerf.pause(true)
+      delete root.dataset.preparing
       canvas.remove()
       release();unused=stage
       expiry=window.setTimeout(release,30000)

@@ -4,7 +4,9 @@ import {useStateBus,bus} from '../engine.ts'
 import {collection} from '../appearance.ts'
 import {saveProject,isDesktop} from '../bridge.ts'
 import {IconBtn,Switch} from '../ui.tsx'
-import {decodeProject,describe,encodeProject,projectLimit,type Project} from '../project.ts'
+import {decodeProject,describe,encodeProject,freshWorkspace,projectLimit,type Project} from '../project.ts'
+import {handoff} from './handoff.ts'
+import {Recovery} from './Recovery.tsx'
 import {Sheet} from './Sheet.tsx'
 import {keepLimit,differences} from './savePoints.ts'
 import {checkpoint,listSnapshots,listKept,keepSnapshot,readSnapshot,removeSnapshot,setAutosave,useHistory,type Snapshot,type SavedPoint} from './storage.ts'
@@ -13,7 +15,8 @@ import './projects.css'
 
 const stamp=(iso:string)=>new Date(iso).toLocaleString('zh-CN',{hour12:false})
 const failed=(e:unknown)=>e instanceof Error?e.message:'文件读取失败，请检查文件是否完整。'
-type Pending={source:string;value:Project}
+type Pending={source:string;value:Project;demo?:boolean}
+const example=():Pending=>({source:'交接示例 · 模拟录制',value:handoff(),demo:true})
 let previous:Project|null=null
 const describeRow=(p:ReturnType<typeof describe>)=>p.clips+' 个片段 · '+p.samples.toLocaleString('zh-CN')+' 帧 · '+p.devices+' 个来源'
 
@@ -25,12 +28,16 @@ function Comparison({now,next}:{now:Project;next:Project}){
     now.look.scheme!==next.look.scheme?modes[now.look.scheme]+' → '+modes[next.look.scheme]:'',
     now.look.finish!==next.look.finish?now.look.finish+' → '+next.look.finish:''
   ].filter(Boolean).join(' · ')
+  const a=now.workspace??freshWorkspace(),b=next.workspace??freshWorkspace()
   const clauses=[
     ['录制片段',diff.clips?(now.clips.length!==next.clips.length?now.clips.length+' → '+next.clips.length+' 个':diff.clips+' 个片段内容或顺序有变化'):''],
     ['输入来源',diff.sources?diff.sources+' 个来源有变化':''],
     ['输入映射',diff.axes.join('、')],
     ['工作台外观',diff.look?(appearance||'背景、颜色或面板样式有变化'):''],
-    ['负载参数',diff.profile?'参数有变化':'']
+    ['负载参数',diff.profile?'参数有变化':''],
+    ['参数来源',JSON.stringify(a.evidence)!==JSON.stringify(b.evidence)?'参数依据有变化':''],
+    ['工作台布局',JSON.stringify(a.layout)!==JSON.stringify(b.layout)?'面板组合或尺寸有变化':''],
+    ['模型视角',JSON.stringify(a.viewpoint)!==JSON.stringify(b.viewpoint)?(b.viewpoint?.view??'默认视角'):'']
   ].filter(([,v])=>v)
   return <div className="project-compare">
     <strong>{clauses.length?'与当前项目的差异':'与当前已应用的配置和录制一致'}</strong>
@@ -46,7 +53,7 @@ export function ProjectInfo(){
   const title=mode==='unavailable'?'请导出文件':!enabled?'手动存档':mode==='queued'||mode==='saving'?'存档中…':mode==='saved'?'已在本机存档':'项目与存档'
   return <><FolderOpen size={14}/>{title}</>
 }
-export function Projects({close,restored}:{close:()=>void;restored:()=>void}){
+export function Projects({close,restored,sources,sample}:{sample:boolean;close:()=>void;restored:()=>void;sources:()=>void}){
   const state=useStateBus()
   const status=useHistory()
   const [list,setList]=useState<Snapshot[]>([])
@@ -59,7 +66,7 @@ export function Projects({close,restored}:{close:()=>void;restored:()=>void}){
   const [message,announce]=useState('')
   const [error,warn]=useState('')
   const [confirm,ask]=useState<string|null>(null)
-  const [pending,stage]=useState<Pending|null>(null)
+  const [pending,stage]=useState<Pending|null>(()=>sample?example():null)
   const file=useRef<HTMLInputElement>(null)
   const mounted=useRef(true)
   useEffect(()=>()=>{mounted.current=false},[])
@@ -82,9 +89,9 @@ export function Projects({close,restored}:{close:()=>void;restored:()=>void}){
     const value=decodeProject(await f.text())
     if(mounted.current)stage({source:f.name,value})
   })
-  const download=(project?:Project)=>void run(async()=>{
+  const download=(project?:Project,legacy=false)=>void run(async()=>{
     if(bus.record)throw Error('请先停止录制')
-    saveProject(encodeProject(project??bus.snapshot()))
+    saveProject(encodeProject(project??bus.snapshot(),legacy))
     if(!isDesktop)announce('已请求下载，请在浏览器中确认文件已保存。')
   })
   const replace=()=>{
@@ -125,7 +132,7 @@ export function Projects({close,restored}:{close:()=>void;restored:()=>void}){
   const startName=(v:Project)=>{warn('');announce('');ask(null);rename('');nameFor(v)}
   return <Sheet title="项目与存档" close={stop} kind="project-sheet">
     <header className="sheet-head"><div><h2>项目与存档</h2>
-      <small>{naming?'保留本机副本':pending?'打开前预览':'本机工作区 · '+(apple?'⌘ S':'Ctrl S')}</small></div>
+      <small>{naming?'保留本机副本':pending?pending.value.workspace?'新版工程 · 打开前预览':'旧版工程 · 使用默认布局与视角':'本机工作区 · '+(apple?'⌘ S':'Ctrl S')}</small></div>
       <div><IconBtn label="关闭项目面板" icon={X} onClick={close}/></div>
     </header>
     <div key={naming?'naming':pending?'preview':'list'} className="sheet-scroll project-content">
@@ -148,9 +155,10 @@ export function Projects({close,restored}:{close:()=>void;restored:()=>void}){
         <p className="sheet-caption">保存{pending?'正在预览的项目':'当前已应用的配置与录制'}，不会被最近存档轮换掉。更换设备或清理本机数据前，请另行导出 .relay 文件。</p>
       </form>:pending?<div className="open-confirm">
         <h3>切换到这个项目？</h3>
+        {pending.demo&&<p className="sample-note">这份合成示例共有 121 帧，第 61 帧有一次中断。可直接导出预览副本。确认切换后点「完整片段」，查看事件和两个配置版本。</p>}
         <p>{stamp(now.created)} · {pending.value.look.finish}材质</p>
         <Comparison now={current} next={pending.value}/>
-        <p>当前的 {state.captures.length-1} 个片段、输入来源、映射、外观与负载参数会被替换。未应用的映射和手动角度会清空，录制只用于回放。</p>
+        <p>当前的 {state.captures.length-1} 个片段、输入来源、映射、外观、布局、视角和参数会被替换。未应用的映射和手动角度会清空，录制只用于回放。</p>
         <p>切换后可以撤回一次。下方操作只针对正在预览的项目。</p>
         <div className="project-files">
           <button className="link-action" disabled={locked} onClick={()=>download(pending.value)}><Download size={14}/>导出预览副本</button>
@@ -166,7 +174,15 @@ export function Projects({close,restored}:{close:()=>void;restored:()=>void}){
           <button className="mac-primary" aria-label="导出项目文件" disabled={locked} onClick={()=>download()}>
             <Download size={16}/>导出 .relay</button>
         </div>
-        <p className="sheet-caption">项目文件保留角度精度和中断标记。只包含已应用的配置与已完成的录制，外部模型文件、按键历史及本机方案库不会打包。</p>
+        <p className="sheet-caption">新版工程保存已应用的配置、录制、布局、视角和参数来源。分享前请核对自定义名称和来源说明。外部模型、输入日志与个人方案库不随工程导出。</p>
+        <div className="project-files"><button className="link-action project-evidence" disabled={waiting} onClick={sources}>
+          <Bookmark size={14}/>参数来源 · 已标注 {Object.keys(state.evidence).length} / 4 组</button>
+          <button className="link-action" disabled={locked} onClick={()=>{cancel();stage(example())}}>预览交接示例<ChevronRight size={14}/></button></div>
+        <details className="project-legacy">
+          <summary>与 0.19–0.21 版协作</summary>
+          <p className="sheet-caption">兼容版保留六轴数值与中断点、映射和当前参数，省略新增加的布局、视角、来源说明和录制过程中的配置历史。</p>
+          <button className="link-action" disabled={locked} onClick={()=>download(undefined,true)}><Download size={14}/>导出兼容版 .relay</button>
+        </details>
         {previous&&<button className="link-action project-undo" disabled={locked} onClick={()=>{cancel();stage({source:'切换前的项目',value:previous!})}}>
           <RotateCcw size={14}/>撤回上次项目切换</button>}
         <div className="look-rule"/>
@@ -182,7 +198,8 @@ export function Projects({close,restored}:{close:()=>void;restored:()=>void}){
           <Switch label="本机自动存档" checked={status.enabled} change={()=>setAutosave(!status.enabled)}/>
         </div>
         <p className="sheet-caption">{!available||status.mode==='unavailable'?'本机存储不可用或空间不足，请导出项目文件。':
-          status.enabled?'录制、映射、来源、外观或参数变更后保留最近 3 份。本机存档不能替代导出备份。':'已暂停自动保存。现有存档保留，可手动存档或导出文件。'}</p>
+          status.enabled?'录制、布局、视角或配置变更后保留最近 3 份。本机存档不能替代导出备份。':'已暂停自动保存。现有存档保留，可手动存档或导出文件。'}</p>
+        <Recovery locked={locked} revision={status.revision} enabled={status.enabled} run={run} restored={restored}/>
         <div className="project-head"><strong><History size={15}/>最近存档</strong>
           <button className="link-action" disabled={locked||status.mode==='saving'} onClick={()=>void run(async()=>{
             if(!await checkpoint())throw Error('未完成存档，请导出项目文件')

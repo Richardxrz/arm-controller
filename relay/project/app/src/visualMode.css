@@ -1,0 +1,44 @@
+/* 工程与线框使用独立底色，外层工作台的背景、皮肤与投影保持不变。 */
+.workspace .viewport:is([data-visual=engineering],[data-visual=wireframe]){background:#eef3f8}
+[data-theme=dark] .workspace .viewport:is([data-visual=engineering],[data-visual=wireframe]){background:#142030}
+.workspace .scene .zoom.tools .ib.visual-control{margin-top:0}
+.workspace .scene .zoom.tools .ib.visual-control::before{display:none}
+.workspace .scene-head .tools .ib:disabled{opacity:.4;cursor:default}
+@media(min-width:1001px) and (min-height:641px){
+  .workspace .scene:not(.full)>.zoom.tools{bottom:max(50%,165px)}
+}
+.visual-panel.gesture-panel{width:min(300px,calc(100vw - 20px))}
+.visual-panel .visual-options{display:grid;gap:4px;margin-bottom:12px}
+.visual-panel .visual-options button{
+  text-align:left;display:grid;grid-template-columns:21px minmax(0,1fr) 15px;justify-items:start;
+  gap:8px;padding:9px 10px;align-items:center;border-radius:12px;color:var(--medium);
+  border:1px solid transparent;
+}
+.visual-options span{display:flex;flex-direction:column;gap:3px}
+.visual-options b{font-size:13px;font-weight:570}
+.visual-options small{font-size:11.5px;line-height:1.4;font-weight:430;color:var(--soft)}
+.visual-panel .visual-options [aria-pressed=true]{
+  color:var(--accent);background:var(--active);border-color:color-mix(in srgb,var(--accent) 20%,transparent)
+}
+.visual-panel .visual-demo{
+  display:flex;align-items:center;gap:7px;margin-top:8px;width:100%;min-height:32px;
+  border-radius:12px;font-size:12px;font-weight:540;background:var(--subtle);color:var(--accent)
+}
+@media(max-height:440px){
+  .visual-panel.gesture-panel section{padding-block:8px}
+  .visual-panel.gesture-panel header,.visual-panel .visual-options{margin-bottom:5px}
+  .visual-panel .visual-options button{padding-block:5px}
+}
+
+/* 保留透明场景对周围留白的使用，纯色观察区与相邻面板边缘对齐。 */
+.workspace .scene:not(.full)>.viewport:is([data-visual=engineering],[data-visual=wireframe]){
+  border-radius:20px;overflow:hidden;box-shadow:inset 0 0 0 1px var(--rim)
+}
+@media(min-width:1001px) and (min-height:641px){
+  .work-layout[data-size=desktop][data-side=right][data-secondary=bottom]:not([data-docked],[data-layout=demo])>.scene:not(.full)>.viewport:is([data-visual=engineering],[data-visual=wireframe]){
+    clip-path:inset(0 0 var(--gap) var(--pad) round 20px)
+  }
+  .work-layout[data-size=desktop][data-layout=model][data-side=right][data-secondary=bottom]:not([data-docked])>.scene:not(.full)>.viewport:is([data-visual=engineering],[data-visual=wireframe]){
+    clip-path:inset(0 0 0 var(--pad) round 20px)
+  }
+}

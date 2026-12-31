@@ -1,0 +1,88 @@
+<style>
+  #pre {
+    --boot-ink:#281e29;--boot-soft:#695868;--boot-tint:#9b3b60;--boot-sheet:#fffc;
+    position:fixed;inset:0;z-index:1;display:grid;place-items:center;
+    background:radial-gradient(ellipse at 8% 16%,#fff3ed,transparent 70%),linear-gradient(135deg,#f3d6e1,#ebe6f7);
+    color:var(--boot-ink);font:14px/1.5 system-ui,"Microsoft YaHei UI",sans-serif;
+  }
+  #pre .boot-card {
+    box-sizing:border-box;width:min(314px,calc(100vw - 40px));padding:33px 22px 28px;border:1px solid #fff9;
+    background:var(--boot-sheet);border-radius:28px;text-align:center;
+    box-shadow:0 20px 50px -24px #63274047,inset 0 1px #fff5;
+  }
+  #pre strong {display:flex;align-items:center;justify-content:center;gap:9px;font:650 28px/1.2 system-ui;letter-spacing:-1px}
+  #pre svg {width:33px;height:30px;fill:currentColor}
+  #pre p {margin:12px 0 0;color:var(--boot-soft);font-size:13px}
+  #pre .boot-pulse {display:flex;justify-content:center;gap:6px;margin:17px auto 1px}
+  #pre .boot-pulse b {width:6px;height:6px;border-radius:50%;background:var(--boot-tint)}
+  #pre [hidden] {display:none}
+  #pre button {cursor:pointer;border:0;background:var(--boot-ink);color:#fff;border-radius:12px;
+    padding:9px 20px;font:inherit;font-size:13px;margin:18px auto 0}
+  #pre button:focus-visible {outline:2px solid var(--boot-tint);outline-offset:3px}
+  @media(prefers-reduced-motion:no-preference){
+    #pre .boot-pulse b {animation:relay-pulse 1.25s ease-in-out infinite}
+    #pre .boot-pulse b:nth-child(2){animation-delay:.14s}
+    #pre .boot-pulse b:last-child{animation-delay:.28s}
+    @keyframes relay-pulse {0%,75%,100%{opacity:.22;transform:translateY(0)}36%{opacity:1;transform:translateY(-3px)}}
+  }
+  @media(prefers-color-scheme:dark){
+    #pre {--boot-ink:#fff3f8;--boot-soft:#d6c3cf;--boot-tint:#f2a1c1;--boot-sheet:#302630dd;
+      background:radial-gradient(ellipse at 8% 16%,#472d3d,transparent 75%),linear-gradient(135deg,#271e2a,#1b1b29)}
+    #pre .boot-card {border-color:#fff2;box-shadow:0 20px 50px -24px #0008,inset 0 1px #fff1}
+    #pre button {color:#281e29}
+  }
+</style>
+<script>
+  // Install before the module tag so a fast failure is visible even when
+  // the browser has not parsed the loading card yet.
+  function relayModuleError(event) {
+    if (!(event.target instanceof HTMLScriptElement) || event.target.type !== 'module') return
+    const show = () => window.dispatchEvent(new Event('relay:startup-error'))
+    if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', show, {once:true})
+    else show()
+  }
+  window.addEventListener('error', relayModuleError, true)
+</script>
+</head>
+<body>
+  <div id="root">
+    <main id="pre">
+      <div class="boot-card">
+        <strong><svg viewBox="0 0 40 36" aria-hidden="true"><path d="M1 31 15.2 5h8.1L9.1 31ZM13 31 27.2 5h8.1L21.1 31Zm12 0 6.8-12.5 6.7 12.5Z"/></svg>Relay</strong>
+        <p role="status" id="boot-text">正在载入工作台和模型</p>
+        <div class="boot-pulse" aria-hidden="true"><b></b><b></b><b></b></div>
+        <button id="boot-retry" type="button" hidden>重新加载</button>
+        <noscript><p>请在浏览器中启用 JavaScript，再打开此页面。</p></noscript>
+      </div>
+    </main>
+  </div>
+  <script>
+    (() => {
+      const boot = document.getElementById('pre')
+      const text = document.getElementById('boot-text')
+      const retry = document.getElementById('boot-retry')
+      const wait = setTimeout(() => {
+        text.textContent = '仍在载入，可继续等待或重新加载。'
+        retry.hidden = false
+      }, 15000)
+      const failure = () => {
+        clearTimeout(wait)
+        boot.querySelector('.boot-pulse').hidden = true
+        text.textContent = navigator.onLine === false ? '当前处于离线状态，请联网后重试。' : '工作台未能载入，请检查网络后重试。'
+        retry.hidden = false
+      }
+      retry.addEventListener('click', () => location.reload())
+      window.addEventListener('relay:startup-error', failure)
+      const observer = new MutationObserver(() => {
+        if (boot.isConnected) return
+        clearTimeout(wait)
+        window.removeEventListener('relay:startup-error', failure)
+        window.removeEventListener('error', relayModuleError, true)
+        observer.disconnect()
+      })
+      observer.observe(document.getElementById('root'), {childList:true})
+    })()
+  </script>
+  <script type="module" src="/web/entry.ts"></script>
+</body>
+</html>

@@ -2,7 +2,6 @@ import {useLayoutEffect,useRef,useState,type PointerEvent as PadPointer} from 'r
 import {ArrowLeft,Gamepad2,RotateCcw} from 'lucide-react'
 import {axisView} from './pad.ts'
 import {centered,nudge,stickAt} from './example.ts'
-import './example.css'
 
 const valueText=(n:number)=>Math.abs(n)<.005?'0.00':n.toFixed(2)
 

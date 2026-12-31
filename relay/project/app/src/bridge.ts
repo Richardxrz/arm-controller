@@ -1,10 +1,12 @@
 import type {NativePorts} from './controller/ports.ts'
 import {ingestPacket} from './measure.ts'
-import {Hz, sensorFrame} from './signal.ts'
+import {previewLoop,type PreviewPolicy} from './previewLoop.ts'
 type Native = {
   stream: {connect:(cb:(batch:number[][])=>void)=>void}
   begin:()=>void
   saveProject:(text:string)=>void
+  saveRecording:(text:string)=>void
+  saveMapping:(text:string)=>void
   saveCsv:(csv:string)=>void
   saveInputCsv:(csv:string)=>void
   saveControllerCsv:(csv:string)=>void
@@ -20,7 +22,7 @@ let native:Native|undefined
 let observer:NativePorts|undefined
 export const nativePorts=()=>observer
 
-export function startBridge(ingest:(t:number,raw:number[])=>boolean, state:(s:string)=>void, result:(msg:string,error?:boolean)=>void, receive:()=>void, invalid:()=>void, malformed:()=>void) {
+export function startBridge(ingest:(t:number,raw:number[])=>boolean, state:(s:string)=>void, result:(msg:string,error?:boolean)=>void, receive:()=>void, invalid:()=>void, malformed:()=>void, preview:PreviewPolicy) {
   if(isDesktop) {
     const script=document.createElement('script')
     script.src='qrc:///qtwebchannel/qwebchannel.js'
@@ -33,7 +35,7 @@ export function startBridge(ingest:(t:number,raw:number[])=>boolean, state:(s:st
         native.stream.connect(batch=>{
           if(ingestPacket(batch,ingest,invalid,malformed))receive()
         })
-        native.saved.connect(msg=>result(msg,!['CSV 已导出','负载参数已导出','项目已导出'].includes(msg)))
+        native.saved.connect(msg=>result(msg,!['CSV 已导出','负载参数已导出','项目已导出','片段已导出','映射已导出'].includes(msg)))
         native.begin()
         state('Qt 6 · C++')
       })
@@ -41,20 +43,9 @@ export function startBridge(ingest:(t:number,raw:number[])=>boolean, state:(s:st
     document.head.appendChild(script)
     return
   }
-  const start=performance.now()
-  let tick=0
-  window.setInterval(()=>{
-    const now=Math.floor((performance.now()-start)*Hz/1000)
-    // Browsers may throttle a background page. Never build up a replay backlog.
-    if(tick<now-Hz*2)tick=now-Hz*2
-    if(tick>=now)return
-    while(tick<now) {
-      const t=++tick/Hz
-      ingest(t,sensorFrame(t))
-    }
-    receive()
-  },20)
-  state('离线预览')
+  const protocol=window.location.protocol
+  state(protocol==='https:'||protocol==='http:'?'在线预览':'离线预览')
+  return previewLoop(ingest,receive,preview)
 }
 export function saveCSV(csv:string,loads=false){
   if(native){if(loads)native.saveLoads(csv);else native.saveCsv(csv);return}
@@ -88,7 +79,23 @@ export function saveProject(text:string){
   }
   download(text,'Relay-Project-','relay')
 }
-function download(text:string,prefix:string,ext:'csv'|'json'|'relay'){
+export function saveMapping(text:string){
+  if(isDesktop){
+    if(!native?.saveMapping)throw Error('桌面端尚未就绪，无法导出映射')
+    native.saveMapping(text)
+    return
+  }
+  download(text,'Relay-输入映射-','json')
+}
+export function saveRecording(text:string){
+  if(isDesktop){
+    if(!native?.saveRecording)throw Error('桌面端尚未就绪，无法导出片段')
+    native.saveRecording(text)
+    return
+  }
+  download(text,'Relay-Clip-','relayclip')
+}
+function download(text:string,prefix:string,ext:'csv'|'json'|'relay'|'relayclip'){
   const url=URL.createObjectURL(new Blob([text],{type:ext==='csv'?'text/csv;charset=utf-8;':'application/json'}))
   const link=document.createElement('a')
   link.href=url; link.download=prefix+new Date().toISOString().replace(/[:.]/g,'-')+'.'+ext

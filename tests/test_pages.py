@@ -1,12 +1,14 @@
 """验证 Pages 的公开文件清单、新旧入口和相对路径。"""
 from __future__ import annotations
 
+import json
+import shutil
 import tempfile
 import unittest
 from pathlib import Path
 from unittest.mock import patch
 
-from tools import build_pages as pages
+from tools import build_pages as pages, relay_web as web
 
 
 class PagesTest(unittest.TestCase):
@@ -36,8 +38,7 @@ class PagesTest(unittest.TestCase):
         pages.build_site()
         relay = self.out / "relay"
         expected = {
-            "index.html": pages.DIST / "index.html",
-            "Relay-CAD.js": pages.DIST / "Relay-CAD.js",
+            **{rel.removeprefix("relay/"): src for rel, src in web.public_files().items()},
             "compare/index.html": pages.RELAY / "负载示例" / "六轴负载对照.html",
         }
         files = {p.relative_to(relay).as_posix() for p in relay.rglob("*") if p.is_file()}
@@ -54,22 +55,58 @@ class PagesTest(unittest.TestCase):
         self.assertFalse((self.out / "index.html").exists())
         self.assertEqual(unexpected.read_bytes(), b"local")
 
-    def test_installers_and_release(self) -> None:
+    def test_online_first(self) -> None:
         pages.build_site()
-        home = (self.out / "index.html").read_text(encoding="utf-8")
-        root = "https://github.com/Richardxrz/arm-controller/releases/latest"
-        self.assertIn(f'href="{root}"', home)
-        for asset in ("Relay-Setup-x64.exe", "Relay-Mac.zip", "Relay-Windows-x64.zip",
-                      "Relay-Offline.html", "SHA256SUMS.txt"):
-            self.assertIn(f'href="{root}/download/{asset}"', home)
+        home = (self.out / "index.html").read_text(encoding="utf8")
+        self.assertIn('class="action primary" href="relay/"', home)
+        for key in ("project", "handoff", "devices", "mapping", "layout", "library", "replay", "smooth", "gamepad-demo", "controller-demo", "logs-demo"):
+            self.assertIn(f'href="relay/#{key}"', home)
+        self.assertNotIn(".exe", home)
         self.assertNotIn("archive/refs/heads", home)
-        photo = "asset/relay-0.21.0.jpg"
+        self.assertIn("/releases/tag/relay-v0.21.0", home)
+        self.assertIn("/releases/download/relay-v0.21.0/Relay-Mac.zip", home)
+        photo = "asset/relay-0.22.0.jpg"
         self.assertIn(f'src="{photo}"', home)
         self.assertTrue((self.out / photo).is_file())
-        self.assertIn('<span class="version">0.21.0</span>', home)
+        self.assertIn('<span class="version">0.22.0</span>', home)
         self.assertIn("输入观察", home)
-        self.assertIn("0.21.0", (pages.RELAY / "project/app/package.json").read_text(encoding="utf8"))
-        for older in ("0.17.0", "0.18.0"):
+        self.assertEqual(json.loads((web.APP / "package.json").read_text(encoding="utf8"))["version"], "0.22.0")
+        for older in ("0.17.0", "0.18.0", "0.21.0"):
             name = f"asset/relay-{older}.jpg"
             self.assertEqual((self.out / name).read_bytes(), (pages.PAGES / name).read_bytes())
-        self.assertIn("新版 Relay 0.21.0", (self.out / "demo/index.html").read_text(encoding="utf-8"))
+        self.assertIn("新版 Relay 0.22.0", (self.out / "demo/index.html").read_text(encoding="utf8"))
+
+    def test_reject_unapproved_resource_and_changed_bytes(self) -> None:
+        folder = self.out.parent / "copy"
+        shutil.copytree(web.WEB, folder)
+        with patch.object(web, "WEB", folder):
+            web.public_files()
+            for extra in ("photo.jpg", "assets/anything-0123456789ab.js", "assets/debug.map", "private.stEp"):
+                path = folder / extra
+                path.write_bytes(b"local")
+                with self.assertRaisesRegex(ValueError, "未允许"):
+                    pages.build_site()
+                self.assertFalse((self.out / "relay").exists())
+                path.unlink()
+            with next(folder.glob("assets/main-*.js")).open("ab") as f:
+                f.write(b"edited")
+            with self.assertRaisesRegex(ValueError, "校验失败"):
+                pages.build_site()
+
+    def test_reject_other_paths_in_web_entry(self) -> None:
+        folder = self.out.parent / "copy"
+        shutil.copytree(web.WEB, folder)
+        path = folder / "index.html"
+        source = path.read_text(encoding="utf8")
+        for target in ("../private", "https://example.invalid/", "./assets/missing.js"):
+            path.write_text(source + f'<script src="{target}"></script>', encoding="utf8")
+            with self.assertRaisesRegex(ValueError, "无效资源"):
+                web.inspect_web(folder)
+
+    def test_generation_is_repeatable(self) -> None:
+        def snapshot():
+            return {p.relative_to(self.out): web.fingerprint(p) for p in self.out.rglob("*") if p.is_file()}
+        pages.build_site()
+        initial = snapshot()
+        pages.build_site()
+        self.assertEqual(snapshot(), initial)

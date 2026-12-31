@@ -1,6 +1,6 @@
-import {ChevronDown,Activity,ArrowUpRight,Pause,Radio,Palette,Orbit,Grid2X2,Tag,Sun,Moon,SlidersHorizontal,Contrast,PanelTop,Search,X,Settings2,MousePointer2} from 'lucide-react'
+import {PanelsTopLeft,Gauge,ChevronDown,Activity,ArrowUpRight,Pause,Radio,Palette,Orbit,Grid2X2,Tag,Sun,Moon,SlidersHorizontal,Contrast,PanelTop,Search,X,Settings2,MousePointer2} from 'lucide-react'
 import {useEffect,useRef,useState} from 'react'
-import {useLive,useStateBus} from './engine.ts'
+import {useLive,useStatusBus} from './engine.ts'
 import {bus} from './engine.ts'
 import {tools,type RunCommand,type Tool} from './mac/commands.ts'
 import {collection} from './appearance.ts'
@@ -14,7 +14,7 @@ function Recording(){
 }
 
 export function Island({page,inspect,mode,run,pinned}:{page:number;inspect:()=>void;mode:()=>void;run:RunCommand;pinned:Tool[]}){
-  const {record,rate,reception,active,devices,running,plotPaused,prefs,look}=useStateBus()
+  const {record,rate,reception,active,devices,running,plotPaused,prefs,look}=useStatusBus()
   const [open,reveal]=useState(false)
   const root=useRef<HTMLDivElement>(null)
   const trigger=useRef<HTMLButtonElement>(null)
@@ -83,11 +83,13 @@ export function Island({page,inspect,mode,run,pinned}:{page:number;inspect:()=>v
             <output>{look.material==='solid'?100:look.opacity}%</output>
           </label>
           <div className="cc-tools">
+            <button aria-label="控制中心 · 画面性能" onClick={()=>launch('performance')}><Gauge size={14}/>性能</button>
             <button onClick={()=>launch('gesture')}><MousePointer2 size={14}/>手势</button>
             <button onClick={()=>launch('edit')}><PanelTop size={14}/>工具栏</button>
             <button onClick={()=>launch('prefs')}><Settings2 size={14}/>设置</button>
           </div>
           <div className="cc-tools cc-project">
+            <button className="cc-layout" aria-label="控制中心 · 工作台布局" onClick={()=>launch('layout')}><PanelsTopLeft size={14}/>工作台布局</button>
             <button aria-label="控制中心 · 项目与存档" onClick={()=>launch('project')}><ProjectInfo/><small>{apple?'⌘ S':'Ctrl S'}</small></button>
           </div>
           <div className="cc-folded">

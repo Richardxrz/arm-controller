@@ -1,11 +1,15 @@
-import {useEffect, useReducer} from 'react'
-import {Activity, ChevronRight, SlidersHorizontal, Workflow} from 'lucide-react'
+import {useEffect, useReducer, useState, useSyncExternalStore} from 'react'
+import {Activity, ChartSpline, ChevronRight, SlidersHorizontal, Workflow} from 'lucide-react'
 import {bus} from './engine.ts'
 import {joints, palette, type Device} from './signal.ts'
 import {PanelTitle, tint} from './ui.tsx'
 import {deviceSnapshot} from './telemetry.ts'
+import {deferred} from './mac/Deferred.tsx'
+import {sourceShelf} from './io/sourceShelf.ts'
 import './deviceDiagnostics.css'
 
+const Center=deferred<{device:Device;inputs?:()=>void;close:()=>void}>('来源与历史',
+  ()=>import('./io/SourceCenter.tsx').then(m=>m.SourceCenter))
 type Snapshot = ReturnType<typeof deviceSnapshot>
 const displayIntervalMs = 100
 const statusNames = {
@@ -14,7 +18,8 @@ const statusNames = {
 }
 const format = (n: number | null) => n === null ? '—' : (Math.abs(n) < .05 ? 0 : n).toFixed(1)
 
-function SessionSummary({session}: {session: Snapshot['session']}) {
+function SessionSummary({session,open}: {session: Snapshot['session'];open:()=>void}) {
+  const list=useSyncExternalStore(sourceShelf.subscribe,sourceShelf.read)
   return <section className="panel telemetry-session" aria-label="整体数据流">
     <h2><Activity size={16}/>整体数据流</h2>
     <dl>
@@ -23,6 +28,9 @@ function SessionSummary({session}: {session: Snapshot['session']}) {
       <div><dt>时间戳跳过</dt><dd>{session.missing} 帧</dd></div>
       <div><dt>重复或倒序</dt><dd>{session.repeat} 帧</dd></div>
     </dl>
+    <button type="button" className="secondary source-launch" onClick={open} aria-label="来源与历史">
+      <ChartSpline size={16}/>来源与历史{list.length>0&&<b>{list.length}</b>}<ChevronRight size={14}/>
+    </button>
   </section>
 }
 
@@ -72,9 +80,11 @@ function JointLinks({links, map}: {links: Snapshot['links']; map: () => void}) {
   </article>
 }
 
-export function DeviceDiagnostics({device, map}: {device: Device; map: () => void}) {
+export function DeviceDiagnostics({device, map, inputs}: {device: Device; map: () => void;inputs?:()=>void}) {
+  const [history,show]=useState(false)
   const [, refresh] = useReducer((i: number) => i + 1, 0)
   useEffect(() => {
+    if(history)return
     // Keep the display independent of the simulator's sample rate.
     let previous = performance.now()
     return bus.liveSubscribe(() => {
@@ -83,13 +93,14 @@ export function DeviceDiagnostics({device, map}: {device: Device; map: () => voi
       previous = now
       refresh()
     })
-  }, [])
+  }, [history])
+  if(history)return <Center device={device} inputs={inputs} close={()=>show(false)}/>
   const snapshot = deviceSnapshot(device, bus)
   return <>
     <div className="device-detail telemetry-grid">
       <InputChannels snapshot={snapshot}/>
       <JointLinks links={snapshot.links} map={map}/>
     </div>
-    <SessionSummary session={snapshot.session}/>
+    <SessionSummary session={snapshot.session} open={()=>show(true)}/>
   </>
 }

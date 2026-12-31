@@ -18,52 +18,7 @@
 #include <QPointer>
 #include <QRegularExpression>
 
-namespace relay::project {
-inline constexpr qsizetype maxBytes=32*1024*1024;
-struct Summary {int clips;int frames;};
-
-// 原生边界只验证项目结构和数量上限。数值范围、字段关联由项目编辑器负责。
-inline std::optional<Summary> inspect(const QByteArray &data){
-    if(data.size()>maxBytes)return {};
-    const auto root=QJsonDocument::fromJson(data).object();
-    const auto created=root.value("created").toString();
-    if(root.size()!=8||root.value("format").toString()!="relay-project"||root.value("version").toInt()!=1||
-       !created.contains('T')||!QDateTime::fromString(created,Qt::ISODateWithMs).isValid()||
-       !root.value("look").isObject()||!root.value("profile").isObject()||!root.value("clips").isArray())return {};
-    const auto devices=root.value("devices").toArray(),routes=root.value("routes").toArray(),clips=root.value("clips").toArray();
-    if(devices.size()<5||devices.size()>17||routes.size()!=6||clips.size()>12)return {};
-    for(const auto item:devices){
-        const auto device=item.toObject();
-        if(!device.value("id").isString()||!device.value("active").isBool()||
-           (device.contains("name")&&!device.value("name").isString()))return {};
-    }
-    for(const auto item:routes){
-        const auto route=item.toObject();
-        if(!route.value("source").isString()||!route.value("gain").isDouble()||!route.value("flip").isBool()||
-           (route.contains("rate")&&!route.value("rate").isBool()))return {};
-        if(route.contains("pair")){
-            const auto pair=route.value("pair").toArray();
-            if(pair.size()!=2||!pair.at(0).isString()||!pair.at(1).isString())return {};
-        }
-    }
-    Summary summary{int(clips.size()),0};
-    for(const auto item:clips){
-        const auto clip=item.toObject();
-        const auto frames=clip.value("frames").toArray();
-        if(clip.size()!=3||!clip.value("name").isString()||!clip.value("date").isString()||
-           frames.size()<2||frames.size()>12001)return {};
-        for(const auto row:frames){
-            const auto values=row.toArray();
-            if(values.size()!=8)return {};
-            for(int i=0;i<7;i++)if(!values.at(i).isDouble())return {};
-            const auto cut=values.at(7).toInt(-1);
-            if(cut!=0&&cut!=1)return {};
-        }
-        summary.frames+=int(frames.size());
-    }
-    return summary;
-}
-}
+#include "exchange.hpp"
 
 class Source final: public QObject {
     Q_OBJECT
@@ -182,6 +137,31 @@ public slots:
             emit saved(tr("负载参数格式错误"));return;
         }
         writeFile(QString::fromUtf8(profile.toJson(QJsonDocument::Compact)),false,true);
+    }
+    void saveMapping(const QString &text){
+        if(saving_)return;
+        if(text.size()>relay::project::maxMappingBytes||!text.isValidUtf16()){
+            emit saved(tr("映射文件过大或编码错误"));return;
+        }
+        const auto data=text.toUtf8();
+        if(!relay::project::mappingValid(data)){emit saved(tr("映射格式有误，未导出"));return;}
+        if(qApp->arguments().contains("--verify")){
+            qApp->setProperty("mappingBytes",int(data.size()));emit saved(tr("映射已导出"));return;
+        }
+        saveAs(data,tr("导出映射方案"),QStringLiteral("json"),QStringLiteral("Relay-输入映射-"),tr("映射已导出"));
+    }
+    void saveRecording(const QString &text){
+        if(saving_)return;
+        if(text.size()>relay::project::maxClipBytes||!text.isValidUtf16()){
+            emit saved(tr("录制文件过大或编码错误"));return;
+        }
+        const auto data=text.toUtf8();
+        const int n=relay::project::recordingSize(data);
+        if(!n){emit saved(tr("片段格式有误，未导出"));return;}
+        if(qApp->arguments().contains("--verify")){
+            qApp->setProperty("recordingFrames",n);emit saved(tr("片段已导出"));return;
+        }
+        saveAs(data,tr("导出完整片段"),QStringLiteral("relayclip"),QStringLiteral("Relay-Clip-"),tr("片段已导出"));
     }
     void saveProject(const QString &text){
         if(saving_)return;

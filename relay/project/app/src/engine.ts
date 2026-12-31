@@ -9,9 +9,12 @@ import {DisplayClock} from './display.ts'
 import {saveCSV,startBridge} from './bridge.ts'
 
 type Entry={ id:number; time:string; msg:string; kind:'ok'|'info'|'warn'|'record' }
-type Capture={ id:number; name:string; frames:Frame[]; date:string }
+type Capture=Recording & { id:number }
 import {isFinish,storedFinish} from './finish.ts'
-import type {Project} from './project.ts'
+import {freshWorkspace,decodeRecording,recordingLimit,type Recording,type Project} from './project.ts'
+import {TraceBuilder,type Setup} from './captureContext.ts'
+import {workspaceLayout} from './layout.ts'
+import {parseEvidence,parseViewpoint,invalidateEvidence,type EvidenceMap,type Viewpoint} from './workspaceState.ts'
 import {readLook,appearanceKey,darkFor,type Look} from './appearance.ts'
 const readSettings=()=>{
   try{
@@ -33,6 +36,25 @@ class Engine{
   captures:Capture[]=[{id:0,name:'六轴联动演示',date:'内置示例',frames:clipDemo()}]
   record:Frame[]|null=null
   private startTime=0
+  private trace:TraceBuilder|null=null
+  evidence:EvidenceMap={}
+  viewpoint:Viewpoint|null=null
+  private switching=false
+  get workspaceId(){return this.projectEpoch}
+  private setup=():Setup=>({devices:this.devices,routes:this.routes,profile:this.loadStudy.settings,evidence:this.evidence})
+  setViewpoint=(value:Viewpoint)=>{
+    const next=parseViewpoint(value)
+    if(JSON.stringify(this.viewpoint)===JSON.stringify(next))return
+    this.viewpoint=next
+    this.projectChanged()
+  }
+  setEvidence=(input:EvidenceMap)=>{
+    const next=parseEvidence(input)
+    if(JSON.stringify(this.evidence)===JSON.stringify(next))return
+    this.evidence=next
+    this.trace?.mark('source')
+    this.projectChanged()
+  }
   mostRecent=0
   backend='启动中'
   prefs=readSettings()
@@ -44,6 +66,7 @@ class Engine{
   projectChanged=()=>{this.projectRevision++;this.update()}
   assemblyFinish=this.finish==='樱铠'?'粉晶':this.finish
   constructor(){
+    workspaceLayout.subscribe(()=>{if(!this.switching)this.projectChanged()})
     this.prefs={...this.prefs,sky:this.look.sky,dark:darkFor(this.look,!!this.systemDark?.matches)}
   }
   setLook=(look:Look,commit=true)=>{
@@ -68,7 +91,9 @@ class Engine{
   loadStudy=new LoadStudy(restore())
   configureLoad=(s:Settings)=>{
     const next=readModel(JSON.stringify(s))
+    this.evidence=invalidateEvidence(this.evidence,this.loadStudy.settings,next)
     this.loadStudy=new LoadStudy(next)
+    this.trace?.mark('settings')
     let saved=true
     try{localStorage.setItem(modelKey,JSON.stringify(next))}catch{saved=false}
     this.projectChanged();this.signal()
@@ -85,16 +110,55 @@ class Engine{
   private seq=0
   private tick=0
   private dataTick=0
+  private statusTick=0
   private lastPoll=0
-  private updateTimer=0
+  private started=false
+  private liveTimer?:number
+  private rateTimer?:number
   private observers=new Set<()=>void>()
   private liveObservers=new Set<()=>void>()
+  private statusObservers=new Set<()=>void>()
+  private sampleObservers=new Set<()=>void>()
   subscribe=(cb:()=>void)=>{this.observers.add(cb);return ()=>{this.observers.delete(cb)}}
-  liveSubscribe=(cb:()=>void)=>{this.liveObservers.add(cb);return ()=>{this.liveObservers.delete(cb)}}
+  sampleSubscribe=(cb:()=>void)=>{this.sampleObservers.add(cb);return ()=>{this.sampleObservers.delete(cb)}}
+  liveSubscribe=(cb:()=>void)=>{
+    this.liveObservers.add(cb);this.syncTimers()
+    return ()=>{this.liveObservers.delete(cb);this.syncTimers()}
+  }
+  statusSubscribe=(cb:()=>void)=>{
+    this.statusObservers.add(cb);this.syncTimers()
+    return ()=>{this.statusObservers.delete(cb);this.syncTimers()}
+  }
   getTick=()=>this.tick
   getDataTick=()=>this.dataTick
-  update=()=>{this.tick++;this.observers.forEach(cb=>cb())}
+  getStatusTick=()=>this.statusTick
+  private refreshStatus=()=>{this.statusTick++;this.statusObservers.forEach(cb=>cb())}
+  update=()=>{this.tick++;this.observers.forEach(cb=>cb());this.refreshStatus()}
   signal=()=>{this.dataTick++;this.liveObservers.forEach(cb=>cb())}
+  // 读数和采样诊断使用独立时钟。没有订阅者或页面隐藏时不唤醒 React。
+  private syncTimers=()=>{
+    if(!this.started)return
+    if(!document.hidden&&this.liveObservers.size){
+      this.liveTimer??=window.setInterval(this.signal,100)
+    }else if(this.liveTimer!==undefined){
+      window.clearInterval(this.liveTimer);this.liveTimer=undefined
+    }
+    if(document.hidden||!this.statusObservers.size){
+      if(this.rateTimer!==undefined){window.clearInterval(this.rateTimer);this.rateTimer=undefined}
+    }else if(this.rateTimer===undefined){
+      let previous=this.lastPoll,stamp=performance.now()
+      this.rateTimer=window.setInterval(()=>{
+        const now=performance.now()
+        if(now<=stamp)return
+        const running=this.running
+        this.rate=Math.round((this.lastPoll-previous)*1000/(now-stamp))
+        previous=this.lastPoll;stamp=now;this.firstBatch=false
+        // 录制按钮依赖运行状态，仅在启停边界唤醒普通订阅。
+        if(running!==this.running)this.update()
+        else this.refreshStatus()
+      },1000)
+    }
+  }
   get elapsed(){return this.record?.at(-1)?.t||0}
   get active(){return this.devices.filter(d=>d.active).length}
   get overrides(){return this.manual.filter(v=>v!==null).length}
@@ -110,6 +174,7 @@ class Engine{
     const stamp=performance.now()
     this.clock.arrive(this.last.t,stamp)
     this.reception.arrive(stamp)
+    if(!document.hidden)this.sampleObservers.forEach(cb=>cb())
     if(!this.running){this.firstBatch=true;this.update()}
   }
   connected=(id:string)=>!!this.devices.find(d=>d.id===id)?.active
@@ -137,6 +202,7 @@ class Engine{
     if(!d)return
     this.nextCut=true
     this.projectRevision++
+    this.trace?.mark('device')
     d.active=!d.active
     if(!d.active){
       if(id==='keys'){this.input.keys.clear();this.pressedCodes.clear()}
@@ -146,8 +212,11 @@ class Engine{
     this.signal()
   }
   add=(name:string)=>{
-    const d:Device={type:'node',id:'node'+(++this.seq),name,info:'Virtual · 2 CH',active:true}
+    let next=(++this.seq)%999999999||999999999
+    while(this.devices.some(d=>d.id==='node'+next))next=next%999999999+1
+    const d:Device={type:'node',id:'node'+next,name,info:'Virtual · 2 CH',active:true}
     this.projectRevision++
+    this.trace?.mark('device')
     this.devices.push(d)
     this.log('添加了 '+name,'ok')
     return d.id
@@ -156,12 +225,14 @@ class Engine{
     if(this.devices.find(d=>d.id===id)?.type!=='node')return
     this.nextCut=true
     this.projectRevision++
+    this.trace?.mark('device')
     this.devices=this.devices.filter(d=>d.id!==id)
     this.routes=this.routes.map((r,i)=>r.source.startsWith(id+'.')?defaults()[i]:r)
     this.log('移除了虚拟节点','warn')
   }
   setManual=(i:number,value:number|null)=>{
     const changed=(this.manual[i]===null)!==(value===null)
+    this.trace?.mark(value===null?'follow':'manual')
     this.manual[i]=value
     this.nextCut=true
     this.last={t:this.last.t,cut:true,v:mapped(this.routes,this.sources,this.manual).map((v,k)=>
@@ -170,6 +241,7 @@ class Engine{
     this.signal()
   }
   follow=()=>{
+    this.trace?.mark('follow')
     this.manual.fill(null)
     this.nextCut=true
     this.last={t:this.last.t,cut:true,v:mapped(this.routes,this.sources,this.manual).map((v,k)=>
@@ -178,6 +250,7 @@ class Engine{
     this.signal()
   }
   apply=(routes:Route[])=>{
+    this.trace?.mark('mapping')
     this.clearInput()
     const current=this.last.v
     this.projectRevision++
@@ -193,34 +266,46 @@ class Engine{
   beginCapture=()=>{
     if(this.record || !this.running || this.captures.length>=13)return
     this.startTime=this.last.t
+    this.trace=new TraceBuilder(this.startTime,this.setup())
     this.record=[{t:0,v:[...this.last.v]}]
     this.log('开始录制关节数据','record')
   }
   stopCapture=()=>{
     if(!this.record)return
-    if(this.record.length<2){this.record=null;this.toast('录制时间过短',true);return}
+    if(this.record.length<2){this.record=null;this.trace=null;this.toast('录制时间过短',true);return}
     const now=new Date()
     const name='工作台录制 '+clockText(now)
     const id=++this.seq
-    this.captures.unshift({id,name,date:now.toLocaleDateString('zh-CN'),frames:this.record})
+    this.captures.unshift({id,name,date:now.toLocaleDateString('zh-CN'),frames:this.record,trace:this.trace?.snapshot()})
     this.projectRevision++
     this.mostRecent=id
     const duration=fmt(this.elapsed)
-    this.record=null
+    this.record=null;this.trace=null
     this.log('录制完成 · '+duration,'ok')
     this.toast('录制已加入「数据回放」 · '+duration)
+  }
+  inProgress=():Recording|null=>{
+    if(!this.record||!this.trace||this.record.length<2)return null
+    const trace=this.trace.snapshot()
+    return {name:'恢复的录制',date:trace.started.slice(0,10),frames:this.record.slice(),trace}
   }
   private projectEpoch=0
   snapshot=():Project=>({
     created:new Date().toISOString(),look:{...this.committed},
     profile:this.loadStudy.settings,
+    workspace:{layout:workspaceLayout.snapshot(),viewpoint:this.viewpoint,evidence:this.evidence},
     devices:this.devices.map(d=>({...d})),routes:this.routes.map(r=>({...r})),
     // 完成的片段是不可变的，避免重复复制整段记录。
-    clips:this.captures.filter(c=>c.id!==0).map(({name,date,frames})=>({name,date,frames}))
+    clips:this.captures.filter(c=>c.id!==0).map(({name,date,frames,trace})=>({name,date,frames,...(trace?{trace}:{})}))
   })
   restoreProject=(project:Project)=>{
     if(this.record)throw Error('请先停止录制，再打开项目')
     const study=new LoadStudy(project.profile)
+    const view=project.workspace??freshWorkspace()
+    this.switching=true
+    try{workspaceLayout.replace(view.layout)}finally{this.switching=false}
+    this.viewpoint=view.viewpoint
+    this.evidence=view.evidence
     const demo=this.captures.find(c=>c.id===0)!
     this.projectEpoch++
     this.pressedCodes.clear()
@@ -247,20 +332,30 @@ class Engine{
     window.dispatchEvent(new Event('relay:project-change'))
     return retained
   }
+  appendRecording=(clip:Recording)=>{
+    if(this.captures.length+(this.record?1:0)>=13)throw Error('片段已满，请先删除一条')
+    const id=++this.seq
+    this.captures.unshift({...clip,id})
+    this.mostRecent=id
+    this.projectRevision++
+    this.log('已导入回放片段','ok')
+    this.toast('已导入 '+fmt(clip.frames.at(-1)!.t)+' 的片段')
+  }
   importClip=async(file:File)=>{
     const epoch=this.projectEpoch
     try{
+      const complete=/\.relayclip$/i.test(file.name)
+      if(complete){
+        if(file.size>recordingLimit)throw Error('完整片段不能超过 5 MB')
+        const clip=decodeRecording(await file.text())
+        if(this.projectEpoch===epoch)this.appendRecording(clip)
+        return
+      }
       if(file.size>2000000)throw Error('片段文件过大，请选择小于 2 MB 的 CSV')
       const frames=parseCSV(await file.text())
       if(this.projectEpoch!==epoch)return
-      if(this.captures.length+(this.record?1:0)>=13)throw Error('片段已满，请先删除一条')
-      const id=++this.seq
       const name=file.name.replace(/\.csv$/i,'').replace(/[\u0000-\u001f\u007f\u202a-\u202e\u2066-\u2069]/g,' ').trim().slice(0,48)
-      this.projectRevision++
-      this.captures.unshift({id,name:name||'导入片段',date:'已导入',frames})
-      this.mostRecent=id
-      this.log('已导入回放片段','ok')
-      this.toast('已导入 '+fmt(frames.at(-1)!.t)+' 的片段')
+      this.appendRecording({name:name||'导入片段',date:'已导入',frames})
     }catch(error){this.toast(error instanceof Error?error.message:'文件读取失败',true)}
   }
   export=(frames:Frame[])=>saveCSV(asCSV(frames))
@@ -272,7 +367,7 @@ class Engine{
     return true
   }
   private accept(t:number,raw:number[],interrupted=false){
-    if(interrupted)this.nextCut=true
+    if(interrupted){this.nextCut=true;this.trace?.mark('gap')}
     this.sources=sourceValues(t,raw,this.devices,this.input)
     const values=mapped(this.routes,this.sources,this.manual)
     for(let i=0;i<values.length;i++){
@@ -287,6 +382,7 @@ class Engine{
     if(this.record){
       if(t-this.startTime>durationLimit+.0001)this.stopCapture()
       else {
+        this.trace?.append(this.record.length,!!this.last.cut,this.setup)
         this.record.push({t:t-this.startTime,v:[...this.last.v],cut:this.last.cut})
         if(this.elapsed>=durationLimit-.0001)this.stopCapture()
       }
@@ -298,6 +394,8 @@ class Engine{
     this.signal()
   }
   start=()=>{
+    if(this.started)return
+    this.started=true
     // Before the first input there are only six unmodified default pad channels.
     for(let i=-30*Hz;i<0;i++)this.samples.push({t:i/Hz,v:sensorFrame(i/Hz).slice(0,6)})
     this.accept(0,sensorFrame(0))
@@ -305,7 +403,18 @@ class Engine{
     this.log('已加载 6 路输入映射')
     this.log('3 个虚拟设备已接入','ok')
     this.log('键鼠输入仅在窗口内生效')
-    startBridge(this.ingest,s=>{this.backend=s;this.update()},this.toast,this.arrive,this.reception.badFrame,this.reception.badPacket)
+    const syncPreview=startBridge(this.ingest,s=>{this.backend=s;this.update()},this.toast,
+      this.arrive,this.reception.badFrame,this.reception.badPacket,{
+        recording:()=>!!this.record,
+        paused:()=>{
+          this.rate=0;this.firstBatch=false
+          this.log('页面隐藏且未在录制，已暂停网页模拟采样')
+        },
+        resumed:ms=>{
+          this.nextCut=true
+          this.log('网页模拟已恢复，隐藏期间暂停 '+(ms/1000).toFixed(1)+' 秒，未补采')
+        }
+      })
     this.systemDark?.addEventListener('change',()=>{if(this.look.scheme==='auto')this.setLook(this.look,false)})
     const pressedCodes=this.pressedCodes
     const inactive=()=>!!document.querySelector('dialog[open],.island.expanded,.tab-host:not([hidden]) .lib-layout')
@@ -370,24 +479,30 @@ class Engine{
     document.addEventListener('focusin',e=>{
       if((e.target as HTMLElement)?.closest?.('input,textarea,select,dialog,[contenteditable=true],[role=dialog],[data-capture-keys]'))clear()
     })
-    document.addEventListener('visibilitychange',()=>{if(document.hidden)clear();else{this.update();this.signal()}})
+    document.addEventListener('visibilitychange',()=>{
+      syncPreview?.()
+      this.syncTimers()
+      if(document.hidden)clear();else{this.update();this.signal()}
+    })
     document.documentElement.addEventListener('pointerleave',leave)
     window.addEventListener('pointercancel',leave)
-    window.setInterval(()=>{if(!document.hidden)this.signal()},100)
-    this.updateTimer=performance.now()
-    let prev=0
-    window.setInterval(()=>{
-      const time=performance.now()
-      this.rate=Math.round((this.lastPoll-prev)*1000/(time-this.updateTimer))
-      prev=this.lastPoll;this.updateTimer=time;this.firstBatch=false
-      if(!document.hidden)this.update()
-    },1000)
+    this.syncTimers()
   }
 }
 export const bus=new Engine()
 export function useStateBus(){
   useSyncExternalStore(bus.subscribe,bus.getTick)
   return bus
+}
+export function useStatusBus(){
+  useSyncExternalStore(bus.statusSubscribe,bus.getStatusTick)
+  return bus
+}
+const held=()=>[bus.input.buttons,bus.input.wheel||0,...bus.input.keys].join('|')
+const coordinates=()=>bus.input.x.toFixed(2)+'|'+bus.input.y.toFixed(2)
+export function useInputBus(position=false){
+  useSyncExternalStore(bus.liveSubscribe,position?coordinates:held)
+  return useStateBus()
 }
 export function useLive(enabled=true){
   useSyncExternalStore(enabled?bus.liveSubscribe:bus.subscribe,enabled?bus.getDataTick:bus.getTick)
