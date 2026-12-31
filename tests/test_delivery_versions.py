@@ -1,4 +1,5 @@
 """版本来源和试用版标记的回归检查。不安装程序也不写入注册表。"""
+import json
 import re
 import unittest
 import tempfile
@@ -45,6 +46,30 @@ class DeliveryVersions(unittest.TestCase):
                 self.assertEqual({entry.date_time for entry in archive.infolist()},{(1980,1,1,0,0,0)})
                 self.assertEqual(archive.getinfo('Relay/SHA256.txt').external_attr>>16,0o100644)
                 self.assertEqual(archive.getinfo('Relay/build.sh').external_attr>>16,0o100755)
+
+    def test_app_lock_matches_manifest(self):
+        app=pkg.ROOT / 'project/app'
+        manifest=json.loads((app/'package.json').read_text('utf8'))
+        lock=json.loads((app/'package-lock.json').read_text('utf8'))
+        self.assertEqual(manifest['version'],pkg.VERSION)
+        self.assertEqual(lock['version'],pkg.VERSION)
+        for key in ('name','version','dependencies','devDependencies'):
+            self.assertEqual(lock['packages'][''][key],manifest[key])
+        # 只更新应用本身的版本。发布时不能把相同数字写进第三方依赖的声明。
+        modules=lock['packages']
+        for parent,name in [('react-dom','scheduler'),('vite','esbuild')]:
+            requirement=modules['node_modules/'+parent]['dependencies'][name]
+            version=modules['node_modules/'+name]['version']
+            alternatives=requirement.split(' || ')
+            self.assertEqual(len(alternatives),len(set(alternatives)))
+            # 当前两项使用 ^x.y.z。换用其他范围时以 npm ci 的依赖解析为准。
+            if all(re.fullmatch(r'\^\d+\.\d+\.\d+',v) for v in alternatives):
+                installed=tuple(map(int,version.split('.')))
+                def accepts(spec):
+                    lo=tuple(map(int,spec[1:].split('.')))
+                    width=1 if lo[0] else (2 if lo[1] else 3)
+                    return installed>=lo and installed[:width]==lo[:width]
+                self.assertTrue(any(accepts(item) for item in alternatives),parent)
 
     def test_source_versions(self):
         self.assertEqual(pkg.VERSION, pages.VERSION)

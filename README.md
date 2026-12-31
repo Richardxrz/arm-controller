@@ -10,7 +10,9 @@ Windows、macOS 和 Linux 可以使用同一版网页。内置示例无需连接
 
 **先选一种工作方式。** 打开[工作台布局](https://richardxrz.github.io/arm-controller/relay/#layout)，选择常用面板、位置和大小，点「保存预览」。可保留 8 套个人布局。点「应用布局」后，队友从工程中能看到这套排列，个人布局名称留在你的电脑上。[使用说明](relay/使用说明.md#个人布局) · [界面示例](relay/检查图/个人布局.jpg) · [验证记录](relay/验证/工作台布局0.29.md)
 
-**Linux 试用。** [Ubuntu 22.04 和 24.04](relay/Ubuntu%20试用.md) 分别提供 amd64 构建流程。登录 GitHub 后从 [Relay Ubuntu](https://github.com/Richardxrz/arm-controller/actions/workflows/relay-ubuntu.yml) 选择相应版本。开启下载并通过安装实测的运行会保留 7 天试用包。其他架构可先打开网页。
+**Linux 试用**　[Ubuntu 22.04 与 24.04 下载、校验及安装](relay/Ubuntu%20试用.md)　·　[后续构建记录](https://github.com/Richardxrz/arm-controller/actions/workflows/relay-ubuntu.yml)
+
+两个 amd64 包均已在对应系统完成安装与虚拟桌面启动验证。登录 GitHub 后可下载通过验证的试用包，有效期 7 天。其他架构可先打开网页。
 
 **保留常用排列和待导入的数据。** [输入映射](https://richardxrz.github.io/arm-controller/relay/#mapping)可在本机记住最近 24 份方案的节点位置。[设备与来源](https://richardxrz.github.io/arm-controller/relay/#devices)会显示快照余量。达到 8 份或总计 30 万点时，可原地管理记录并继续加入当前预览。
 

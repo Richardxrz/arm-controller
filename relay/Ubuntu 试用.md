@@ -1,5 +1,19 @@
 # Relay 的 Ubuntu 试用版
 
+## 0.29.0 试用包
+
+| 系统 | GitHub 下载 | 到期时间（北京时间） | 安装包大小 |
+| --- | --- | --- | --- |
+| Ubuntu 22.04 | [下载 ZIP](https://github.com/Richardxrz/arm-controller/actions/runs/53046017578/artifacts/18362699862) | 2027-01-08 06:10:48 | 107.5 MiB |
+| Ubuntu 24.04 | [下载 ZIP](https://github.com/Richardxrz/arm-controller/actions/runs/53046017578/artifacts/18364110027) | 2027-01-08 06:11:57 | 107.5 MiB |
+
+登录 GitHub 后选择与操作系统相符的 ZIP。下载有效期为 7 天，过期后可使用[网页工作台](https://richardxrz.github.io/arm-controller/relay/)或查看[后续构建](https://github.com/Richardxrz/arm-controller/actions/workflows/relay-ubuntu.yml)。安装包未签名。
+
+- [Ubuntu 22.04 验证记录](https://github.com/Richardxrz/arm-controller/actions/runs/53046017578/job/164256737450) · `Relay-0.29.0-Ubuntu-22.04-amd64.deb` 的 SHA-256 为 `e76ecbd94a2aaf70003c72f3d966d4c34b5abde29fea1c71512059b86d29ef82`。
+- [Ubuntu 24.04 验证记录](https://github.com/Richardxrz/arm-controller/actions/runs/53046017578/job/164256737195) · `Relay-0.29.0-Ubuntu-24.04-amd64.deb` 的 SHA-256 为 `81d0a698c7220d211db16eedf238f4eb5506ae8a17ed3963aa9c4ee98371b7f4`。
+
+两套系统都在 [b6d5b48](https://github.com/Richardxrz/arm-controller/commit/b6d5b4848d734c42da840a0e674c45e03c0bdd15) 上完成 13 项原生测试，安装后在虚拟 X11、Wayland 桌面分别启动。使用软件绘制和合成输入，未验证真实显卡与外设。
+
 ## 选择版本
 
 两份软件包分别面向 Ubuntu 22.04 和 24.04 的 amd64 桌面，适用于常见的 64 位 Intel 与 AMD 电脑。先在「设置 → 关于」中查看 Ubuntu 版本。也可以在终端运行 `lsb_release -rs` 和 `dpkg --print-architecture`。ARM64 和其他发行版请先用[网页工作台](https://richardxrz.github.io/arm-controller/relay/)。
@@ -9,7 +23,7 @@
 | Ubuntu 22.04 | `Relay-版本号-Ubuntu-22.04-amd64.deb` |
 | Ubuntu 24.04 | `Relay-版本号-Ubuntu-24.04-amd64.deb` |
 
-在 [Relay Ubuntu 构建记录](https://github.com/Richardxrz/arm-controller/actions/workflows/relay-ubuntu.yml) 选择对应的主分支运行。登录 GitHub 后向下滚动至 Artifacts，下载名称含系统版本的 ZIP。仅在维护者选择提供试用包、该系统的编译与验证通过后才会列出，保留 7 天。[GitHub 的下载说明](https://docs.github.com/actions/managing-workflow-runs-and-deployments/managing-workflow-runs/downloading-workflow-artifacts)介绍了权限与入口。
+在 [Relay Ubuntu 构建记录](https://github.com/Richardxrz/arm-controller/actions/workflows/relay-ubuntu.yml) 选择对应的主分支运行。登录 GitHub 后向下滚动至 Artifacts，下载名称含系统版本的 ZIP。仅在维护者选择提供试用包、该系统的编译与验证通过后才会列出，保留 7 天。[GitHub 的下载说明](https://docs.github.com/en/actions/how-tos/manage-workflow-runs/download-workflow-artifacts)介绍了权限与入口。
 
 ## 安装与启动
 
