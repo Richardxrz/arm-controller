@@ -1,0 +1,97 @@
+.mac-sheet.io-diagnostics{width:min(918px,calc(100vw - 24px));font-variant-numeric:tabular-nums}
+.io-diagnostics .sheet-head .mac-plain{padding:0 13px;gap:0}
+.io-diagnostics .sheet-head .mac-plain svg{margin-right:6px}
+.io-diagnostics .sheet-head .ib{margin-inline-start:6px}
+.io-diagnostics :is(h3,p,dl,dd,ul){margin:0}
+.io-diagnostics .sheet-scroll{padding:18px 21px}
+.dg-select,.dg-stats,.dg-work,.dg-read,.dg-more dl{display:grid;gap:14px;min-width:0}
+.dg-select{grid-template-columns:minmax(0,1.4fr) minmax(0,1fr);gap:20px}
+.dg-select label{display:flex;gap:10px;align-items:center;font-size:12px;color:var(--medium);min-width:0;white-space:nowrap}
+.dg-select select{min-width:0;flex:1;color:var(--text);background:var(--field);border:1px solid var(--line);border-radius:10px;padding:7px 11px;font:500 13px/1.3 var(--ui);text-overflow:ellipsis}
+.dg-stats{grid-template-columns:repeat(5,minmax(0,1fr));padding:20px 4px}
+.io-diagnostics :is(dt,.dg-axis,.dg-selection span){color:var(--soft);font-size:11.5px}
+.io-diagnostics dd{font:500 13px/1.4 var(--mono);letter-spacing:-.3px;overflow-wrap:anywhere;margin-top:3px}
+.dg-stats dd{font-size:17px;letter-spacing:-.65px}
+.dg-stats div+div{border-left:1px solid var(--edge-soft);padding-left:18px}
+.dg-work{grid-template-columns:minmax(0,1.94fr) minmax(252px,1fr)}
+.dg-curve,.dg-issues{border:1px solid var(--edge-soft);border-radius:17px;min-width:0}
+.dg-curve{background:color-mix(in srgb,var(--field) 57%,transparent);padding:12px 17px 14px}
+.dg-curve header,.dg-issues header,.dg-issues h3,.dg-axis,.dg-readout,.dg-issues header>div{display:flex;gap:7px;align-items:center;justify-content:space-between}
+.dg-curve header>div:first-child{display:flex;gap:7px;align-items:baseline;min-width:0;overflow-wrap:anywhere;color:var(--medium)}
+.dg-curve header strong{font:550 24px/1.3 var(--mono);letter-spacing:-1px;color:var(--accent)}
+.dg-selection{text-align:right;white-space:nowrap;display:flex;flex-wrap:wrap;column-gap:8px;align-items:baseline;justify-content:flex-end}
+.dg-selection b{font-size:12px;font-weight:580}
+.dg-track{position:relative;height:clamp(94px,17vh,155px);margin:13px 6px 6px;color:var(--accent);cursor:crosshair;
+ background:linear-gradient(90deg,var(--edge-soft) 1px,transparent 1px) 0 0/12.5% 100%,
+ linear-gradient(180deg,var(--edge-soft) 1px,transparent 1px) 0 0/100% 25%}
+.dg-track svg{position:absolute;inset:0;width:100%;height:100%;overflow:visible}
+.dg-track i,.dg-line b{display:block;position:absolute;width:7px;height:7px;transform:translate(-50%,-50%);border-radius:50%;background:var(--warn);box-shadow:0 0 0 2px var(--field)}
+.dg-line{position:absolute;inset-block:0;width:1px;background:color-mix(in srgb,currentColor 70%,transparent)}
+.dg-line b{width:10px;height:10px;background:var(--accent);box-shadow:0 0 0 2px var(--field),0 0 0 6px color-mix(in srgb,var(--accent) 18%,transparent)}
+.dg-curve input[type=range]{display:block;margin:0;padding:0;width:100%;height:21px;accent-color:var(--accent);cursor:pointer;min-width:0}
+.dg-axis{font-size:10.5px;flex-wrap:wrap}
+.dg-read{grid-template-columns:repeat(auto-fit,minmax(min(105px,100%),1fr));padding-top:12px;gap:7px}
+.dg-issues{background:var(--subtle);padding:13px 10px 10px;display:flex;flex-direction:column}
+.dg-issues header{padding:0 3px 10px 5px}
+.dg-issues h3{font-size:13px;font-weight:580}
+.dg-issues h3 svg,.dg-caution{color:var(--warn)}
+.dg-issues h3 b{color:var(--soft);font:500 12px var(--mono)}
+.dg-issues header>div{gap:5px}
+.dg-issues header button{border:1px solid var(--edge-soft);background:var(--field);border-radius:50%;width:27px;height:27px;color:var(--medium)}
+.dg-issues button:not(:disabled):hover{background:var(--hover);color:var(--accent)}
+.dg-history{position:relative;min-height:0;height:0;flex:1;overflow:auto;scrollbar-width:thin;overscroll-behavior:contain;scroll-padding:4px}
+.dg-history button{width:100%;display:grid;grid-template-columns:minmax(72px,auto) minmax(0,1fr);gap:6px;align-items:center;justify-items:start;text-align:left;border-radius:10px;padding:10px 9px;color:var(--medium);line-height:1.5;font-size:12px;overflow-wrap:anywhere}
+.dg-history button span{color:var(--soft);font:500 11.5px/1.5 var(--mono)}
+.dg-history button strong{font-weight:540}
+.dg-history button[aria-pressed=true]{background:var(--active);color:var(--accent)}
+.dg-history button[aria-pressed=true] span{color:inherit}
+.dg-issues p,.dg-more p,.dg-preview p,.dg-readout,.dg-error,.dg-message{font-size:12px;line-height:1.65;color:var(--medium);overflow-wrap:anywhere}
+.dg-issues p{padding:3px 6px;color:var(--soft)}
+.dg-readout{padding:12px 4px;flex-wrap:wrap}
+.dg-readout span:last-child{font-size:11.5px;color:var(--soft)}
+.dg-more{border-top:1px solid var(--edge-soft);padding-inline:4px}
+.dg-more summary{display:flex;align-items:center;gap:6px;width:fit-content;cursor:pointer;color:var(--accent);font-size:12px;padding-top:13px}
+.dg-more summary::after{content:'›';font-size:17px;line-height:.7;transition:transform .15s}
+.dg-more[open] summary::after{transform:rotate(90deg)}
+.dg-more dl{grid-template-columns:repeat(auto-fit,minmax(min(180px,100%),1fr));margin:14px 0}
+.dg-more p+p,.dg-preview p+p{margin-top:6px}
+.dg-preview{max-width:610px;margin:6px auto 10px}
+.dg-preview>svg{color:var(--accent)}
+.dg-preview h3{font-size:18px;letter-spacing:-.4px;margin:6px 0}
+.dg-preview ul{list-style:none;background:var(--subtle);border-radius:14px;padding:4px 16px;margin:18px 0}
+.dg-preview li{display:grid;grid-template-columns:minmax(55px,.7fr) 1fr 1.6fr;gap:8px;padding:10px 0;overflow-wrap:anywhere;font-size:12px}
+.dg-preview li+li{border-top:1px solid var(--edge-soft)}
+.dg-preview .dg-caution{color:var(--warn)}
+.dg-pending{padding:50px 0;text-align:center}
+.io-diagnostics :is(.dg-message,.dg-error){background:var(--subtle);border-radius:11px;padding:9px 12px;margin:0 0 12px}
+.io-diagnostics .dg-error{color:var(--red)}
+@media(max-width:730px){
+ .dg-work{grid-template-columns:minmax(0,1fr)}
+ .dg-history{height:auto;max-height:172px;flex:auto}
+ .dg-stats{gap:9px;padding-block:14px}
+ .dg-stats div+div{padding-left:8px}
+ .dg-stats dd{font-size:14px}
+ .dg-curve header strong{font-size:20px}
+ .io-diagnostics .sheet-scroll{padding:13px 14px}
+ .dg-issues{padding:10px}
+}
+@media(max-width:540px){
+ .io-diagnostics .sheet-head{padding:11px 13px}
+ .io-diagnostics .sheet-head .mac-plain{height:30px;padding-inline:10px}
+ .io-diagnostics .sheet-head h2{font-size:16px}
+ .io-diagnostics .sheet-head .mac-plain span{display:none}
+ .dg-select{grid-template-columns:minmax(0,1fr);gap:8px}
+ .dg-stats{grid-template-columns:repeat(3,minmax(0,1fr))}
+ .dg-stats div+div{padding-left:0;border-left:0}
+ .dg-stats dd,.dg-read dd{font-size:13px}
+ .dg-curve{padding-inline:12px}
+ .dg-read{grid-template-columns:repeat(3,minmax(0,1fr))}
+ .dg-read dd{font-size:11.5px}
+ .dg-readout{display:grid}
+ .io-diagnostics .sheet-tools{padding:12px}
+ .io-diagnostics .sheet-tools .sheet-caption{display:none}
+}
+@media(max-width:375px){
+ .io-diagnostics .sheet-head .mac-plain svg,.io-diagnostics .sheet-head small{display:none}
+}
+@media(prefers-reduced-motion:reduce){.dg-more summary::after{transition:none}}

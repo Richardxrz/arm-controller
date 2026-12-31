@@ -6,6 +6,7 @@ type Native = {
   begin:()=>void
   saveProject:(text:string)=>void
   saveRecording:(text:string)=>void
+  saveObservation?:(text:string)=>void
   saveMapping:(text:string)=>void
   saveCsv:(csv:string)=>void
   saveInputCsv:(csv:string)=>void
@@ -35,7 +36,7 @@ export function startBridge(ingest:(t:number,raw:number[])=>boolean, state:(s:st
         native.stream.connect(batch=>{
           if(ingestPacket(batch,ingest,invalid,malformed))receive()
         })
-        native.saved.connect(msg=>result(msg,!['CSV 已导出','负载参数已导出','项目已导出','片段已导出','映射已导出'].includes(msg)))
+        native.saved.connect(msg=>result(msg,!['CSV 已导出','负载参数已导出','项目已导出','片段已导出','映射已导出','诊断快照已导出'].includes(msg)))
         native.begin()
         state('Qt 6 · C++')
       })
@@ -87,6 +88,14 @@ export function saveMapping(text:string){
   }
   download(text,'Relay-输入映射-','json')
 }
+export function saveObservation(text:string){
+  if(isDesktop){
+    if(!native?.saveObservation)throw Error('桌面端未就绪，请使用支持诊断快照的版本。')
+    native.saveObservation(text)
+    return
+  }
+  download(text,'Relay-IO-','relayio')
+}
 export function saveRecording(text:string){
   if(isDesktop){
     if(!native?.saveRecording)throw Error('桌面端尚未就绪，无法导出片段')
@@ -95,7 +104,7 @@ export function saveRecording(text:string){
   }
   download(text,'Relay-Clip-','relayclip')
 }
-function download(text:string,prefix:string,ext:'csv'|'json'|'relay'|'relayclip'){
+function download(text:string,prefix:string,ext:'csv'|'json'|'relay'|'relayclip'|'relayio'){
   const url=URL.createObjectURL(new Blob([text],{type:ext==='csv'?'text/csv;charset=utf-8;':'application/json'}))
   const link=document.createElement('a')
   link.href=url; link.download=prefix+new Date().toISOString().replace(/[:.]/g,'-')+'.'+ext

@@ -99,15 +99,16 @@ static void projectResult(QPointer<Workbench> window,int attempts){
             const int recorded=qApp->property("recordingFrames").toInt();
             const auto input=qApp->property("inputCsvVerified").toBool();
             const auto controller=qApp->property("controllerCsvVerified").toBool();
-            if(attempts>0&&(state=="pending"||(state=="ready"&&(!bytes||!input||!controller||!mapping||!recorded)))){
+            const auto observation=qApp->property("observationPoints").toInt();
+            if(attempts>0&&(state=="pending"||(state=="ready"&&(!bytes||!input||!controller||!mapping||!recorded||!observation)))){
                 QTimer::singleShot(120,window.data(),[window,attempts]{projectResult(window,attempts-1);});
                 return;
             }
             const auto clips=qApp->property("projectClips").toInt();
             const auto frames=qApp->property("projectFrames").toInt();
             // 上一步录制了一段，内置演示不应写进项目。
-            const bool ok=state=="ready"&&bytes>0&&clips==1&&frames>=2&&input&&controller&&mapping>0&&recorded==frames;
-            const QJsonObject result{{"status",state},{"bytes",bytes},{"clips",clips},{"frames",frames},{"savedPoint",state=="ready"},{"inputCsv",input},{"controllerCsv",controller},{"mappingBytes",mapping},{"recordingFrames",recorded},{"ok",ok}};
+            const bool ok=state=="ready"&&bytes>0&&clips==1&&frames>=2&&input&&controller&&mapping>0&&recorded==frames&&observation==6;
+            const QJsonObject result{{"status",state},{"bytes",bytes},{"clips",clips},{"frames",frames},{"savedPoint",state=="ready"},{"inputCsv",input},{"controllerCsv",controller},{"mappingBytes",mapping},{"recordingFrames",recorded},{"observationPoints",observation},{"ok",ok}};
             const auto report=QJsonDocument(result).toJson();
             QFile dump(QStringLiteral("project-qa.json"));
             const bool written=dump.open(QIODevice::WriteOnly)&&dump.write(report)==report.size();
@@ -192,7 +193,16 @@ static void checkProject(Workbench &window){
               await click('.wire-panel','开始接收')
               await waitFor(()=>document.querySelector('.wire-metrics dd')?.textContent==='3','port-reading')
               await click('.wire-panel','停止接收')
+              await waitFor(()=>document.querySelector('.wire-panel .receive[data-clock="native"]')?.dataset.blocks==='2','native-receive-stats')
               await click('.wire-panel','导出控制器 CSV')
+              await click('.wire-panel','加入设备中心')
+              await click('.wire-panel','采集诊断')
+              await waitFor(()=>document.querySelector('.io-diagnostics .dg-stats dd')?.textContent==='3','observation-snapshot')
+              await click('.io-diagnostics','导出快照')
+              await click('.io-diagnostics','确认导出')
+              await waitFor(()=>document.querySelector('.io-diagnostics .dg-message'),'observation-export')
+              document.querySelector('.io-diagnostics [aria-label="关闭采集诊断"]').click()
+              await waitFor(()=>!document.querySelector('.io-diagnostics'),'observation-open')
               await click('.wire-panel','在日志中查看')
               await waitFor(()=>document.querySelector('.input-lab .log-domain')?.textContent.includes('controller-port'),'controller-log')
               document.querySelector('.input-lab [aria-label="关闭输入观察"]').click()
@@ -203,7 +213,7 @@ static void checkProject(Workbench &window){
                   .catch(error=>document.body.dataset.projectCheck=error.message)
         })()
     )JS"));
-    projectResult(&window,115);
+    projectResult(&window,145);
 }
 
 // 在已有 --verify 的独立临时配置内，通过真实页面触发回放、负载估算和两个导出入口。
@@ -282,7 +292,7 @@ int main(int argc,char **argv){
     QApplication::setAttribute(Qt::AA_ShareOpenGLContexts);
     QApplication app(argc,argv);
     app.setApplicationName(QStringLiteral("Relay"));
-    app.setApplicationVersion(QStringLiteral("0.22.0"));
+    app.setApplicationVersion(QStringLiteral(RELAY_VERSION));
     app.setWindowIcon(QIcon(QStringLiteral(":/brand/relay.png")));
     LocalResources resources;
     const bool verifying=app.arguments().contains("--verify");

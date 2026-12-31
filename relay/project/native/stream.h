@@ -19,6 +19,7 @@
 #include <QRegularExpression>
 
 #include "exchange.hpp"
+#include "source_file.hpp"
 
 class Source final: public QObject {
     Q_OBJECT
@@ -137,6 +138,20 @@ public slots:
             emit saved(tr("负载参数格式错误"));return;
         }
         writeFile(QString::fromUtf8(profile.toJson(QJsonDocument::Compact)),false,true);
+    }
+    void saveObservation(const QString &text){
+        if(saving_)return;
+        if(text.size()>relay::observation::maxBytes||!text.isValidUtf16()){
+            emit saved(tr("诊断快照过大或编码错误"));return;
+        }
+        const auto bytes=text.toUtf8();
+        const auto parsed=relay::observation::inspect(bytes);
+        if(!parsed){emit saved(tr("诊断快照格式有误，未导出"));return;}
+        if(qApp->arguments().contains("--verify")){
+            qApp->setProperty("observationPoints",int(parsed->points));
+            emit saved(tr("诊断快照已导出"));return;
+        }
+        saveAs(bytes,tr("导出诊断快照"),QStringLiteral("relayio"),QStringLiteral("Relay-IO-"),tr("诊断快照已导出"));
     }
     void saveMapping(const QString &text){
         if(saving_)return;

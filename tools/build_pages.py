@@ -12,6 +12,8 @@
 from __future__ import annotations
 
 import argparse
+import json
+import re
 import shutil
 from pathlib import Path
 
@@ -27,6 +29,10 @@ DEMO = OUT / "demo"
 PAGES = ROOT / "pages"
 RELAY = ROOT / "relay"
 SHIM = PAGES / "demo-shim.js"
+VERSION = json.loads((relay_web.APP / "package.json").read_text(encoding="utf8"))["version"]
+if not re.fullmatch(r"[0-9]+\.[0-9]+\.[0-9]+", VERSION):
+    raise ValueError("工作台版本格式异常")
+COVER = f"asset/relay-{VERSION}.jpg"
 
 # 前端页面：只带演示需要的
 FILES = ["index.html", "app.js", "style.css", "arm3d.html", "camera-fit.js"]
@@ -47,14 +53,18 @@ def add_relay_link(html: str) -> str:
         raise ValueError("未找到原版演示标题")
     link = ('<a href="../relay/" style="display:inline-block;color:#ffbad7;'
             'font-size:12px;white-space:nowrap;margin-left:5px;'
-            'text-underline-offset:3px">新版 Relay 0.22.0 ↗</a>')
+            f'text-underline-offset:3px">新版 Relay {VERSION} ↗</a>')
     return html.replace(title, title.replace("</h1>", f" {link}</h1>"))
 
 
 def build_site() -> None:
+    home = (PAGES / "index.html").read_text(encoding="utf8")
+    if f'<span class="version">{VERSION}</span>' not in home or f'src="{COVER}"' not in home:
+        raise ValueError("入口版本或封面与工作台版本不一致")
     # 只打包演示需要的资源。缺失或多余的文件需先核对，避免把本机文件一并发布。
     assets = {
         "index.html": PAGES / "index.html",
+        COVER: PAGES / COVER,
         "asset/relay-0.22.0.jpg": PAGES / "asset" / "relay-0.22.0.jpg",
         "asset/relay-0.21.0.jpg": PAGES / "asset" / "relay-0.21.0.jpg",
         "asset/relay-0.18.0.jpg": PAGES / "asset" / "relay-0.18.0.jpg",

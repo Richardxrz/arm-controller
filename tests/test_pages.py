@@ -59,22 +59,34 @@ class PagesTest(unittest.TestCase):
         pages.build_site()
         home = (self.out / "index.html").read_text(encoding="utf8")
         self.assertIn('class="action primary" href="relay/"', home)
-        for key in ("project", "handoff", "devices", "mapping", "layout", "library", "replay", "smooth", "gamepad-demo", "controller-demo", "logs-demo"):
+        for key in ("project", "handoff", "diagnostics", "devices", "mapping", "layout", "library", "replay", "smooth", "gamepad-demo", "controller-demo", "logs-demo"):
             self.assertIn(f'href="relay/#{key}"', home)
         self.assertNotIn(".exe", home)
         self.assertNotIn("archive/refs/heads", home)
         self.assertIn("/releases/tag/relay-v0.21.0", home)
         self.assertIn("/releases/download/relay-v0.21.0/Relay-Mac.zip", home)
-        photo = "asset/relay-0.22.0.jpg"
+        photo = pages.COVER
         self.assertIn(f'src="{photo}"', home)
         self.assertTrue((self.out / photo).is_file())
-        self.assertIn('<span class="version">0.22.0</span>', home)
+        self.assertIn(f'<span class="version">{pages.VERSION}</span>', home)
         self.assertIn("输入观察", home)
-        self.assertEqual(json.loads((web.APP / "package.json").read_text(encoding="utf8"))["version"], "0.22.0")
-        for older in ("0.17.0", "0.18.0", "0.21.0"):
+        self.assertEqual(json.loads((web.APP / "package.json").read_text(encoding="utf8"))["version"], pages.VERSION)
+        for older in ("0.17.0", "0.18.0", "0.21.0", "0.22.0"):
             name = f"asset/relay-{older}.jpg"
             self.assertEqual((self.out / name).read_bytes(), (pages.PAGES / name).read_bytes())
-        self.assertIn("新版 Relay 0.22.0", (self.out / "demo/index.html").read_text(encoding="utf8"))
+        self.assertIn(f"新版 Relay {pages.VERSION}", (self.out / "demo/index.html").read_text(encoding="utf8"))
+
+    def test_require_diagnostic_chunks_and_current_cover(self) -> None:
+        for kind in ("js", "css"):
+            with self.subTest(kind=kind):
+                folder = self.out.parent / ("without-" + kind)
+                shutil.copytree(web.WEB, folder)
+                next(folder.glob("assets/Diagnostics-*." + kind)).unlink()
+                with self.assertRaisesRegex(ValueError, "不完整"):
+                    web.inspect_web(folder)
+        with patch.object(pages, "VERSION", "0.0.1"):
+            with self.assertRaisesRegex(ValueError, "版本"):
+                pages.build_site()
 
     def test_reject_unapproved_resource_and_changed_bytes(self) -> None:
         folder = self.out.parent / "copy"

@@ -1,0 +1,223 @@
+{
+  "version": "0.23.0",
+  "base": "96d4f223645c87024cec61c18b9aaa581d240967",
+  "environment": "Windows x64 · Edge、Windows WebKit、Qt 6.10.3 · 本机站点及断网文件 · 仅合成输入",
+  "step": "只读采集、采样质量、跨端快照",
+  "liveHardware": false,
+  "macOSHost": false,
+  "installationTested": false,
+  "frontend": {
+    "typeScript": true,
+    "nodePass": 297,
+    "webBuild": 5,
+    "pages": 8
+  },
+  "native": {
+    "ctest": 8,
+    "selfCheck": {
+      "bytes": 27637,
+      "clips": 1,
+      "controllerCsv": true,
+      "frames": 208,
+      "inputCsv": true,
+      "mappingBytes": 522,
+      "observationPoints": 6,
+      "ok": true,
+      "recordingFrames": 208,
+      "savedPoint": true,
+      "status": "ready"
+    },
+    "ports": "QBuffer, 2 chunks, 3 CSV rows and 2 channels",
+    "sample": "bracket.step"
+  },
+  "codec": {
+    "total": 1820,
+    "encoderRejections": 29,
+    "encoded": 37,
+    "invalidEncodings": 0,
+    "mismatches": 0,
+    "qtOnly": 0,
+    "jsOnly": 0
+  },
+  "example": {
+    "bytes": 15755,
+    "sha256": "bd50b9965d4f8e1046d0c91c27fd44e2d6565f2e4cb305fe4a22d41faa165138",
+    "points": 585,
+    "perChannel": 195,
+    "intervalCount": 189,
+    "issuesByLine": [
+      45,
+      80,
+      114,
+      148,
+      173
+    ],
+    "intervalMedianMs": 100,
+    "p95Ms": 102,
+    "madMs": 1,
+    "segments": 6,
+    "serialStepGaps": 4
+  },
+  "browserChecks": {
+    "widths": [
+      1366,
+      900,
+      390,
+      320
+    ],
+    "cancelInARow": 4,
+    "damagedInputCases": 6,
+    "simulatedSerial": {
+      "rows": 4,
+      "chunks": 4,
+      "blurCloses": true
+    },
+    "pageSelfInitiatedDeviceRequests": 0
+  },
+  "platform": {
+    "edge": {
+      "groups": [
+        "project",
+        "recovery",
+        "mapping",
+        "devices",
+        "workspaces",
+        "windows",
+        "visuals",
+        "handoff"
+      ],
+      "demoBreak": 61,
+      "sourceCount": 9
+    },
+    "webkit": {
+      "groups": [
+        "project",
+        "recovery",
+        "mapping",
+        "devices",
+        "workspaces",
+        "windows",
+        "visuals",
+        "handoff"
+      ],
+      "demoBreak": 61,
+      "sourceCount": 9
+    }
+  },
+  "switches": {
+    "edge": {
+      "models": [
+        "bracket.step",
+        "block.urdf"
+      ],
+      "switched": 500,
+      "stepCacheHits": 250,
+      "urdfLoads": 250,
+      "jobsAfterReload": 0,
+      "warmup": 20,
+      "rendered": true,
+      "contextLoss": 0,
+      "scope": "本机小支架和合成长方体"
+    },
+    "webkit": {
+      "models": [
+        "bracket.step",
+        "block.urdf"
+      ],
+      "switched": 500,
+      "stepCacheHits": 250,
+      "urdfLoads": 250,
+      "jobsAfterReload": 0,
+      "warmup": 20,
+      "rendered": true,
+      "contextLoss": 0,
+      "scope": "本机小支架和合成长方体"
+    }
+  },
+  "package": {
+    "mode": "preview",
+    "signed": false,
+    "releaseChanged": false,
+    "macFiles": 233,
+    "windowsFiles": 318,
+    "checksums": {
+      "Relay-0.23.0-Preview-Setup-x64.exe": "007c5ab126ceb8c7f35de1f1f1a4bc86f4f5995c34deb3d0e23a37731b1a4934",
+      "Relay-Mac.zip": "2cf3895ea88bbec4c34886c3ca4e2caa80ff83238624ac7003cb022ed20ae99b",
+      "Relay-Offline.html": "e9594f9594f96fc68050b921b35f60e8a9bd4c82a6f93ebc86ad211815b9a4ba",
+      "Relay-Windows-x64.zip": "825300c04c707e4627a12a01a2e58187cfc33452eb5a9ee28f853c73b38e7ccb"
+    },
+    "offlineChecks": {
+      "webkit-mac": {
+        "version": "27.2",
+        "rejects": 6,
+        "exampleByteIdentical": true,
+        "clipBreak": 61,
+        "undo": true,
+        "search": true
+      },
+      "webkit-standalone": {
+        "version": "27.2",
+        "rejects": 6,
+        "exampleByteIdentical": true,
+        "clipBreak": 61,
+        "undo": true,
+        "search": true
+      },
+      "webkit-source": {
+        "version": "27.2",
+        "rejects": 6,
+        "exampleByteIdentical": true,
+        "clipBreak": 61,
+        "undo": true,
+        "search": true
+      },
+      "edge-standalone": {
+        "version": "159.0.4402.78",
+        "rejects": 6,
+        "exampleByteIdentical": true,
+        "clipBreak": 61,
+        "undo": true,
+        "search": true
+      },
+      "edge-source": {
+        "version": "159.0.4402.78",
+        "rejects": 6,
+        "exampleByteIdentical": true,
+        "clipBreak": 61,
+        "undo": true,
+        "search": true
+      },
+      "edge-win": {
+        "version": "159.0.4402.78",
+        "rejects": 6,
+        "exampleByteIdentical": true,
+        "clipBreak": 61,
+        "undo": true,
+        "search": true
+      }
+    },
+    "checklistTests": 12
+  },
+  "shortRun": {
+    "syntheticOnly": true,
+    "totals": {
+      "batches": 8,
+      "inputBytes": 33760,
+      "chunks": 626,
+      "validRows": 1008,
+      "invalidRows": 16,
+      "verifiedPoints": 3024,
+      "encodedBytes": 72964,
+      "windowRowsChecked": 19920
+    },
+    "capacity": 4096,
+    "spanMs": 30000,
+    "continuous": false
+  },
+  "limits": [
+    "记录仅代表合成数据和内存端口",
+    "WebKit 为 Windows 兼容性复测，未验证 macOS、签名或安装",
+    "限时试验须另以结束结果为准，不能从短回归推断长期稳定性",
+    "测试使用小模型，无大型装配结论"
+  ]
+}

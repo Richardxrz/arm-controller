@@ -1,8 +1,9 @@
+import {ReceiveMeter} from './receive.ts'
 // 端口对象不持久化。授权选择与开始观察分开，传输层没有写入路径。
 export const rates=[9600,19200,38400,57600,115200,230400,460800,921600] as const
 export type PortChoice={key:string;name:string}
 type ListReply={supported:boolean;ports:PortChoice[];error?:string}
-type Reply={ok:boolean;error?:string;data?:string}
+type Reply={ok:boolean;error?:string;data?:string;stats?:unknown}
 type Callback<T>=(reply:T)=>void
 export type NativePorts={
   listPorts:(then:Callback<ListReply>)=>void
@@ -17,7 +18,7 @@ export type BrowserPort={
 }
 export type WebSerial={requestPort:()=>Promise<BrowserPort>}
 export type Source={type:'native',bridge:NativePorts,key:string}|{type:'web',port:BrowserPort}
-type Observer={begin:()=>void,consume:(chunk:Uint8Array)=>void}
+type Observer={begin:(meter:ReceiveMeter)=>void,consume:(chunk:Uint8Array)=>void}
 export function webSerial():WebSerial|undefined{
   try{
     const serial=(navigator as Navigator&{serial?:WebSerial}).serial
@@ -63,12 +64,14 @@ function delay(ms:number,signal:AbortSignal){
 }
 let sequence=0
 async function nativeRead(bridge:NativePorts,key:string,baud:number,hooks:Observer,signal:AbortSignal){
+  let meter:ReceiveMeter|undefined
   const session='observe-'+Date.now().toString(36)+'-'+(++sequence).toString(36)
   try{
     const result=await response<Reply>(done=>bridge.openAt(key,baud,session,done),signal)
     signal.throwIfAborted()
     if(!result?.ok)throw Error(result?.error||'端口无法打开。')
-    hooks.begin()
+    meter=new ReceiveMeter('native')
+    hooks.begin(meter)
     while(!signal.aborted){
       const packet=await response<Reply>(done=>bridge.readPacket(session,done),signal)
       signal.throwIfAborted()
@@ -76,10 +79,12 @@ async function nativeRead(bridge:NativePorts,key:string,baud:number,hooks:Observ
       if(typeof packet.data!=='string'||packet.data.length>21848)throw Error('串口返回的数据长度无效。')
       const raw=atob(packet.data)
       if(raw.length>16384)throw Error('单次数据量超过桌面观察上限。')
+      meter.note(raw.length,packet.stats)
       if(raw.length)hooks.consume(Uint8Array.from(raw,c=>c.charCodeAt(0)))
       if(!signal.aborted)await delay(raw.length>8192?4:32,signal)
     }
   }finally{
+    meter?.finish()
     bridge.closeSession(session)
   }
 }
@@ -91,22 +96,25 @@ async function webRead(port:BrowserPort,baud:number,hooks:Observer,signal:AbortS
     const input=port.readable
     if(!input)throw Error('该端口没有可用的读取通道。')
     const reader=input.getReader()
+    const meter=new ReceiveMeter('web')
     let cancelling:Promise<void>|undefined
     const cancel=()=>{cancelling??=reader.cancel().catch(()=>{})}
     try{
       signal.addEventListener('abort',cancel,{once:true})
-      hooks.begin()
+      hooks.begin(meter)
       let consecutive=0
       while(!signal.aborted){
         const part=await reader.read()
         if(signal.aborted)break
         if(part.done)throw Error('读取已结束，请重新选择设备。')
         if(!(part.value instanceof Uint8Array)||part.value.byteLength>65536)throw Error('单次接收超过 64 KiB，已停止。')
+        meter.note(part.value.length)
         if(part.value.length)hooks.consume(part.value)
         // 连续可读时给界面取消和失焦事件留出执行机会。
         if(++consecutive>=8){consecutive=0;await delay(0,signal)}
       }
     }finally{
+      meter.finish()
       signal.removeEventListener('abort',cancel)
       cancel()
       try{await cancelling}finally{reader.releaseLock()}

@@ -1,4 +1,8 @@
-# Relay 0.22.0 · 机械臂工作台
+# Relay 0.23.0 · 机械臂工作台
+
+[打开采集诊断](Relay.html#diagnostics) · [内置示例快照](输入示例/环境监测.relayio) · [界面示例](检查图/采集诊断.jpg)
+
+先选「环境监测 · 异常定位」，查看第 114 行的 720 ms 间隔。分享读数用 .relayio，导入前可检查内容，确认后只在当前页面增加一份快照。刷新或切换工程前请先导出。数值与时序可能敏感，详见[采集说明](使用说明.html#diagnostics)。
 
 [工作台交接示例](Relay.html#handoff) · [只读来源](Relay.html#devices) · [节点映射](Relay.html#mapping) · [布局](Relay.html#layout)
 
@@ -9,7 +13,7 @@
 ## 打开程序
 
 - Windows 免安装版请先完整解压，运行 Windows 文件夹中的 Relay.exe。保留整个文件夹。建议用新目录体验，以便保留之前的版本。
-- Windows 0.22 试用安装包使用独立目录和卸载项。安装前先导出已有工程，试用包未签名。
+- Windows 0.23 试用安装包使用独立目录和卸载项。安装前先导出已有工程，试用包未签名。
 - Mac 版请完整解压，用 Safari 或 Chrome 打开 Relay.html。请保留同目录中的 Relay-CAD.js。如需在本机编译 Qt 程序，请查看[Mac 构建步骤](Mac%20构建.html)。当前包未包含签名的 .app。
 - 单文件版直接双击 Relay-Offline.html。计算和模型预览都在本机运行。
 

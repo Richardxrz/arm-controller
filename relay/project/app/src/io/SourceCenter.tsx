@@ -1,3 +1,4 @@
+import {DiagnosticLaunch} from './DiagnosticLaunch.tsx'
 import {useEffect,useLayoutEffect,useMemo,useRef,useState,useSyncExternalStore} from 'react'
 import {Activity,ArrowLeft,ChartSpline,GitCompareArrows,ChevronRight,ClipboardPlus,FlaskConical,History,Trash2} from 'lucide-react'
 import {bus,useStateBus} from '../engine.ts'
@@ -194,6 +195,7 @@ export function SourceCenter({device,inputs,close}:{device:Device;inputs?:()=>vo
             <option key={i} value={'demo-'+i}>{s.name} · {s.identity}</option>)}</optgroup>
         </select>
       </label>
+      <DiagnosticLaunch initial={sourceId}/>
       {active&&<button onClick={()=>ask('one')}><Trash2 size={13}/>移除快照</button>}
       {!!saved.length&&<button onClick={()=>ask('clear')}>清空快照 ({saved.length})</button>}
     </div>

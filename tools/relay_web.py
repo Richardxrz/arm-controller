@@ -14,13 +14,18 @@ WEB = ROOT / "pages" / "relay-web"
 MANIFEST = ROOT / "pages" / "relay-web.json"
 CAD = APP / "dist" / "Relay-CAD.js"
 # 新入口、模型、图片或脚本须在此列明。不能将目录下碰巧存在的文件全部发布。
-EXPECTED = {
+LAYOUT_022 = {
     "js": {"index", "main", "three", "interface", "geometry", "Sheet", "Scenery", "InputLab", "Themes",
            "SourceCenter", "sourceData", "sourceShelf", "telemetry"},
     "css": {"main", "han"},
     "bin": {"scene", "meshes"},
     "woff2": {"geist-latin-wght-normal", "ibm-plex-mono-latin-500-normal"},
     "webp": {"sky", "plates"},
+}
+EXPECTED = {
+    **LAYOUT_022,
+    "js": LAYOUT_022["js"] | {"comparison", "DiagnosticLaunch", "Diagnostics", "preload-helper"},
+    "css": LAYOUT_022["css"] | {"InputLab", "Diagnostics"},
 }
 HASHED = re.compile(r"assets/([a-zA-Z0-9_-]+)-([a-f0-9]{12})\.([a-z0-9]+)")
 META = {"index.html", "Relay-CAD.js"}
@@ -35,11 +40,11 @@ def fingerprint(path: Path) -> dict:
     return {"bytes": size, "sha256": hashlib.sha256(path.read_bytes()).hexdigest()}
 
 
-def inspect_web(folder: Path) -> dict:
+def inspect_web(folder: Path, *, layout=None) -> dict:
     if folder.resolve() != folder or not folder.is_dir():
         raise ValueError("需先生成网页，且网页目录不能为链接")
     files = {}
-    expected = {(name, ext) for ext, names in EXPECTED.items() for name in names}
+    expected = {(name, ext) for ext, names in (EXPECTED if layout is None else layout).items() for name in names}
     for path in sorted(folder.rglob("*")):
         name = path.relative_to(folder).as_posix()
         if name == "assets" and path.is_dir() and not path.is_symlink() and path.resolve() == path:
@@ -68,10 +73,14 @@ def inspect_web(folder: Path) -> dict:
     return files
 
 
-def public_files() -> dict[str, Path]:
+def public_files(*, previous=False) -> dict[str, Path]:
     if MANIFEST.is_symlink() or MANIFEST.resolve() != MANIFEST:
         raise ValueError("网页资源清单不能为链接")
-    files = inspect_web(WEB)
+    # 发布只用当版清单。迁移时允许上一版，但旧文件仍需全部满足原清单及内容摘要。
+    if previous and not any(WEB.glob("assets/Diagnostics-*.js")):
+        files = inspect_web(WEB, layout=LAYOUT_022)
+    else:
+        files = inspect_web(WEB)
     if json.loads(MANIFEST.read_text(encoding="utf8")) != files:
         raise ValueError("网页资源校验失败，请复核构建产物")
     return {f"relay/{name}": WEB / name for name in files}
@@ -80,7 +89,7 @@ def public_files() -> dict[str, Path]:
 def refresh(out: Path) -> None:
     """仅手动更新快照时调用。核对上次清单后只清理已过期且内容一致的哈希文件。"""
     incoming = inspect_web(SOURCE)
-    previous = public_files() if MANIFEST.exists() else {}
+    previous = public_files(previous=True) if MANIFEST.exists() else {}
     if not previous and (WEB.exists() or WEB.is_symlink() or MANIFEST.is_symlink()):
         raise ValueError("已有网页快照缺少清单")
     if out.resolve() != ROOT / "docs" or out.is_symlink() or WEB.resolve() != WEB:

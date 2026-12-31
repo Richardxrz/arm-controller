@@ -1,5 +1,6 @@
 #pragma once
 
+#include "receive_stats.hpp"
 #include <QBuffer>
 #include <QCoreApplication>
 #include <QDeadlineTimer>
@@ -9,6 +10,7 @@
 #include <QTimer>
 #include <QUuid>
 #include <QVariantMap>
+#include <optional>
 #ifdef RELAY_HAS_SERIALPORT
 #include <QtSerialPort/QSerialPort>
 #include <QtSerialPort/QSerialPortInfo>
@@ -22,14 +24,17 @@ public:
         : QObject(parent), selfTest_(selfTest) {
         idle_.setSingleShot(true);
         idle_.setTimerType(Qt::PreciseTimer);
-        connect(&idle_, &QTimer::timeout, this, [this] { stop(idleError()); });
+        connect(&idle_, &QTimer::timeout, this, [this] {
+            // 过期通知可能晚于新一轮轮询或会话切换，以当前截止时刻为准。
+            if (!input_) return;
+            if (deadline_.hasExpired()) stop(idleError());
+            else if (!idle_.isActive()) idle_.start(int(qMax<qint64>(1, deadline_.remainingTime())));
+        });
         // --verify 在隐藏窗口中只读内存样本，不能接触系统串口。
         if (!selfTest_) {
             if (auto *app = qobject_cast<QGuiApplication *>(QCoreApplication::instance())) {
                 connect(app, &QGuiApplication::applicationStateChanged, this,
-                        [this](Qt::ApplicationState state) {
-                    if (state != Qt::ApplicationActive) stop(backgroundError());
-                });
+                        &PortObserver::onApplicationStateChanged);
             }
         }
     }
@@ -72,6 +77,8 @@ public:
         if (input_) return failure("请先关闭当前串口会话");
         if (!validSession(session) || used_.contains(session))
             return failure("会话标识无效或已使用，请重新打开");
+        if (used_.size() >= MaxSessions)
+            return failure("本次运行的串口会话数已达上限，请重启应用后重试");
         if (!validBaud(baud)) return failure("请选择列表中的波特率");
         if (key.isEmpty() || key.size() != 36) return failure(selectionError());
 
@@ -107,18 +114,19 @@ public:
                 return failure("无法只读打开串口，请检查占用、权限和波特率");
             }
             input_ = port;
-            connect(port, &QSerialPort::errorOccurred, this, [this, port](QSerialPort::SerialPortError error) {
-                if (input_ == port && error != QSerialPort::NoError) stop(disconnectedError());
+            connect(port, &QSerialPort::errorOccurred, this, [this, session](QSerialPort::SerialPortError error) {
+                if (session_ == session && error != QSerialPort::NoError) stop(disconnectedError());
             });
 #endif
         }
         session_ = session;
         used_.insert(session);
-        connect(input_, &QIODevice::readyRead, this, [this, source = input_] {
-            if (input_ == source) enforceLimits();
+        stats_.emplace(MaxBuffered);
+        connect(input_, &QIODevice::readyRead, this, [this, session] {
+            if (session_ == session) enforceLimits();
         });
-        connect(input_, &QIODevice::readChannelFinished, this, [this, source = input_] {
-            if (input_ == source) stop(disconnectedError());
+        connect(input_, &QIODevice::readChannelFinished, this, [this, session] {
+            if (session_ == session) stop(disconnectedError());
         });
         renew();
         enforceLimits();
@@ -128,9 +136,9 @@ public:
 
     Q_INVOKABLE QVariantMap readPacket(QString session) {
         if (!input_ || session != session_) return failedRead(session);
-        enforceLimits();
-        if (!input_) return failedRead(session);
-        qint64 count = qMin(MaxPacket, input_->bytesAvailable());
+        const auto waiting = enforceLimits();
+        if (!input_ || session != session_) return failedRead(session);
+        qint64 count = qMin(MaxPacket, waiting);
         // 首个样本包在 CR 与 LF 之间断开，让集成测试覆盖跨包解析。
         constexpr qint64 firstPart = sizeof("time_ms,temperature,humidity\r") - 1;
         if (selfTest_ && input_->pos() == 0) count = qMin(count, firstPart);
@@ -138,12 +146,23 @@ public:
         if (count > 0) {
             packet.resize(count);
             const auto size = input_->read(packet.data(), count);
-            if (size < 0) stop(disconnectedError());
-            if (!input_) return failedRead(session);
+            if (!input_ || session != session_) return failedRead(session);
+            if (size < 0) {
+                stop(disconnectedError());
+                return failedRead(session);
+            }
             packet.resize(size);
         }
+        // 读期间可能断开、进入后台或超过水位上限。失败不交付数据，也不发布统计。
+        enforceLimits();
+        if (!input_ || session != session_) return failedRead(session);
+        const auto stats = stats_->received(packet.size());
+        if (!stats) {
+            stop(QStringLiteral("串口接收计量超出范围，会话已关闭"));
+            return failedRead(session);
+        }
         renew();
-        return {{"ok", true}, {"data", QString::fromLatin1(packet.toBase64())}};
+        return {{"ok", true}, {"data", QString::fromLatin1(packet.toBase64())}, {"stats", *stats}};
     }
 
     Q_INVOKABLE void closeSession(QString session) {
@@ -154,6 +173,7 @@ private:
     friend struct PortObserverTest;
     static constexpr qint64 MaxPacket = 16 * 1024;
     static constexpr qint64 MaxBuffered = 64 * 1024;
+    static constexpr qsizetype MaxSessions = 4096;
     static constexpr int IdleMs = 5000;
 
     const bool selfTest_;
@@ -172,7 +192,8 @@ private:
 #endif
     QIODevice *input_ = nullptr;
     QString session_, ended_, reason_;
-    QSet<QString> used_;  // 防止迟到的旧请求与重新打开的会话重名。
+    QSet<QString> used_;  // 达到上限后拒绝新会话，绝不淘汰旧标识再允许重放。
+    std::optional<relay::ReceiveStats> stats_;
     QDeadlineTimer deadline_;
     QTimer idle_;
 
@@ -212,18 +233,28 @@ private:
             && QGuiApplication::applicationState() == Qt::ApplicationActive);
     }
 
+    void onApplicationStateChanged(Qt::ApplicationState state) {
+        if (state != Qt::ApplicationActive) stop(backgroundError());
+    }
+
     void renew() {
         deadline_.setRemainingTime(IdleMs, Qt::PreciseTimer);
         idle_.start(IdleMs);
     }
 
-    void enforceLimits() {
-        if (!input_) return;
+    qint64 enforceLimits() {
+        if (!input_) return 0;
         if (!foreground()) stop(backgroundError());
         else if (deadline_.hasExpired()) stop(idleError());
         else if (!input_->isReadable()) stop(disconnectedError());
-        else if (input_->bytesAvailable() > MaxBuffered)
-            stop(QStringLiteral("串口待收数据超过 64 KiB，会话已关闭"));
+        else {
+            const auto waiting = input_->bytesAvailable();
+            if (waiting < 0) stop(disconnectedError());
+            else if (!stats_->observe(waiting))
+                stop(QStringLiteral("串口待收数据超过 64 KiB，会话已关闭"));
+            else return waiting;
+        }
+        return 0;
     }
 
     void stop(const QString &reason = {}) {
@@ -232,6 +263,7 @@ private:
         ended_ = session_;
         reason_ = reason;
         session_.clear();
+        stats_.reset();
         auto *previous = input_;
         input_ = nullptr;
         previous->disconnect(this);

@@ -1,5 +1,5 @@
 <!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="referrer" content="no-referrer"><title>Relay 0.22.0 · 使用说明 · Relay 0.22.0</title><style>
+<meta name="referrer" content="no-referrer"><title>Relay 0.23.0 · 使用说明 · Relay 0.23.0</title><style>
 *{box-sizing:border-box}
 :root{color-scheme:light;--line:#e8dee3;--base:#2b2630;--muted:#665e6a;--rose:#972959;--pink:#f9e8ef;--bg:#fbf9fb}
 body{margin:0;color:var(--base);font:16px/1.78 -apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif;font-variant-numeric:tabular-nums;background:radial-gradient(ellipse 90vw 59vh at 86% -19%,#fae2ec,transparent),var(--bg);overflow-wrap:anywhere}
@@ -57,11 +57,18 @@ button:hover{border-color:#d6bac9}
 @media(max-width:500px){body{font-size:15px}header,main,footer{width:92%}nav{gap:12px}nav a{font-size:13px}header strong{font-size:23px;margin-right:0}header .cta{display:none!important}button{padding:6px 8px;font-size:13px}pre{font-size:13px;padding:16px}h2{font-size:22px}.shelf{gap:20px}td{font-size:14px}th,td{padding:10px}.tabs{gap:1px}article{margin-top:26px}}
 @media print{header,footer,nav,.tabs,.buttons,.subnav{display:none}main{width:100%}body,td{font-size:10pt;background:white;color:black}article{margin:0}table,pre{font-size:9pt}tr,pre{break-inside:avoid}h1,h2,h3{break-after:avoid}a{color:inherit;text-decoration:none}pre{color:black;background:#fafafa;border:1px solid #ccc;white-space:pre-wrap}th,td{padding:6px;min-width:0!important}.scroll{border-radius:0;overflow:visible}h2{font-size:16pt}}
 </style></head>
-<body><header><a href="先读我.html"><strong>Relay</strong><small>0.22.0　/　机械臂工作台</small></a>
+<body><header><a href="先读我.html"><strong>Relay</strong><small>0.23.0　/　机械臂工作台</small></a>
 <nav><a href="使用说明.html">使用说明</a><a href="负载公式与校核.html">计算公式</a><a href="验证/控制器与日志复核.html">验证记录</a><a class="cta" href="Relay.html">打开工作台 ↗</a></nav></header>
 <main><article>
-<h1>Relay 0.22.0 · 使用说明</h1>
+<h1>Relay 0.23.0 · 使用说明</h1>
 <p>可直接查看 <a href="电机负载说明.html">电机负载说明</a> 和 <a href="键鼠与模型库.html">键鼠与模型库</a>。</p>
+<h2 id="diagnostics">查找采样异常并交接读数</h2>
+<p><a href="Relay.html#diagnostics">打开采集诊断</a> · <a download href="输入示例/环境监测.relayio">保存内置示例快照</a> · <a href="检查图/采集诊断.jpg">界面示例</a></p>
+<p>在「设备中心」打开「采集诊断」。也可以按 Ctrl + K 或 ⌘ K，搜索「采集诊断」或 relayio。选择内置的「环境监测 · 异常定位」，切换温度、相对湿度和光照。每个通道有 195 个有效样本、6 个连续片段。点第 114 行可以看到 720 ms 的长间隔。用左右箭头逐个定位异常，在滑块上用方向键逐条查看。</p>
+<p>自己的数据可从「输入观察」加入设备中心。观察结束后点「加入设备中心 → 采集诊断」。在串口记录的「接收统计」里，字节、非空读取块和解析出的 CSV 帧分别计数。Qt 显示的是应用观测到的缓冲峰值，浏览器无法获得底层缓冲值时显示「—」。</p>
+<p>分享一次观察请用「导出快照 → 确认导出」。队友在同一面板点「导入快照」，预览通道与首个读数后再确认。导入只增加只读快照，不改工程、映射或录制。单文件上限 12 MiB、256 个通道，本页合计最多 8 份、300,000 个样本。刷新、切换工程或关闭页面会清空这些副本。请单独保存需要留存的文件。</p>
+<p>文件保留数值、常用单位、行号、序号、切点和相对时间。通道按原顺序重新编号。省略原名、路径、事件原文及备注。来源时钟与接收时钟分别减去各自的最早时刻。混用时间基准时，个别原始时间数值可能仍在。分享前请核对内容，读数和时序也可能透露来源特征。</p>
+<p>按记录顺序绘制，重复、倒序、长间隔与序号异常会切段。异常总数按行统计，列表只保留最后 64 处详情。间隔中位数、P95 和抖动 MAD 只使用连续片段内的间隔。P95 采用最近秩法，MAD 为各间隔与其中位数之差的绝对值的中位数。序号跳过也可能由无效行或过滤引起。两个时钟没有共同基准时，无法据此判断单向延迟。</p>
 <h2>先试一次交接</h2>
 <p>在「项目与存档」里点<a href="Relay.html#handoff">预览交接示例</a>。可以直接导出副本，也可以确认切换。该示例只含模拟数据。切换后进入「数据回放 → 完整片段」，选择第 61 帧，核对 121 帧里的一次中断和两个配置版本。想回到切换之前，请在项目面板点「撤回上次项目切换」。</p>
 <h3>输入、映射与布局</h3>
@@ -149,7 +156,7 @@ button:hover{border-color:#d6bac9}
 <h2>项目与存档</h2>
 <ol>
 <li>在「输入映射」点「应用映射」，录制结束后再打开「项目与存档」。选择「导出 .relay」，在系统对话框或浏览器下载列表里确认文件已保存。</li>
-<li>在另一台电脑的 0.22.0 中选「打开文件」，核对片段、帧数、主题和设备数。点「确认切换」后才会替换当前配置。有录制时自动进入数据回放。该动作不会把回放内容发给设备。</li>
+<li>在另一台电脑的 0.23.0 中选「打开文件」，核对片段、帧数、主题和设备数。点「确认切换」后才会替换当前配置。有录制时自动进入数据回放。该动作不会把回放内容发给设备。</li>
 <li>想切换回去，可在当前会话内选「撤回上次项目切换」。切换时未应用的输入草稿和手动角度会被清空。要长期保留两个项目，请各自导出。</li>
 </ol>
 <p>项目文件上限为 32 MiB。文件保存六路已应用的映射、输入来源与启用状态、虚拟节点、当前外观、负载参数，以及已完成录制的原始时间、角度和不连续点。文件不会自动收集外部模型、键盘事件历史、个人主题库、其他映射方案、原始日志或系统路径。导出的文件是可以读取的 JSON，分享前请检查片段和节点名称。</p>
@@ -194,4 +201,4 @@ button:hover{border-color:#d6bac9}
 <p>装配检视为单独离线工具。点「四台」查看一台 8009 加三台 4340，点「五台含 J1」可加入交接记录的肩部 8009。切换分解后，质心仍按装配位置计算。壳体和惯量是近似值。</p>
 <p>手柄观察使用浏览器公开的只读接口，当前没有通用 HID 报文读取、跨机同步、摄像头或执行器输出。后续可把设备适配、时间戳和队列放入原生层，共用映射与回放界面。目前已对照独立数学模型核算扭矩，只核对过三个预设下末端显示网格的静态穿插。未做实机测量、真实控制闭环或运动过程碰撞检查。</p>
 </article></main>
-<footer><span>Relay 0.22.0　·　本地预览　·　独立输入观察</span><a href="先读我.html">返回图文入口 ↑</a></footer></body></html>
+<footer><span>Relay 0.23.0　·　本地预览　·　独立输入观察</span><a href="先读我.html">返回图文入口 ↑</a></footer></body></html>

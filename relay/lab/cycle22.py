@@ -16,6 +16,8 @@ from playwright.sync_api import expect, sync_playwright
 from library22 import RECORDS, SAMPLE, WATCH, payload
 from webperf22 import PROBE, browser_for, server
 
+VERSION=json.loads((Path(__file__).resolve().parents[1]/'project/app/package.json').read_text(encoding='utf8'))['version']
+
 BLOCK = b"""<robot name="block"><link name="body"><visual><geometry>
 <box size="0.04 0.05 0.06"/></geometry></visual></link></robot>"""
 BATCH = 50
@@ -105,7 +107,7 @@ def distribution(samples):
 
 def prepare(page, base):
     page.goto(base + 'relay/#library', wait_until='domcontentloaded')
-    expect(page.locator('.status .version')).to_have_text('v0.22.0')
+    expect(page.locator('.status .version')).to_have_text('v'+VERSION)
     files = page.locator('.lib-layout input[type=file]')
     files.set_input_files(payload('bracket.step', SAMPLE.read_bytes()))
     expect(page.locator('.lib-cache')).to_have_attribute('data-result', 'created', timeout=45000)
@@ -185,7 +187,7 @@ def main():
     args.out.mkdir(parents=True, exist_ok=True)
     target = args.out / ('cycle22-' + args.engine + '.json')
     report = {
-        'version': '0.22.0', 'engine': args.engine, 'models': ['bracket.step', 'block.urdf'],
+        'version': VERSION, 'engine': args.engine, 'models': ['bracket.step', 'block.urdf'],
         'method': '预热 20 次后用模型库按钮连续切换。逐次核对尺寸、网格、缓存及绘制。等待计时包含动画帧。',
         'switched': 0, 'passed': False, 'errors': [], 'stages': [],
     }

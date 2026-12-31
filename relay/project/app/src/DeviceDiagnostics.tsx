@@ -1,3 +1,4 @@
+import {DiagnosticLaunch} from './io/DiagnosticLaunch.tsx'
 import {useEffect, useReducer, useState, useSyncExternalStore} from 'react'
 import {Activity, ChartSpline, ChevronRight, SlidersHorizontal, Workflow} from 'lucide-react'
 import {bus} from './engine.ts'
@@ -28,6 +29,7 @@ function SessionSummary({session,open}: {session: Snapshot['session'];open:()=>v
       <div><dt>时间戳跳过</dt><dd>{session.missing} 帧</dd></div>
       <div><dt>重复或倒序</dt><dd>{session.repeat} 帧</dd></div>
     </dl>
+    <DiagnosticLaunch className="secondary"/>
     <button type="button" className="secondary source-launch" onClick={open} aria-label="来源与历史">
       <ChartSpline size={16}/>来源与历史{list.length>0&&<b>{list.length}</b>}<ChevronRight size={14}/>
     </button>

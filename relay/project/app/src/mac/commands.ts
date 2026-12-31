@@ -1,5 +1,5 @@
 import {presetIds,layoutTitles} from '../layout.ts'
-import {Gauge,Gamepad2,FileChartColumn,Activity,Box,ChevronLeft,Command,Settings2,Workflow,ChartNoAxesCombined,Layers,History,Palette,Search,SunMoon,PanelsTopLeft,Grid2X2,Cable,Rotate3D,Move3D,Hand,PanelTop,Upload,Sun,Monitor,MousePointer2,FolderOpen,type LucideIcon} from 'lucide-react'
+import {Gauge,ScanLine,Gamepad2,FileChartColumn,Activity,Box,ChevronLeft,Command,Settings2,Workflow,ChartNoAxesCombined,Layers,History,Palette,Search,SunMoon,PanelsTopLeft,Grid2X2,Cable,Rotate3D,Move3D,Hand,PanelTop,Upload,Sun,Monitor,MousePointer2,FolderOpen,type LucideIcon} from 'lucide-react'
 import {collection,skies} from '../appearance.ts'
 import {joints} from '../signal.ts'
 
@@ -46,6 +46,7 @@ export function actions(dark:boolean):Action[]{
     entry('home','工作台',group,'主界面 首页 home dashboard',PanelsTopLeft),
     entry('center','控制中心','工具','状态岛 灵动岛 控制中心 panel',Command),
     tools.inputs,
+    entry('diagnostics','采集诊断','设备中心','采集快照 导入快照 导出快照 异常定位 时间 序号 只读 采样 到达间隔 抖动 relayio diagnostics jitter',ScanLine),
     entry('controller','自定义控制器','设备中心','串口接收 串口诊断 STM32 ESP32 传感器 串行 自定义设备 串口日志 UART USB CDC Serial COM',Cable),
     entry('logs','数据日志','设备中心','多源 输入 信号 曲线 传感器 采样 时间戳 只读 CSV 诊断 STM32 ESP32 log',FileChartColumn),
     tools.prefs,tools.layout,tools.performance,tools.health,tools.edit,

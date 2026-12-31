@@ -12,10 +12,10 @@ ShowUninstDetails nevershow
 !include "x64.nsh"
 !include "FileFunc.nsh"
 !ifdef RELAY_TRIAL
-!define APP "Relay 机械臂工作台 0.22 试用版"
-!define APPKEY "Software\Microsoft\Windows\CurrentVersion\Uninstall\Relay.ArmWorkbench.Preview022"
-!define PRODUCT "{4D72B688-82AB-432A-8FA2-5B81AFE37991}"
-!define FOLDER "Relay Arm Preview 0.22"
+!define APP "Relay 机械臂工作台 0.23 试用版"
+!define APPKEY "Software\Microsoft\Windows\CurrentVersion\Uninstall\Relay.ArmWorkbench.Preview023"
+!define PRODUCT "{07D86CEC-41E1-4C82-B274-8126AEF8BCFD}"
+!define FOLDER "Relay Arm Preview 0.23"
 !else
 !define FOLDER "Relay Arm"
 !define APP "Relay 机械臂工作台"
@@ -79,8 +79,10 @@ Function .onInit
     Abort
   ${EndIf}
 !ifdef RELAY_TRIAL
-  ${If} ${FileExists} "D:\."
-    StrCpy $INSTDIR "D:\Programs\Relay-0.22-Preview"
+  ; 为首次安装建议 D 盘，保留用户在 /D= 指定的目录。
+  ${If} $INSTDIR == "$LOCALAPPDATA\Programs\${FOLDER}"
+  ${AndIf} ${FileExists} "D:\."
+    StrCpy $INSTDIR "D:\Programs\Relay-0.23-Preview"
   ${EndIf}
 !endif
   ReadRegStr $Prior HKCU "${APPKEY}" "InstallLocation"

@@ -141,10 +141,10 @@ def main():
     parser.add_argument('output', type=Path, help='在仓库外生成发布文件')
     parser.add_argument('--portable', type=Path, help='已部署的 Windows x64 应用目录')
     parser.add_argument('--makensis', type=Path, help='NSIS 的 Bin/makensis.exe')
-    parser.add_argument('--trial', action='store_true',help='生成与正式版独立的 0.22 系列试用安装包')
+    parser.add_argument('--trial', action='store_true',help='生成与正式版独立的 0.23 系列试用安装包')
     args = parser.parse_args()
-    if args.trial and (not args.makensis or not VERSION.startswith('0.22.')):
-        parser.error('--trial 适用于 0.22 系列，须指定 --makensis 和 --portable')
+    if args.trial and (not args.makensis or not VERSION.startswith('0.23.')):
+        parser.error('--trial 适用于 0.23 系列，须指定 --makensis 和 --portable')
     if args.makensis and not args.portable:
         parser.error('创建安装包时需要 --portable')
     dest = args.output.resolve()

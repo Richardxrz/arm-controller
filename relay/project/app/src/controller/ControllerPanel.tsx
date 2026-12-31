@@ -3,6 +3,7 @@ import {Activity,ArrowLeft,Cable,ChevronDown,ClipboardList,FlaskConical,Info,Pau
 import {isDesktop,nativePorts} from '../bridge.ts'
 import {describePortError,listNative,observePort,rates,webSerial,type BrowserPort,type PortChoice,type Source} from './ports.ts'
 import {demoTrace,parsePaste,WireTrace,wireExample} from './records.ts'
+import {ReceivePanel,watchTransport} from './ReceivePanel.tsx'
 import {TracePreview} from './TracePreview.tsx'
 import {wireStops} from '../io/sourceData.ts'
 
@@ -133,9 +134,10 @@ export function ControllerPanel({cache,onLog}:Props){
     let issue=''
     try{
       await observePort(source,rate,{
-        begin(){
+        begin(meter){
           if(current.current!==cap||cap.job.signal.aborted)return
           clearTimeout(cap.timeout)
+          watchTransport(draft,meter)
           setStage('overview');show(draft);update(n=>n+1);setPhase('reading')
           cap.lastGood=performance.now()
           let seen=-1
@@ -234,6 +236,7 @@ export function ControllerPanel({cache,onLog}:Props){
     </section>}
     {note&&<p className="wire-message" role="status">{note}</p>}
     {warning&&<p className="wire-message error" role="alert">{warning}</p>}
+    {overview&&trace?.kind==='port'&&<ReceivePanel key={'wire'+epoch} trace={trace} active={phase==='reading'}/>}
     {overview&&trace&&<TracePreview key={epoch} trace={trace} live={live} warn={warn} onLog={onLog} clear={()=>{keep(null);navigate('overview')}}/>}
     <FormatHelp/>
   </div>

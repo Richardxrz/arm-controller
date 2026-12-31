@@ -1,15 +1,18 @@
-# Relay 0.22.0 · 六轴机械臂工作台
+# Relay 0.23.0 · 六轴机械臂工作台
 
-**[打开在线工作台](https://richardxrz.github.io/arm-controller/relay/)**　·　[预览一份交接工程](https://richardxrz.github.io/arm-controller/relay/#handoff)　·　[0.22 复核记录与边界](relay/验证/工作平台0.22.md)　·　[0.21.0 历史下载](https://github.com/Richardxrz/arm-controller/releases/tag/relay-v0.21.0)
+**[打开在线工作台](https://richardxrz.github.io/arm-controller/relay/)**　·　[预览一份交接工程](https://richardxrz.github.io/arm-controller/relay/#handoff)　·　[0.23 复核记录与边界](relay/验证/采集诊断0.23.md)　·　[0.21.0 历史下载](https://github.com/Richardxrz/arm-controller/releases/tag/relay-v0.21.0)
 
 Windows 和 Mac 可以用浏览器打开同一版工作台。查看只读输入，给六轴预览设置键鼠映射，录一段动作，再将工程交给队友。试用内置示例不需要连接任何设备。
 
-[![Relay 0.22.0 工作台、六轴模型与实时波形](pages/asset/relay-0.22.0.jpg)](https://richardxrz.github.io/arm-controller/relay/)
+[![Relay 0.23.0 采集诊断中的长间隔与原始行号](pages/asset/relay-0.23.0.jpg)](https://richardxrz.github.io/arm-controller/relay/#diagnostics)
 
 ## 从哪里开始
 
+**0.23 的新增入口在「设备中心 → 采集诊断」。** 按 Ctrl + K 或 ⌘ K 搜索 relayio 也能打开。先试[合成环境读数](https://richardxrz.github.io/arm-controller/relay/#diagnostics)，检查重复时刻、时间倒序、长间隔和序号跳过。每份快照独立预览，确认后才加入本页。快照未随工程保存，刷新前请导出。读数与时序可能敏感，详见[交接说明](relay/使用说明.md#查找采样异常并交接读数)。
+
 | 任务 | 操作 |
 | --- | --- |
+| [定位采样异常](https://richardxrz.github.io/arm-controller/relay/#diagnostics) | 点击示例第 114 行，检查 720 ms 间隔。切换通道或用方向键逐条核对。可导出 .relayio 与队友交换只读记录 |
 | [查看设备与来源](https://richardxrz.github.io/arm-controller/relay/#devices) | 选择键鼠或虚拟设备，或点「串口示例」。拖动历史位置查看样本，在「来源对照」手填时间偏移 |
 | [编辑输入映射](https://richardxrz.github.io/arm-controller/relay/#mapping) | 从输入端拖线到另一路转换节点。共用、交换、撤销和导入均先写到草稿，按「应用映射」生效 |
 | [自定工作台](https://richardxrz.github.io/arm-controller/relay/#layout) | 从五个预设开始，调整面板显隐与大小。工作台右侧「显示模式」提供写实、工程、透视和线框 |
@@ -25,9 +28,9 @@ Windows 和 Mac 可以用浏览器打开同一版工作台。查看只读输入�
 
 ## 下载与打开
 
-本次 0.22.0 首选网页版。仓库快照中也可直接打开 `relay/Relay.html`，请保留同目录的 `project` 文件夹。独立的 Windows 试用版没有替换 GitHub 上的正式安装包。
+本次 0.23.0 首选网页版。仓库快照中也可直接打开 `relay/Relay.html`，请保留同目录的 `project` 文件夹。独立的 Windows 试用版没有替换 GitHub 上的正式安装包。
 
-以下文件属于 **0.21.0**。与新版本协作时请从 0.22 导出兼容工程，旧版本不能读取新版录制上下文。
+以下文件属于 **0.21.0**。与新版本协作时请从新版导出兼容工程，旧版本不能读取新版录制上下文。
 
 | 适用场景 | 下载 | 使用方法 |
 | --- | --- | --- |

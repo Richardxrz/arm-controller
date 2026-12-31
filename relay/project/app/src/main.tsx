@@ -2,7 +2,7 @@ import {version} from './version.ts'
 import {createRoot} from 'react-dom/client'
 import {createPortal,flushSync} from 'react-dom'
 import {Activity as Surface, useRef, useSyncExternalStore, type ReactNode, type ComponentProps} from 'react'
-import {useEffect,useLayoutEffect,useState,type CSSProperties} from 'react'
+import {useCallback,useEffect,useLayoutEffect,useState,type CSSProperties} from 'react'
 import {AnimatePresence,MotionConfig,motion} from 'motion/react'
 import {Gauge,LayoutDashboard,Cable,Workflow,History,Circle,Square,Radio,Check,CircleAlert,Box,Signal,Clock3,Layers3,Sun,Moon} from 'lucide-react'
 import {Brand} from './ui.tsx'
@@ -28,6 +28,7 @@ import {appearanceTokens,highlights,skies,collection,type Sky} from './appearanc
 import {Scenery} from './mac/Scenery.tsx'
 import {Backdrop} from './mac/Backdrop.tsx'
 import {deferred} from './mac/Deferred.tsx'
+import {DiagnosticSheet} from './io/DiagnosticLaunch.tsx'
 import {DisplayPanel} from './DisplayPanel.tsx'
 import {displayPerf,displayNames} from './displayPerf.ts'
 import {ToolbarEditor} from './mac/Toolbar.tsx'
@@ -111,6 +112,7 @@ function WorkspaceTab({active,children}:{active:boolean;children:ReactNode}){
 // 地址只允许打开指定面板和示例，不应用设置，不请求设备权限。
 const entry=!isDesktop?location.hash:''
 const landing=!isDesktop?(
+  entry==='#diagnostics'?'diagnostics':
   location.hash==='#controller-demo'?'demo-controller':
   location.hash==='#gamepad-demo'?'demo-pad':
   location.hash==='#logs-demo'?'logs':entry==='#project'?'project':entry==='#handoff'?'handoff':''
@@ -138,6 +140,7 @@ function App(){
   const [device,select]=useState('pad')
   const {prefs,notice,problem,finish,look}=useStateBus()
   const [sheet,present]=useState<string>(landing)
+  const closeSheet=useCallback(()=>present(''),[])
   useEffect(()=>{
     if(entry==='#layout')window.dispatchEvent(new CustomEvent('relay:layout',{detail:'edit'}))
     if(entry==='#mapping'||entry==='#devices'){
@@ -210,7 +213,7 @@ function App(){
     }
     present('')
     if(Object.hasOwn(navigate,id))setPage(navigate[id])
-    else if(id==='performance'||id==='controller'||id==='inputs'||id==='logs'||id==='project'||id==='evidence'||id==='theme'||id==='edit'||id==='spot'||action==='wall')present(id)
+    else if(id==='diagnostics'||id==='performance'||id==='controller'||id==='inputs'||id==='logs'||id==='project'||id==='evidence'||id==='theme'||id==='edit'||id==='spot'||action==='wall')present(id)
     else if(id==='prefs'||id==='health'||id==='mode')modal(id)
     else if(id==='center')requestAnimationFrame(()=>window.dispatchEvent(new Event('relay:center')))
     else if(action==='device')open(value)
@@ -251,6 +254,7 @@ function App(){
         <WorkspaceTab active={page===4}><Library/></WorkspaceTab>
       </div>
       <Footer inspect={()=>modal('health')} project={()=>run('project')} display={()=>run('performance')}/>
+      {sheet==='diagnostics'&&<DiagnosticSheet close={closeSheet}/>}
       {sheet==='performance'&&<DisplayPanel close={()=>present('')}/>}
       {(sheet==='inputs'||sheet==='logs'||sheet==='controller'||sheet==='demo-controller'||sheet==='demo-pad')&&
         <InputLab initialController={sheet==='controller'||sheet==='demo-controller'} initialDemo={sheet==='demo-pad'||sheet==='demo-controller'}

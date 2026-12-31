@@ -5,6 +5,8 @@ from pathlib import Path
 from playwright.sync_api import sync_playwright,expect
 from webperf22 import server,browser_for,PROBE
 
+VERSION=json.loads((Path(__file__).resolve().parents[1]/'project/app/package.json').read_text(encoding='utf8'))['version']
+
 class Suite:
     def __init__(self,browser,base,dest,engine):
         self.browser=browser
@@ -26,7 +28,7 @@ class Suite:
         p.set_default_timeout(6500)
         p.goto(self.base+'relay/'+('#'+key if key else ''),wait_until='domcontentloaded')
         p.locator('nav[aria-label="主导航"]').wait_for(timeout=25000)
-        expect(p.locator('.status .version')).to_have_text('v0.22.0')
+        expect(p.locator('.status .version')).to_have_text('v'+VERSION)
         return p
     def end(self):
         for ctx in self.contexts:ctx.close()

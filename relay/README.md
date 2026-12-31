@@ -1,8 +1,10 @@
-# Relay 0.22.0 · 六轴机械臂工作台
+# Relay 0.23.0 · 六轴机械臂工作台
 
-[在线工作台](https://richardxrz.github.io/arm-controller/relay/) · [历史下载 0.21.0](https://github.com/Richardxrz/arm-controller/releases/tag/relay-v0.21.0) · [离线图文入口](先读我.html) · [项目及快捷操作](使用说明.md) · [0.22 平台复核](验证/工作平台0.22.md)
+[在线工作台](https://richardxrz.github.io/arm-controller/relay/) · [历史下载 0.21.0](https://github.com/Richardxrz/arm-controller/releases/tag/relay-v0.21.0) · [离线图文入口](先读我.html) · [项目及快捷操作](使用说明.md) · [采集诊断复核](验证/采集诊断0.23.md) · [0.22 平台复核](验证/工作平台0.22.md)
 
-**0.22 在线试用**　[设备与来源](https://richardxrz.github.io/arm-controller/relay/#devices) · [节点映射](https://richardxrz.github.io/arm-controller/relay/#mapping) · [工作台布局](https://richardxrz.github.io/arm-controller/relay/#layout) · [交接示例](https://richardxrz.github.io/arm-controller/relay/#handoff)
+**0.23 在线试用**　[采集诊断](https://richardxrz.github.io/arm-controller/relay/#diagnostics) · [设备与来源](https://richardxrz.github.io/arm-controller/relay/#devices) · [节点映射](https://richardxrz.github.io/arm-controller/relay/#mapping) · [工作台布局](https://richardxrz.github.io/arm-controller/relay/#layout) · [交接示例](https://richardxrz.github.io/arm-controller/relay/#handoff)
+
+采集诊断示例每个通道 195 个读数，点击第 114 行可核对 720 ms 长间隔。交接单个来源请用 .relayio，导入需预览确认。快照仅保留在当前页内存，读数和时序可能敏感。
 
 打开 121 帧示例可先导出预览副本。切换后在「完整片段」定位到第 61 帧，核对中断和两版配置。交接一条录制请用 .relayclip，交接配置和录制请用 .relay。与旧版协作请选「与 0.19–0.21 版协作」。请单独保存外部模型和输入日志。
 
