@@ -266,12 +266,14 @@ class MacTests(unittest.TestCase):
 
         def interrupted(log, args, cwd, env, timeout):
             put(cwd,'relay-qa.json',b'{}')
+            put(cwd,'verify-failure.json',b'{"exitCode":8,"stage":"cad"}')
             put(cwd,'unexpected.json',b'{}')
             raise RuntimeError('simulated failure')
         log = self.folder/'verify.log'
         with patch.object(m,'invoke',side_effect=interrupted), self.assertRaisesRegex(RuntimeError,'simulated failure'):
             m.smoke(self.app,self.folder,log,VERSION)
         self.assertTrue((self.folder/'relay-qa.json').is_file())
+        self.assertEqual(m.read(self.folder/'verify-failure.json'),{'exitCode':8,'stage':'cad'})
         self.assertFalse((self.folder/'unexpected.json').exists())
 
     def test_invoke_handles_timeout_without_external_process(self):

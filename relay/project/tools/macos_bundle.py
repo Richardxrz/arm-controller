@@ -291,7 +291,7 @@ def smoke(bundle, work, log, version):
         invoke(log, [bundle/'Contents/MacOS/Relay','--verify'], qa, isolated_env(qa), timeout=90)
     finally:
         # 仅保留本次自测的合成摘要，出错时也可定位最后一个通过的阶段。
-        for name in ('relay-qa.json','cad-qa.json','loads-qa.json','project-qa.json'):
+        for name in ('relay-qa.json','cad-qa.json','loads-qa.json','project-qa.json','verify-failure.json'):
             file = qa/name
             if file.is_file() and not file.is_symlink() and file.stat().st_size <= 1024*1024:
                 shutil.copyfile(file, log.parent/name)

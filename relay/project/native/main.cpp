@@ -375,13 +375,16 @@ static void checkCad(Workbench &window){
     window.view->page()->runJavaScript(QStringLiteral(R"JS(
       (() => {
         document.querySelectorAll('nav button')[4].click()
+        document.body.dataset.fixture='waiting'
         const load=()=>{
           const input=document.querySelector('.lib-layout input[type=file]')
           if(!input){setTimeout(load,100);return}
           const data=new DataTransfer()
           data.items.add(new File([atob('%1')],'bracket.step'))
           input.files=data.files
+          if(input.files.length!==1){document.body.dataset.fixture='missing';return}
           input.dispatchEvent(new Event('change',{bubbles:true}))
+          document.body.dataset.fixture='submitted'
         }
         load()
       })()
@@ -391,16 +394,25 @@ static void checkCad(Workbench &window){
         model:document.querySelector('.lib-name')?.innerText,
         size:document.querySelector('.lib-size')?.innerText,
         triangles:document.querySelector('.lib-triangles')?.innerText,
-        status:document.querySelector('.lib-list')?.innerText
+        status:document.querySelector('.lib-list')?.innerText,
+        busy:document.querySelector('.lib-busy')?.innerText||'',
+        alert:document.querySelector('.lib-alert')?.innerText||'',
+        fixture:document.body.dataset.fixture||'not-started',
+        wasm:typeof WebAssembly==='object',
+        visible:document.visibilityState,
+        dpr:devicePixelRatio
       })
-    )JS"),QDeadlineTimer(10000,Qt::PreciseTimer),[&window](const QJsonObject &result,bool expired){
+    )JS"),QDeadlineTimer(50000,Qt::PreciseTimer),[&window](const QJsonObject &result,bool expired){
+        // STEP 解析器的上限是 45 秒。覆盖冷启动时间，并保留模型、尺寸和面数三项断言。
         const bool ok=result.value("model").toString()=="bracket.step" &&
             result.value("triangles").toString()=="264" && result.value("size").toString().contains("80");
-        if(!ok&&!expired)return false;
+        const bool failed=!result.value("alert").toString().isEmpty()&&result.value("busy").toString().isEmpty()
+            &&result.value("fixture").toString()=="submitted"&&result.value("model").toString()!="bracket.step";
+        if(!ok&&!expired&&!failed)return false;
         QFile dump(QStringLiteral("cad-qa.json"));
         if(dump.open(QIODevice::WriteOnly))dump.write(QJsonDocument(result).toJson());
         window.view->grab().save(QStringLiteral("cad-qa.png"));
-        if(!ok)verifyFailure(8,"cad-not-ready");
+        if(!ok)verifyFailure(8,failed?"cad-import-error":"cad-not-ready");
         else checkLoads(window);
         return true;
     });
@@ -570,7 +582,7 @@ int main(int argc,char **argv){
             if(!ok){verifyFailure(2,"load-failed");return;}
             checkStartup(window);
         });
-        QTimer::singleShot(42000,Qt::PreciseTimer,&window,[]{verifyFailure(4,"overall-timeout");});
+        QTimer::singleShot(82000,Qt::PreciseTimer,&window,[]{verifyFailure(4,"overall-timeout");});
     }
 
     if(window.test){
