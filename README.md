@@ -1,16 +1,14 @@
-# Relay 0.21.0 · 六轴机械臂工作台本地预览
+# Relay 0.21.0 · 六轴机械臂工作台
 
-[打开新版工作台](relay/Relay.html) · [界面与存档操作](relay/使用说明.md) · [本地验证](relay/验证/控制器与日志复核.md)
+**[下载 Windows 安装包](https://github.com/Richardxrz/arm-controller/releases/latest/download/Relay-Setup-x64.exe)**　·　**[在线打开工作台](https://richardxrz.github.io/arm-controller/relay/)**　·　[0.21.0 发布说明](https://github.com/Richardxrz/arm-controller/releases/tag/relay-v0.21.0)　·　[原版演示](https://richardxrz.github.io/arm-controller/demo/)
 
-按 Ctrl + K（Mac 用 ⌘ K）搜索「自定义控制器」，点「查看示例」就能看温度、湿度和光照曲线。切到「手柄观察 → 体验示例」可拖动虚拟摇杆。在「数据日志 → 匹配列」用「环境示例」预览自己的表格该怎么导入。三种体验都不需要连接设备。
+使用键盘和鼠标预览六轴模型，导入 URDF、STL 或 STEP，复核录制和负载。在「设备中心 → 输入观察」还能单独查看游戏手柄、自定义控制器和多台设备的记录。无需连接硬件即可试用示例。
 
-新版沿用半透明工具条、主题库、命令搜索、关节检查器和 .relay 文件。修改只在当前开发分支。以下下载和在线演示指向公开的历史版本。
+[![Relay 0.21.0 工作台、六轴模型与实时波形](pages/asset/relay-0.21.0.jpg)](https://richardxrz.github.io/arm-controller/relay/)
 
-## 已发布的 Relay 0.18.0
+## 下载与打开
 
-**[下载 Windows 安装包](https://github.com/Richardxrz/arm-controller/releases/latest/download/Relay-Setup-x64.exe)**　·　**[直接在线使用](https://richardxrz.github.io/arm-controller/relay/)**　·　[所有版本与下载](https://github.com/Richardxrz/arm-controller/releases)　·　[原版演示](https://richardxrz.github.io/arm-controller/demo/)
-
-用键盘和鼠标操作六轴模型，导入 URDF、STL 或 STEP，回放动作并比较各关节的负载。普通用户只需选下表中的一个文件，无需下载源码或安装开发工具。
+选择一个包即可使用，无需另装开发工具。
 
 | 适用场景 | 下载 | 使用方法 |
 | --- | --- | --- |
@@ -19,11 +17,23 @@
 | macOS | [Mac 离线包](https://github.com/Richardxrz/arm-controller/releases/latest/download/Relay-Mac.zip) | 解压后双击 `Relay.html`，用浏览器打开。另附 Qt 本机构建文件 |
 | 只想下载一个小文件 | [单文件离线版](https://github.com/Richardxrz/arm-controller/releases/latest/download/Relay-Offline.html) | 保存到电脑后用浏览器打开，已内置 STEP 解析器，可断网使用 |
 
-本版安装程序仅为当前用户安装，可选择 D 盘。Windows 桌面文件未做代码签名，Mac 包采用浏览器入口，尚未在 Mac 实机验证原生窗口。可对照 [SHA-256 校验值](https://github.com/Richardxrz/arm-controller/releases/latest/download/SHA256SUMS.txt) 核验下载。浏览器或系统限制运行时，可使用[在线工作台](https://richardxrz.github.io/arm-controller/relay/)。
+本版安装程序仅为当前用户安装，可选择 D 盘。Windows 桌面文件未做代码签名，Mac 包采用浏览器入口，未附编译好的 .app，尚未在 macOS 实机验证。可对照 [SHA-256 校验值](https://github.com/Richardxrz/arm-controller/releases/latest/download/SHA256SUMS.txt) 核验下载。浏览器或系统限制运行时，可使用[在线工作台](https://richardxrz.github.io/arm-controller/relay/)。
 
-[![Relay 0.18.0 工作台中的六轴机械臂与末端模型](pages/asset/relay-0.18.0.jpg)](https://richardxrz.github.io/arm-controller/relay/)
+## 新版体验
 
-## 第一次使用
+| 想试什么 | 从这里开始 |
+| --- | --- |
+| 看控制器曲线 | 按 Ctrl + K 或 ⌘ K 搜索「自定义控制器」，点「查看示例」。切换温度、湿度、光照，展开异常记录 |
+| 体验游戏手柄 | 在「手柄观察 → 体验示例」拖动摇杆，试试压力值、按键和死区 |
+| 打开自己的表格 | 到「数据日志 → 匹配列」，选择 CSV 或 TSV。按来源和时钟单独查看曲线，可对照原始行号与时间 |
+| 保存与回放 | 用 Ctrl + S 或 ⌘ S 打开项目面板，创建保存点或导出 `.relay`。在回放里标记选段、逐帧查看 |
+| 查看输入去向 | 「输入映射 → 连接图」可以对照生效设置和草稿。主题库可调整颜色、材质和小组件的玻璃效果 |
+
+真实手柄和串口需主动开始读取。自定义控制器接收带时间戳的 ASCII CSV，支持最多 16 个测量通道。浏览器缺少相应接口时，可使用粘贴数据或离线分析。输入观察不向执行器发送指令，临时记录不会随项目保存，请另行导出 CSV。
+
+[操作说明与格式](relay/使用说明.md) · [输入示例](relay/输入示例) · [本版验证记录](relay/验证/控制器与日志复核.md) · [上一公开版 0.18.0](https://github.com/Richardxrz/arm-controller/releases/tag/relay-v0.18.0)
+
+## 模型与回放
 
 1. 在「模型库」选择「已挂载 5.0」。J4 为前臂双板间的纵向 4340，J5 为靠近 M2006 的横向 4340。可对照[腕部标记图](relay/检查图/腕部关节与打印接口.jpg)。
 2. 点工作台右侧关节面板底部的载荷质量，查看顶部打印件、材质、质心和惯量。预览保留三种朝向。
@@ -32,11 +42,11 @@
 
 [使用说明](relay/使用说明.md) · [键鼠与模型库](relay/键鼠与模型库.md) · [负载公式](relay/负载公式与校核.md) · [校核结果](relay/验证/复核结果.md) · [源码与构建](relay/README.md#开发与复测)
 
-工作台使用模拟或导入的数据，质量和力矩为未对实机标定的离线估算。输入观察可独立接收指定格式的 CSV 文本，没有发送命令的功能。仓库原有的六轴手柄串口协议仍由下方的原版客户端处理。
+工作台使用模拟或导入的数据，质量和力矩为未对实机标定的离线估算。仓库原有的六轴手柄串口协议仍由下方的原版客户端处理。
 
 ### 同步团队更新
 
-开发者可在 [main 的 relay 目录](https://github.com/Richardxrz/arm-controller/tree/main/relay)查看工程，或下载[本版固定源码](https://github.com/Richardxrz/arm-controller/archive/refs/tags/relay-v0.18.0.zip)。已有仓库副本时先检查 `git status` 并保存本地改动，确认 `origin` 指向本仓库后执行以下命令。
+开发者可在 [main 的 relay 目录](https://github.com/Richardxrz/arm-controller/tree/main/relay)查看工程，或下载[本版固定源码](https://github.com/Richardxrz/arm-controller/archive/refs/tags/relay-v0.21.0.zip)。已有仓库副本时先检查 `git status` 并保存本地改动，确认 `origin` 指向本仓库后执行以下命令。
 
 ```sh
 git fetch origin

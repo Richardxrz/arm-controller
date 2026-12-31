@@ -63,7 +63,13 @@ class PagesTest(unittest.TestCase):
                       "Relay-Offline.html", "SHA256SUMS.txt"):
             self.assertIn(f'href="{root}/download/{asset}"', home)
         self.assertNotIn("archive/refs/heads", home)
-        photo = "asset/relay-0.18.0.jpg"
+        photo = "asset/relay-0.21.0.jpg"
         self.assertIn(f'src="{photo}"', home)
         self.assertTrue((self.out / photo).is_file())
-        self.assertIn("新版 Relay 0.18.0", (self.out / "demo/index.html").read_text(encoding="utf-8"))
+        self.assertIn('<span class="version">0.21.0</span>', home)
+        self.assertIn("输入观察", home)
+        self.assertIn("0.21.0", (pages.RELAY / "project/app/package.json").read_text(encoding="utf8"))
+        for older in ("0.17.0", "0.18.0"):
+            name = f"asset/relay-{older}.jpg"
+            self.assertEqual((self.out / name).read_bytes(), (pages.PAGES / name).read_bytes())
+        self.assertIn("新版 Relay 0.21.0", (self.out / "demo/index.html").read_text(encoding="utf-8"))

@@ -1,12 +1,12 @@
-# Relay 0.21.0 · 本地预览
+# Relay 0.21.0 · 六轴机械臂工作台
 
-[打开 Relay](Relay.html) · [图文入口](先读我.html) · [项目及快捷操作](使用说明.md) · [软件复核](验证/控制器与日志复核.md)
+[在线工作台](https://richardxrz.github.io/arm-controller/relay/) · [下载 0.21.0](https://github.com/Richardxrz/arm-controller/releases/tag/relay-v0.21.0) · [离线图文入口](先读我.html) · [项目及快捷操作](使用说明.md) · [软件复核](验证/控制器与日志复核.md)
 
 按 Ctrl + K（Mac 用 ⌘ K）搜索「自定义控制器」，点「查看示例」就能看温度、湿度和光照曲线。切到「手柄观察 → 体验示例」可拖动虚拟摇杆。在「数据日志 → 匹配列」用「环境示例」预览自己的表格该怎么导入。三种体验都不需要连接设备。
 
 右上角主题库可调整六套外观、模型材质、交互高光和背景浓度。按 Ctrl + K 或 ⌘ K 搜索命令，按 Ctrl + S 或 ⌘ S 导出项目。数据只在本机处理。
 
-本次本地预览基于 0.20.0，早期版本可从 [GitHub 的 0.18.0 归档](https://github.com/Richardxrz/arm-controller/releases/tag/relay-v0.18.0)下载。公开版本没有 0.21.0 的新增操作。Windows 请先解压后运行 Windows/Relay.exe，Mac 解压后打开 Relay.html，另附 Qt 本机构建文件。
+Windows 安装版可选目录，便携版请完整解压后打开 Windows/Relay.exe。Mac 解压后打开 Relay.html，另附 Qt 本机构建文件。单文件版可直接打开 Relay-Offline.html。需要回到旧版时，可下载[上次公开的 0.18.0](https://github.com/Richardxrz/arm-controller/releases/tag/relay-v0.18.0)。
 
 使用仓库源码时请保留 `relay` 整个文件夹。双击 `先读我.html` 查看图文索引，或打开 `Relay.html`。入口会转到 `project/app/dist/index.html`，请保留同层的 Relay-CAD.js。
 
@@ -21,6 +21,7 @@
 
 | 位置 | 内容 |
 | --- | --- |
+| [输入示例](输入示例) · [验收方案](lab/输入接入验收方案.md) · [复核数据](验证/控制器与日志复核.json) | 控制器输入格式、双时钟样本、软件验收 |
 | [使用说明](使用说明.md) · [键鼠与模型库](键鼠与模型库.md) | 输入、预览、导入、录制与回放 |
 | [电机负载说明](电机负载说明.md) · [计算公式](负载公式与校核.md) | 参数依据、假设、分项与算例 |
 | [电机模型](电机模型/安装说明.md) · [模型示例](模型示例) | URDF、STL、GLB 与简单 STEP。导入带载 URDF 时同时选择 18 个网格 |
@@ -49,6 +50,6 @@ cmake --build relay/project/build-core --config Release
 ctest --test-dir relay/project/build-core -C Release --output-on-failure
 ```
 
-桌面版的 Qt 套件需包含 WebEngineWidgets 和 WebChannel。参阅 [Windows 构建](project/README.md#windows)、[Mac 构建](Mac%20构建.md)和[负载模块构建](project/tools/负载构建.md)。Mac 浏览器预览与原生构建分开验证，当前尚未在 macOS 实机检验原生应用。
+桌面版的 Qt 套件需包含 WebEngineWidgets 和 WebChannel。要在桌面端使用串口接收，请同时安装匹配的 Qt Serial Port 模块。参阅 [Windows 构建](project/README.md#windows)、[Mac 构建](Mac%20构建.md)和[负载模块构建](project/tools/负载构建.md)。Mac 浏览器预览与原生构建分开验证，当前尚未在 macOS 实机检验原生应用。
 
 [回到仓库首页](../README.md)
