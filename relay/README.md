@@ -1,8 +1,12 @@
-# Relay 0.25.0 · 六轴机械臂工作台
+# Relay 0.26.0 · 六轴机械臂工作台
 
-[在线工作台](https://richardxrz.github.io/arm-controller/relay/) · [历史下载 0.21.0](https://github.com/Richardxrz/arm-controller/releases/tag/relay-v0.21.0) · [离线图文入口](先读我.html) · [项目及快捷操作](使用说明.md) · [联合回放复核](验证/联合回放0.25.md) · [Mac 原生试用核验](验证/Mac原生复验0.24.md) · [采集诊断复核](验证/采集诊断0.23.md) · [0.22 平台复核](验证/工作平台0.22.md)
+[在线工作台](https://richardxrz.github.io/arm-controller/relay/) · [历史下载 0.21.0](https://github.com/Richardxrz/arm-controller/releases/tag/relay-v0.21.0) · [离线图文入口](先读我.html) · [项目及快捷操作](使用说明.md) · [视频观察复核](验证/视频观察0.26.md) · [联合回放复核](验证/联合回放0.25.md) · [Mac 原生试用核验](验证/Mac原生复验0.24.md) · [采集诊断复核](验证/采集诊断0.23.md) · [0.22 平台复核](验证/工作平台0.22.md)
 
-**0.25 在线试用**　[联合回放](https://richardxrz.github.io/arm-controller/relay/#sync) · [版本与更新](https://richardxrz.github.io/arm-controller/relay/#versions) · [采集诊断](https://richardxrz.github.io/arm-controller/relay/#diagnostics) · [设备与来源](https://richardxrz.github.io/arm-controller/relay/#devices) · [节点映射](https://richardxrz.github.io/arm-controller/relay/#mapping) · [工作台布局](https://richardxrz.github.io/arm-controller/relay/#layout) · [交接示例](https://richardxrz.github.io/arm-controller/relay/#handoff)
+**0.26 在线试用**　[视频观察](https://richardxrz.github.io/arm-controller/relay/#video) · [联合回放](https://richardxrz.github.io/arm-controller/relay/#sync) · [版本与更新](https://richardxrz.github.io/arm-controller/relay/#versions) · [采集诊断](https://richardxrz.github.io/arm-controller/relay/#diagnostics) · [设备与来源](https://richardxrz.github.io/arm-controller/relay/#devices) · [节点映射](https://richardxrz.github.io/arm-controller/relay/#mapping) · [工作台布局](https://richardxrz.github.io/arm-controller/relay/#layout) · [交接示例](https://richardxrz.github.io/arm-controller/relay/#handoff)
+
+[视频观察](Relay.html#video) · [试录指南](使用说明.html#video) · [预览截图](检查图/视频观察.jpg)
+
+用浏览器打开「体验合成画面」，试录几秒并回看。下载列表中确认保存后再关闭，视频不会存进工程。Qt 桌面预览支持合成画面和兼容文件回看。
 
 [打开联合回放](Relay.html#sync) · [对时指南](使用说明.html#sync) · [合成示例](输入示例/environment.relaycoop)
 

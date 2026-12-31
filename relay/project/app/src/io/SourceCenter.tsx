@@ -1,3 +1,4 @@
+import {VideoLaunch} from '../media/VideoLaunch.tsx'
 import {CooperationLaunch} from '../coop/Launch.tsx'
 import {DiagnosticLaunch} from './DiagnosticLaunch.tsx'
 import {useEffect,useLayoutEffect,useMemo,useRef,useState,useSyncExternalStore} from 'react'
@@ -198,6 +199,7 @@ export function SourceCenter({device,inputs,close}:{device:Device;inputs?:()=>vo
       </label>
       <DiagnosticLaunch initial={sourceId}/>
       <CooperationLaunch/>
+      <VideoLaunch/>
       {active&&<button onClick={()=>ask('one')}><Trash2 size={13}/>移除快照</button>}
       {!!saved.length&&<button onClick={()=>ask('clear')}>清空快照 ({saved.length})</button>}
     </div>

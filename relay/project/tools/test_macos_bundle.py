@@ -18,7 +18,8 @@ else:
 
 HERE = Path(__file__).resolve().parent
 SCRIPT = HERE/'build-macos.sh'
-VERSION = '0.25.0'
+VERSION = '0.26.0'
+VIDEO = dict(width=960, height=540, bars=6, cameraHidden=True, recordDisabled=True)
 
 
 def put(root, name, data=b'fixture'):
@@ -70,7 +71,7 @@ def reports(path, observations=6):
     m.store(path/'relay-qa.json',{'backend':'Qt C++ v'+VERSION,'renderer':'test','issue':[],'status':'60 Hz'})
     m.store(path/'project-qa.json',{'ok':True,'frames':5,'recordingFrames':5,'inputCsv':True,'controllerCsv':True,
                                      'savedPoint':True,'observationPoints':observations,
-                                     'cooperation':dict(sources=4,points=48,marks=25)})
+                                     'cooperation':dict(sources=4,points=48,marks=25), 'videoPreview':VIDEO})
     m.store(path/'cad-qa.json',{'model':'bracket.step','triangles':'264'})
     m.store(path/'loads-qa.json',{'ok':True,'csv':True,'profile':True})
 
@@ -173,6 +174,18 @@ class MacTests(unittest.TestCase):
         reports(self.folder,5)
         with self.assertRaisesRegex(ValueError,'合成快照'):
             m.qa_results(self.folder,VERSION)
+
+    def test_video_preview_requires_rendered_pattern_and_desktop_controls(self):
+        reports(self.folder)
+        path = self.folder/'project-qa.json'
+        project = m.read(path)
+        self.assertEqual(m.qa_results(self.folder, VERSION)['videoPreview'], VIDEO)
+        del project['videoPreview']
+        for bad in (None, dict(width=640), dict(height=480), dict(bars=5), dict(cameraHidden=False),
+                    dict(recordDisabled=False), dict(recordDisabled=1), dict(width='960')):
+            with self.subTest(bad=bad), self.assertRaisesRegex(ValueError, '合成视频'):
+                m.store(path, project if bad is None else dict(project, videoPreview={**VIDEO, **bad}))
+                m.qa_results(self.folder, VERSION)
 
     def test_optional_serial_module(self):
         bundle(self.app)
@@ -370,6 +383,7 @@ class MacTests(unittest.TestCase):
                 self.assertFalse(receipt['notarized'])
                 self.assertTrue(receipt['signatureVerified'])
                 self.assertEqual(receipt['verify']['reports'],4)
+                self.assertEqual(receipt['verify']['videoPreview'], VIDEO)
                 self.assertEqual('image-check.log' in log_names,dmg)
                 self.assertEqual(len(receipt['sha256']),1+int(dmg))
                 for line in (result/'SHA256SUMS.txt').read_text('utf8').splitlines():

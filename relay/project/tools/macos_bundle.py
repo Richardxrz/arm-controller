@@ -252,8 +252,12 @@ def qa_results(folder, version):
             and project.get('observationPoints') == 6 and project['frames'] == project['recordingFrames'] >= 2,
             '临时工程或合成快照检查失败')
     require(project.get('cooperation') == dict(sources=4, points=48, marks=25), '联合回放的四路交接结果不符')
+    video = project.get('videoPreview')
+    expected = dict(width=960, height=540, bars=6, cameraHidden=True, recordDisabled=True)
+    require(video == expected and all(type(video[k]) is type(v) for k, v in expected.items()),
+            '合成视频画面或桌面限制不符')
     return {'reports':4, 'observations':project['observationPoints'], 'renderer':state['renderer'],
-            'cooperation':project['cooperation']}
+            'cooperation':project['cooperation'], 'videoPreview':video}
 
 
 def isolated_env(directory, build=False):

@@ -72,7 +72,7 @@
 
 /* 来源页的外部记录与设备开关分开，避免把历史值误认为当前输入。 */
 .device-page .source-launch{background:var(--active);border-color:transparent;color:var(--accent);padding-inline:11px;font-size:12px;white-space:nowrap}
-.device-page .diagnose-launch{color:var(--medium);padding-inline:11px;gap:6px;font-size:12px;white-space:nowrap}
+.device-page .video-launch,.device-page .diagnose-launch{color:var(--medium);padding-inline:11px;gap:6px;font-size:12px;white-space:nowrap}
 .source-launch b{font:550 11px var(--mono);padding:3px 5px;border-radius:6px;background:var(--panel)}
 .input-lab .io-pin{
   display:flex;align-items:center;gap:12px;flex-wrap:wrap;justify-content:space-between;padding:12px;

@@ -3,8 +3,11 @@ from contextlib import redirect_stdout
 from hashlib import sha256
 from io import StringIO
 import json
+import os
 from pathlib import Path
 import re
+import shutil
+import subprocess
 import tempfile
 import unittest
 
@@ -12,6 +15,9 @@ from relay.lab.stage_macos import package
 
 BASE = Path(__file__).resolve().parents[1]
 LAB = BASE / "relay/lab"
+VIDEO = dict(width=960, height=540, bars=6, cameraHidden=True, recordDisabled=True)
+BAD_VIDEO = (None, dict(width=640), dict(height=480), dict(bars=5), dict(cameraHidden=False),
+             dict(recordDisabled=False), dict(cameraHidden=1), dict(bars="6"))
 
 
 class DistributionTest(unittest.TestCase):
@@ -25,17 +31,19 @@ class DistributionTest(unittest.TestCase):
         self.log.mkdir(parents=True)
         self.output = self.root / "download"
         self.arch = "arm64"
-        self.version = "0.25.0"
-        self.name = "Relay-0.25.0-macOS-arm64.dmg"
+        self.version = "0.26.0"
+        self.name = "Relay-0.26.0-macOS-arm64.dmg"
         (self.artifacts / self.name).write_bytes(b"synthetic")
         (self.artifacts / "private.txt").write_bytes(b"unlisted")
         self.proof = dict(complete=True, arch=self.arch, version=self.version, signing="ad-hoc",
                           signatureVerified=True, notarized=False, serialPort=True,
                           dmgCheck="hdiutil verify", zipVerified=True, profile=dict(qt="6.10.3",arch=self.arch),
-                          ctest=list(range(9)), verify=dict(reports=4, observations=6, graphics="software", renderer="cpu", cooperation=dict(sources=4,points=48,marks=25)),
+                          ctest=list(range(9)), verify=dict(reports=4, observations=6, graphics="software", renderer="cpu",
+                                                          cooperation=dict(sources=4,points=48,marks=25), videoPreview=VIDEO),
                           sha256={self.name:sha256(b"synthetic").hexdigest()}, systemPath="unlisted")
         self.platform = dict(platform="macos",architecture="arm64",appVersion=self.version,qtVersion="6.10.3",serialPort=True)
-        self.checked = dict(ok=True, platformChecked=True, platformInfo=self.platform, cooperation=dict(sources=4,points=48,marks=25))
+        self.checked = dict(ok=True, platformChecked=True, platformInfo=self.platform,
+                            cooperation=dict(sources=4,points=48,marks=25), videoPreview=VIDEO)
         self.revision = "c" * 40
 
     def stage(self):
@@ -78,8 +86,68 @@ class DistributionTest(unittest.TestCase):
         with self.assertRaisesRegex(ValueError,"磁盘映像"):
             self.stage()
 
+    def test_mac_requires_video_in_receipt_and_native_report(self):
+        for label, record in (("receipt", self.proof["verify"]), ("native", self.checked)):
+            for bad in BAD_VIDEO:
+                if bad is None:
+                    del record["videoPreview"]
+                else:
+                    record["videoPreview"] = {**VIDEO, **bad}
+                with self.subTest(label=label, bad=bad), self.assertRaisesRegex(ValueError, "合成视频"):
+                    self.stage()
+                self.assertFalse(self.output.exists())
+                record["videoPreview"] = VIDEO
+
+    @unittest.skipUnless(os.name == "nt" and shutil.which("pwsh"), "需要 Windows 和 PowerShell 7")
+    def test_windows_reports_require_video_preview(self):
+        # 仅取便携脚本的报告读取函数，绝不执行解压、启动程序等顶层操作。
+        root = self.root / "synthetic"
+        project = dict(self.checked, platformInfo=dict(self.platform, platform="windows", architecture="x86_64"),
+                       status="ready", frames=3, recordingFrames=3, clips=1, observationPoints=6, bytes=100,
+                       mappingBytes=100, savedPoint=True, inputCsv=True, controllerCsv=True)
+        reports = dict(relay=dict(backend=f"C++\nv{self.version}", status="60 Hz", issue=[], renderer="cpu",
+                                  cards=5, joints=list(range(6)), driveInfo=True),
+                       cad=dict(model="bracket.step", triangles="264", size="80"),
+                       loads=dict(ok=True, csv=True, profile=True, status="ready", joint="IM6014",
+                                  nm=list(range(6)), columns=6, cells=6), project=project)
+        for i, bad in enumerate(({}, *BAD_VIDEO)):
+            folder = root / str(i)
+            folder.mkdir(parents=True)
+            if bad is None:
+                del project["videoPreview"]
+            else:
+                project["videoPreview"] = {**VIDEO, **bad}
+            for name, report in reports.items():
+                (folder / f"{name}-qa.json").write_text(json.dumps(report), encoding="utf8")
+        script = r"""
+$ErrorActionPreference = 'Stop'
+Set-StrictMode -Version Latest
+$tokens = $errors = $null
+$tree = [System.Management.Automation.Language.Parser]::ParseFile($env:RELAY_TEST_SCRIPT, [ref]$tokens, [ref]$errors)
+if ($errors.Count) { throw $errors[0] }
+foreach ($name in 'Get-RelayLocalPath','Assert-RelayLocalFile','Test-RelayReports') {
+    $fn = $tree.Find({param($n) $n -is [System.Management.Automation.Language.FunctionDefinitionAst] -and $n.Name -ceq $name}, $false)
+    . ([scriptblock]::Create($fn.Extent.Text))
+}
+foreach ($dir in Get-ChildItem -Directory) {
+    try {
+        $null = Test-RelayReports $dir.FullName $env:RELAY_TEST_VERSION '6.10.3'
+        "ok $($dir.Name)"
+    } catch {
+        if ($_.Exception.Message -notlike '*合成视频*') { throw }
+        "rejected $($dir.Name)"
+    }
+}
+"""
+        result = subprocess.run([shutil.which("pwsh"), "-NoProfile", "-NonInteractive", "-Command", script],
+                                cwd=root, env=dict(os.environ, RELAY_TEST_SCRIPT=str(LAB / "check_portable.ps1"),
+                                                   RELAY_TEST_VERSION=self.version),
+                                capture_output=True, encoding="utf8", timeout=20)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertCountEqual(result.stdout.splitlines(), ["ok 0", *(f"rejected {i+1}" for i in range(len(BAD_VIDEO)))])
+
     def test_invalid_sources(self):
-        for key, bad in [("revision","refs/heads/main"),("arch","../"),("version","0.25.0/../../")]:
+        for key, bad in [("revision","refs/heads/main"),("arch","../"),("version","0.26.0/../../")]:
             old=getattr(self,key)
             setattr(self,key,bad)
             with self.subTest(key=key), self.assertRaises(ValueError):

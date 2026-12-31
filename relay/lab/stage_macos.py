@@ -42,6 +42,11 @@ def package(source: Path, output: Path, version: str, arch: str, revision: str):
     expected = dict(platform="macos", architecture=arch, qtVersion="6.10.3", appVersion=version, serialPort=True)
     need(checks.get("ok") is True and checks.get("platformChecked") is True and checks["platformInfo"] == expected, "原生版号、架构或模块不符")
     need(checks.get("cooperation") == item["verify"]["cooperation"], "交接验证结果与归档不一致")
+    expected_video = dict(width=960, height=540, bars=6, cameraHidden=True, recordDisabled=True)
+    for report in (item["verify"], checks):
+        video = report.get("videoPreview")
+        need(video == expected_video and all(type(video[k]) is type(v) for k, v in expected_video.items()),
+             "构建回执或原生报告的合成视频预览记录不符")
     name = f"Relay-{version}-macOS-{arch}.dmg"
     file = artifacts / name
     need(file.is_file() and file.resolve() == file and digest(file) == item["sha256"][name], "磁盘映像校验失败")

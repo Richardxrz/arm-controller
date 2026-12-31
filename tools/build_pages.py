@@ -86,6 +86,7 @@ def build_site() -> None:
         "relay-versions.json": version_file(home),
         "asset/relay-0.23.0.jpg": PAGES / "asset" / "relay-0.23.0.jpg",
         "asset/relay-0.24.0.jpg": PAGES / "asset" / "relay-0.24.0.jpg",
+        "asset/relay-0.25.0.jpg": PAGES / "asset" / "relay-0.25.0.jpg",
         COVER: PAGES / COVER,
         "asset/relay-0.22.0.jpg": PAGES / "asset" / "relay-0.22.0.jpg",
         "asset/relay-0.21.0.jpg": PAGES / "asset" / "relay-0.21.0.jpg",

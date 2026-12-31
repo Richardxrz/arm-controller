@@ -215,6 +215,19 @@ function Test-RelayReports([string]$Proof, [string]$Version, [string]$QtVersion)
         $project.frames -lt 2 -or $project.recordingFrames -ne $project.frames) {
         throw 'project-qa.json 的工程、内存端口或 CSV 检查失败。'
     }
+    # ConvertFrom-Json 将整数读为 Int64。严格比较，拒绝把字符串或数字 1 当作验证通过。
+    $expected = @{ width = 960L; height = 540L; bars = 6L; cameraHidden = $true; recordDisabled = $true }
+    if ($project.PSObject.Properties.Name -cnotcontains 'videoPreview' -or
+        $project.videoPreview -isnot [pscustomobject] -or
+        @($project.videoPreview.PSObject.Properties).Count -ne $expected.Count) {
+        throw 'project-qa.json 缺少完整的合成视频预览记录。'
+    }
+    foreach ($key in $expected.Keys) {
+        $entry = $project.videoPreview.PSObject.Properties[$key]
+        if ($null -eq $entry -or $entry.Name -cne $key -or !$expected[$key].Equals($entry.Value)) {
+            throw 'project-qa.json 的合成视频画面或桌面限制不符。'
+        }
+    }
     return $project
 }
 
@@ -289,6 +302,7 @@ $receipt = [ordered]@{
     platformInfo = $project.platformInfo
     observationPoints = $project.observationPoints
     cooperation = $project.cooperation
+    videoPreview = $project.videoPreview
     frames = $project.frames
     reports = @('relay-qa.json','cad-qa.json','loads-qa.json','project-qa.json')
 }

@@ -1,10 +1,10 @@
-# 在 Mac 上打开 Relay 0.25.0
+# 在 Mac 上打开 Relay 0.26.0
 
 ## 直接查看
 
-本版网页和本机离线包均为 0.25.0。GitHub 上 0.21.0 的历史包仍使用旧格式。按 ⌘ K 打开搜索，按 ⌘ S 进入项目面板。可在右侧「手势设置」选择触控板。系统或浏览器拦截组合键时，请用顶部状态区的「项目与存档」。Relay-Mac.zip 提供离线页面与本机构建文件，原生试用包单独下载。Windows 上的 WebKit 兼容性测试不能代替 macOS 实机验证。
+本版网页和本机离线包均为 0.26.0。GitHub 上 0.21.0 的历史包仍使用旧格式。按 ⌘ K 打开搜索，按 ⌘ S 进入项目面板。可在右侧「手势设置」选择触控板。系统或浏览器拦截组合键时，请用顶部状态区的「项目与存档」。Relay-Mac.zip 提供离线页面与本机构建文件，原生试用包单独下载。Windows 上的 WebKit 兼容性测试不能代替 macOS 实机验证。
 
-可直接用浏览器打开单文件 Relay-Offline.html。如需使用图文指南、示例或 Qt，先将 Relay-Mac.zip 完整解压，在 Finder 中进入 Relay-Mac-0.25.0，使用 Safari 或 Chrome 打开 [Relay.html](Relay.html)。请让 Relay-CAD.js 与它保持在同一层。日常预览、示例回放、扭矩分析和模型库均可在本地使用，无需安装 Qt。浏览器需要允许 WebAssembly。文件副本的保留取决于浏览器本地存储设置。
+可直接用浏览器打开单文件 Relay-Offline.html。如需使用图文指南、示例或 Qt，先将 Relay-Mac.zip 完整解压，在 Finder 中进入 Relay-Mac-0.26.0，使用 Safari 或 Chrome 打开 [Relay.html](Relay.html)。请让 Relay-CAD.js 与它保持在同一层。日常预览、示例回放、扭矩分析和模型库均可在本地使用，无需安装 Qt。浏览器需要允许 WebAssembly。文件副本的保留取决于浏览器本地存储设置。
 
 1. 工作台第一次打开时已挂上 5.0 组件。点右侧关节面板底部的质量，切至「接口与朝向 → 对照照片」，查看顶部三辐打印件。可对照[检查图](检查图/顶部打印接口.jpg)。
 2. 在「数据回放」导入[示例动作](负载示例/01-姿态与转速.csv)，将[默认参数](负载示例/07-上部打印接口.json)导入「末端载荷」并应用。第 5 秒 J1 约 −15.791 N·m。也可直接打开[六轴负载对照](负载示例/六轴负载对照.html)。
@@ -22,7 +22,9 @@
 
 ## 换电脑继续
 
-使用 0.25 的[联合回放](Relay.html#sync)检查队友发来的 .relaycoop。对照 A 的第 8 行和 B 的第 18 行，详见[对时指南](使用说明.html#sync)。0.24 的两种原生试用包支持单份 .relayio。需要比较多份记录时，请打开[在线工作台](https://richardxrz.github.io/arm-controller/relay/#sync)。
+在浏览器打开[视频观察](Relay.html#video)，可以先点「体验合成画面」。相机权限和录制能力由浏览器与系统决定。录制后请单独下载短片，详见[试录指南](使用说明.html#video)。本版 Qt 桌面窗口提供合成预览和兼容文件回看。0.24 的 Mac 试用包仍保留原功能。
+
+使用 0.25 起提供的[联合回放](Relay.html#sync)检查队友发来的 .relaycoop。对照 A 的第 8 行和 B 的第 18 行，详见[对时指南](使用说明.html#sync)。0.24 的两种原生试用包支持单份 .relayio。需要比较多份记录时，请打开[在线工作台](https://richardxrz.github.io/arm-controller/relay/#sync)。
 
 在 Mac 上按 ⌘ K 搜索「采集诊断」，可检查 Windows 队友发来的 .relayio 快照。导入前核对通道与样本数，确认后通过原行号查找异常。只读快照不随 .relay 工程保存。
 

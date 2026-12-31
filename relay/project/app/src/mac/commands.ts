@@ -1,5 +1,5 @@
 import {presetIds,layoutTitles} from '../layout.ts'
-import {Gauge,ScanLine,Gamepad2,FileChartColumn,Activity,Box,ChevronLeft,Command,Settings2,Workflow,ChartNoAxesCombined,Layers,History,Palette,Search,SunMoon,PanelsTopLeft,Grid2X2,Cable,Rotate3D,Move3D,Hand,PanelTop,Upload,Sun,Monitor,MousePointer2,FolderOpen,type LucideIcon} from 'lucide-react'
+import {Video,Gauge,ScanLine,Gamepad2,FileChartColumn,Activity,Box,ChevronLeft,Command,Settings2,Workflow,ChartNoAxesCombined,Layers,History,Palette,Search,SunMoon,PanelsTopLeft,Grid2X2,Cable,Rotate3D,Move3D,Hand,PanelTop,Upload,Sun,Monitor,MousePointer2,FolderOpen,type LucideIcon} from 'lucide-react'
 import {collection,skies} from '../appearance.ts'
 import {joints} from '../signal.ts'
 
@@ -47,6 +47,7 @@ export function actions(dark:boolean):Action[]{
     entry('versions','版本与更新','工具','下载 包 官方版本 软件更新 交接信息 版本清单 兼容 Mac Windows Qt version update release about',Monitor),
     entry('center','控制中心','工具','状态岛 灵动岛 控制中心 panel',Command),
     tools.inputs,
+    entry('video','视频观察','设备中心','视频 摄像 录像 合成画面 短片 相机 本地 回看 video camera mp4 webm',Video),
     entry('sync','联合回放','数据回放','多机 多来源 协作 同步 对时 环境日志 参考源 导入 交接包 读数 时钟漂移 relaycoop sync',ChartNoAxesCombined),
   entry('diagnostics','采集诊断','设备中心','采集快照 导入快照 导出快照 异常定位 时间 序号 只读 采样 到达间隔 抖动 relayio diagnostics jitter',ScanLine),
     entry('controller','自定义控制器','设备中心','串口接收 串口诊断 STM32 ESP32 传感器 串行 自定义设备 串口日志 UART USB CDC Serial COM',Cable),

@@ -1,5 +1,9 @@
 # Relay @RELAY_VERSION@ · 机械臂工作台
 
+[视频观察](Relay.html#video) · [试录指南](使用说明.html#video) · [预览截图](检查图/视频观察.jpg)
+
+用浏览器打开「体验合成画面」，试录几秒并回看。下载列表中确认保存后再关闭，视频不会存进工程。Qt 桌面预览支持合成画面和兼容文件回看。
+
 [联合回放](Relay.html#sync) · [对时指南](使用说明.html#sync) · [合成示例](输入示例/environment.relaycoop)
 
 核对 A 第 8 行和 B 第 18 行的 0.25 °C 温差。用 .relaycoop 单独交接，切换工程前先导出。

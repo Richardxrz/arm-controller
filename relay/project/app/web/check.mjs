@@ -50,9 +50,9 @@ test('启动入口预载主模块、样式和两个二进制文件，跳过后�
     assert.equal(html.split('href="./'+name+'"').length,2,name)
   }
   assert.equal((html.match(/as="fetch"/g)||[]).length,2)
-  for (const name of ['Cooperation','Diagnostics','Versions'])
+  for (const name of ['Cooperation','Diagnostics','Versions','VideoPanel'])
     for (const ext of ['css','js']) file(new RegExp(`^${name}-.*\\.${ext}$`))
-  assert.doesNotMatch(html, /assets\/(?:Library|Themes|InputLab|Projects|Spotlight|Cooperation|Diagnostics|Versions)-/i)
+  assert.doesNotMatch(html, /assets\/(?:Library|Themes|InputLab|Projects|Spotlight|Cooperation|Diagnostics|Versions|VideoPanel)-/i)
 })
 
 test('浏览器模块从本地替身还原四个字节流，拒绝缺失或截断文件',async()=>{

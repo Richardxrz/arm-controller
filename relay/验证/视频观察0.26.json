@@ -1,0 +1,202 @@
+{
+  "schema": "relay-video-review/1",
+  "version": "0.26.0",
+  "source": "local-build",
+  "webIndexSha256": "7c44091f4a257aee16489ff9d867637399acacf9d146fa9659517b497570c135",
+  "offlineSha256": "568c47d867037736e63ca4e5b4ff81d59de7d80d61ad974984e5c62970dac4f2",
+  "physicalDevicesUsed": false,
+  "realBackgroundTest": false,
+  "uploadedMedia": false,
+  "engines": {
+    "edge": {
+      "browser": "159.0.4402.78",
+      "formatTests": {
+        "played": 4,
+        "unsupported": 0,
+        "rejected": 10,
+        "immediateReleases": 3,
+        "urlsCreated": 16,
+        "urlsRevoked": 16,
+        "activeTracks": 0
+      },
+      "layoutChecks": 34,
+      "modelSwitches": 500,
+      "workbenchCases": 8,
+      "web": {
+        "recording": "recorded",
+        "pattern": [
+          960,
+          540
+        ],
+        "initialRequests": 0,
+        "activeTimers": 0,
+        "activeRecorders": 0,
+        "activeTracks": 0,
+        "liveUrls": 0,
+        "otherDevices": 0,
+        "enumerations": 0,
+        "recorderAudio": 0,
+        "reopenMs": 1496
+      },
+      "offline": {
+        "recording": "recorded",
+        "pattern": [
+          960,
+          540
+        ],
+        "initialRequests": 0,
+        "activeTimers": 0,
+        "activeRecorders": 0,
+        "activeTracks": 0,
+        "liveUrls": 0,
+        "otherDevices": 0,
+        "enumerations": 0,
+        "recorderAudio": 0,
+        "reopenMs": 1499
+      }
+    },
+    "webkit": {
+      "browser": "27.2",
+      "formatTests": {
+        "played": 0,
+        "unsupported": 4,
+        "rejected": 10,
+        "immediateReleases": 13,
+        "urlsCreated": 17,
+        "urlsRevoked": 17,
+        "activeTracks": 0
+      },
+      "layoutChecks": 16,
+      "modelSwitches": 500,
+      "workbenchCases": 8,
+      "web": {
+        "recording": "unavailable",
+        "pattern": [
+          960,
+          540
+        ],
+        "initialRequests": 0,
+        "activeTimers": 0,
+        "activeRecorders": 0,
+        "activeTracks": 0,
+        "liveUrls": 0,
+        "otherDevices": 0,
+        "enumerations": 0,
+        "recorderAudio": 0
+      },
+      "offline": {
+        "recording": "unavailable",
+        "pattern": [
+          960,
+          540
+        ],
+        "initialRequests": 0,
+        "activeTimers": 0,
+        "activeRecorders": 0,
+        "activeTracks": 0,
+        "liveUrls": 0,
+        "otherDevices": 0,
+        "enumerations": 0,
+        "recorderAudio": 0
+      }
+    }
+  },
+  "earlierCandidates": [
+    {
+      "candidate": "web-b",
+      "encoderMs": 60015.3,
+      "playedMs": 60040,
+      "dropped": 0,
+      "total": 1328,
+      "corrupted": 0
+    },
+    {
+      "candidate": "web-c",
+      "encoderMs": 60002.5,
+      "playedMs": 59971,
+      "dropped": 0,
+      "total": 1372,
+      "corrupted": 0
+    }
+  ],
+  "oneMinute": {
+    "encoderMs": 60015.1,
+    "export": {
+      "extension": ".webm",
+      "bytes": 5313399,
+      "sha256": "ba343c6f80f83db0a750fb7254b555cf2a597abc54c1a679421fee0301b6ad0c"
+    },
+    "decoded": {
+      "size": [
+        960,
+        540
+      ],
+      "playedMs": 60002,
+      "ended": true,
+      "frames": 1319
+    },
+    "last": {
+      "dropped": 1,
+      "total": 1319,
+      "corrupted": 0,
+      "current": 60.002,
+      "rate": 1,
+      "ended": true,
+      "muted": true,
+      "error": null,
+      "intervals": [
+        [
+          0,
+          60.002
+        ]
+      ],
+      "presented": {
+        "count": 1317,
+        "last": 60.002
+      }
+    }
+  },
+  "simulatedVisibility": [
+    {
+      "phase": "preview",
+      "endedWhileHidden": true
+    },
+    {
+      "phase": "recording",
+      "endedWhileHidden": true,
+      "replayedMs": 1760
+    },
+    {
+      "phase": "late",
+      "endedWhileHidden": true
+    }
+  ],
+  "windowsQt": {
+    "ok": true,
+    "videoPreview": {
+      "bars": 6,
+      "cameraHidden": true,
+      "height": 540,
+      "recordDisabled": true,
+      "width": 960
+    },
+    "platformInfo": {
+      "appVersion": "0.26.0",
+      "architecture": "x86_64",
+      "platform": "windows",
+      "qtVersion": "6.10.3",
+      "serialPort": true
+    },
+    "exeSha256": "5ee77f63c193c24d09f67c2c4f1c91d08757325438fe06559bf19a86421f4bf1"
+  },
+  "offlineChecks": [
+    "edge-standalone",
+    "edge-source",
+    "edge-win",
+    "webkit-mac",
+    "webkit-standalone",
+    "webkit-source"
+  ],
+  "landingLayoutChecks": 48,
+  "scope": "Windows 临时配置。测试只用合成画布和模拟的浏览器权限响应，未接入真实相机、麦克风或其他设备。"
+}

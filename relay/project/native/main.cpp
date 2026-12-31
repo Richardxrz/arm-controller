@@ -120,7 +120,8 @@ static void projectResult(QPointer<Workbench> window,int attempts){
     if(!window)return;
     window->view->page()->runJavaScript(QStringLiteral(R"JS(
         JSON.stringify({state:document.body.dataset.projectCheck||'pending',
-                        platform:JSON.parse(document.body.dataset.checkedPlatform||'null')})
+                        platform:JSON.parse(document.body.dataset.checkedPlatform||'null'),
+                        videoPreview:JSON.parse(document.body.dataset.checkedVideo||'null')})
     )JS"),
         [window,attempts](const QVariant &value){
             if(!window)return;
@@ -137,8 +138,12 @@ static void projectResult(QPointer<Workbench> window,int attempts){
             const auto marks=qApp->property("cooperationMarks").toInt();
             const bool cooperation=sources==4&&points==48&&marks==25;
             const QJsonObject joint{{"sources",sources},{"points",points},{"marks",marks}};
+            const auto video=checked.value("videoPreview").toObject();
+            const bool videoOk=video==QJsonObject{{"width",960},{"height",540},{"bars",6},
+                {"cameraHidden",true},{"recordDisabled",true}};
             qApp->setProperty("verifyLast",QJsonObject{{"state",state},{"bytes",bytes},{"inputCsv",input},
-                {"controllerCsv",controller},{"mappingBytes",mapping},{"recordingFrames",recorded},{"observationPoints",observation},{"cooperation",joint}});
+                {"controllerCsv",controller},{"mappingBytes",mapping},{"recordingFrames",recorded},{"observationPoints",observation},
+                {"cooperation",joint},{"videoPreview",video}});
             if(attempts>0&&(state=="pending"||(state=="ready"&&(!bytes||!input||!controller||!mapping||!recorded||!observation||!cooperation)))){
                 QTimer::singleShot(120,window.data(),[window,attempts]{projectResult(window,attempts-1);});
                 return;
@@ -152,16 +157,17 @@ static void projectResult(QPointer<Workbench> window,int attempts){
                 expected.value("appVersion").toString()==QStringLiteral(RELAY_VERSION) &&
                 expected.value("qtVersion").toString()==QString::fromLatin1(qVersion());
             // 上一步录制了一段，内置演示不应写进项目。
-            const bool ok=state=="ready"&&bytes>0&&clips==1&&frames>=2&&input&&controller&&mapping>0&&recorded==frames&&observation==6&&platformOk&&cooperation;
+            const bool ok=state=="ready"&&bytes>0&&clips==1&&frames>=2&&input&&controller&&mapping>0&&recorded==frames&&observation==6&&platformOk&&cooperation&&videoOk;
             const QJsonObject result{{"status",state},{"bytes",bytes},{"clips",clips},{"frames",frames},{"savedPoint",state=="ready"},
                 {"inputCsv",input},{"controllerCsv",controller},{"mappingBytes",mapping},{"recordingFrames",recorded},
-                {"observationPoints",observation},{"cooperation",joint},{"platformChecked",platformOk},{"platformInfo",platformOk?expected:QJsonObject{}},{"ok",ok}};
+                {"observationPoints",observation},{"cooperation",joint},{"videoPreview",video},
+                {"platformChecked",platformOk},{"platformInfo",platformOk?expected:QJsonObject{}},{"ok",ok}};
             const auto report=QJsonDocument(result).toJson();
             QFile dump(QStringLiteral("project-qa.json"));
             const bool written=dump.open(QIODevice::WriteOnly)&&dump.write(report)==report.size();
             if(ok&&written)QCoreApplication::exit(0);
             else verifyFailure(10,!written?"project-report":!platformOk&&state=="ready"?"versions-platform-mismatch":
-                !cooperation&&state=="ready"?"cooperation-export-mismatch":state);
+                !cooperation&&state=="ready"?"cooperation-export-mismatch":!videoOk&&state=="ready"?"video-preview-mismatch":state);
         });
 }
 static void checkProject(Workbench &window){
@@ -211,6 +217,52 @@ static void checkProject(Workbench &window){
               delete navigator.serial
               delete navigator.getGamepads
             }
+          }
+          const checkVideo=async()=>{
+            // 仅验证 Qt 合成预览。拦截权限、选文件和编码入口，保留真实的格式能力探测。
+            let requested=false
+            const deny=()=>{requested=true;throw Error('video-unexpected-access')}
+            const restore=[]
+            const guard=(object,name,value)=>{
+              const original=Object.getOwnPropertyDescriptor(object,name)
+              Object.defineProperty(object,name,{configurable:true,value})
+              restore.push(()=>original?Object.defineProperty(object,name,original):delete object[name])
+            }
+            try{
+              guard(navigator,'mediaDevices',{getUserMedia:deny,getDisplayMedia:deny,enumerateDevices:deny})
+              guard(navigator,'permissions',{query:deny})
+              if(window.MediaRecorder)guard(MediaRecorder.prototype,'start',deny)
+              guard(HTMLInputElement.prototype,'click',deny)
+              if(HTMLInputElement.prototype.showPicker)guard(HTMLInputElement.prototype,'showPicker',deny)
+              const launch=await waitFor(()=>document.querySelector('.device-page button[data-cmd="video"]:enabled'),'video-button')
+              launch.click()
+              const pattern=await waitFor(()=>document.querySelector(
+                'dialog[data-panel="video"][open] [data-video-state="idle"] button[data-cmd="video-pattern"]:enabled'),'video-dialog',60)
+              const panel=pattern.closest('dialog')
+              const cameraHidden=!panel.querySelector('[data-cmd="video-camera"]')
+              if(!cameraHidden)throw Error('video-camera-visible')
+              if(document.hidden)throw Error('video-page-hidden')
+              pattern.click()
+              const canvas=await waitFor(()=>panel.querySelector(
+                '[data-video-state="preview"][data-video-kind="pattern"] canvas[data-video-pattern]:not([hidden])'),'video-preview')
+              const recordDisabled=panel.querySelector('button[data-cmd="video-record"]')?.disabled===true
+              if(!recordDisabled)throw Error('video-record-not-disabled')
+              const {width,height}=canvas
+              if(width!==960||height!==540||!canvas.clientWidth||!canvas.clientHeight)throw Error('video-size')
+              // 第 320 行始终穿过六根色柱的实心区域，不依赖动画帧数或屏幕缩放。
+              const row=canvas.getContext('2d').getImageData(0,320,width,1).data
+              const colors=[[127,165,190],[130,189,198],[145,206,189],[201,217,188],[238,209,160],[229,168,141]]
+              const bars=colors.filter((color,i)=>{
+                const offset=4*(125+142*i)
+                return row[offset+3]===255&&color.every((v,c)=>Math.abs(row[offset+c]-v)<=2)
+              }).length
+              if(bars!==6)throw Error('video-colors')
+              const close=await waitFor(()=>panel.querySelector('[data-cmd="video-close"]:enabled'),'video-close')
+              close.click()
+              await waitFor(()=>closed()&&!panel.isConnected,'video-open')
+              if(requested)throw Error('video-unexpected-access')
+              document.body.dataset.checkedVideo=JSON.stringify({width,height,bars,cameraHidden,recordDisabled})
+            }finally{for(const reset of restore.reverse())reset()}
           }
           const verify=async()=>{
             document.querySelector('dialog.load-dialog [aria-label="关闭负载分析"]')?.click()
@@ -304,6 +356,7 @@ static void checkProject(Workbench &window){
               await waitFor(()=>document.querySelector('.input-lab .log-domain')?.textContent.includes('controller-port'),'controller-log')
               document.querySelector('.input-lab [aria-label="关闭输入观察"]').click()
               await waitFor(closed,'inputs-open')
+              await checkVideo()
             }finally{delete navigator.getGamepads}
           }
           verify().then(()=>document.body.dataset.projectCheck='ready')

@@ -32,6 +32,8 @@ class ReadmeTest(unittest.TestCase):
                 self.assertTrue(notes.startswith(f'# Relay {version} · '))
                 self.assertIn(f'- Windows {series} 试用安装包', notes)
                 self.assertIn('/DPREVIEW_SERIES='+series, package.preview_defines(version))
+                self.assertIn('[视频观察](Relay.html#video)', notes)
+                self.assertIn('[试录指南](使用说明.html#video)', notes)
                 self.assertIn(LINKS, notes)
                 self.assertIn(NOTE, notes)
                 self.assertIn('releases/tag/relay-v0.18.0', notes)
@@ -68,7 +70,7 @@ class BundleTest(unittest.TestCase):
         self.version = '1.12.3'
         # 只合成模板引用的占位文件和入口，不读取实际构建或用户文件。
         assets = ['使用说明.html', '先读我.html', 'Mac 构建.html', '键鼠与模型库.html',
-                  '验证/控制器与日志复核.html', '检查图/版本与更新.jpg', '检查图/采集诊断.jpg',
+                  '验证/控制器与日志复核.html', '检查图/版本与更新.jpg', '检查图/采集诊断.jpg', '检查图/视频观察.jpg',
                   '输入示例/环境监测.relayio', '输入示例/environment.relaycoop']
         self.plan = dict(common=['README.md', 'Relay.html', 'Relay-CAD.js', 'relay-versions.json', *assets],
                          mac=[], windows=['fixture.bin'], notices=['notices/说明.md'])
