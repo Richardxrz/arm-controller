@@ -228,5 +228,39 @@
     "未连接外部硬件",
     "未进行长稳和大模型达标测试",
     "安装器未签名，未在用户环境中执行安装卸载"
-  ]
+  ],
+  "modelSwitches": {
+    "models": [
+      "bracket.step",
+      "block.urdf"
+    ],
+    "viewport": [
+      1360,
+      840
+    ],
+    "engines": {
+      "edge": {
+        "warmup": 20,
+        "switched": 500,
+        "rendered": true,
+        "stepCacheHits": 250,
+        "urdfLoads": 250,
+        "jobsAfterReload": 0,
+        "errors": [],
+        "contextLoss": 0,
+        "canvases": 1
+      },
+      "webkit": {
+        "warmup": 20,
+        "switched": 500,
+        "rendered": true,
+        "stepCacheHits": 250,
+        "urdfLoads": 250,
+        "jobsAfterReload": 0,
+        "errors": [],
+        "contextLoss": 0,
+        "canvases": 1
+      }
+    }
+  }
 }
