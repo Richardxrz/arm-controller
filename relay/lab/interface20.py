@@ -43,7 +43,7 @@ def check(page, context, source, dest, engine, feature):
         assert p.evaluate("observation.calls")==count
     try:
         p.goto(source.as_uri())
-        expect(p.locator(".version")).to_have_text("v0.20.0")
+        expect(p.locator(".version")).to_have_text("v0.21.0")
         click('设备中心')
         if feature=='input':
             assert p.evaluate("observation.calls")==0
@@ -185,7 +185,7 @@ def check(page, context, source, dest, engine, feature):
             expect(kept).to_have_count(1)
             shot('points')
             p.reload()
-            expect(p.locator(".version")).to_have_text("v0.20.0")
+            expect(p.locator(".version")).to_have_text("v0.21.0")
             open_panel()
             expect(latest).to_have_count(3)
             expect(kept).to_have_count(1)

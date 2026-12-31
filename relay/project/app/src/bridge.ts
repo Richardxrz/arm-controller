@@ -1,3 +1,4 @@
+import type {NativePorts} from './controller/ports.ts'
 import {ingestPacket} from './measure.ts'
 import {Hz, sensorFrame} from './signal.ts'
 type Native = {
@@ -6,15 +7,18 @@ type Native = {
   saveProject:(text:string)=>void
   saveCsv:(csv:string)=>void
   saveInputCsv:(csv:string)=>void
+  saveControllerCsv:(csv:string)=>void
   saveLoads:(csv:string)=>void
   saveLoadProfile:(profile:string)=>void
   saved:{connect:(cb:(ok:string)=>void)=>void}
 }
-type WebChannel = new (transport:unknown,cb:(channel:{objects:{relay:Native}})=>void)=>unknown
+type WebChannel = new (transport:unknown,cb:(channel:{objects:{relay:Native;inputPorts?:NativePorts}})=>void)=>unknown
 type Host = Window & {qt?:{webChannelTransport?:unknown};QWebChannel?:WebChannel}
 const host = window as Host
 export const isDesktop=Boolean(host.qt?.webChannelTransport)
 let native:Native|undefined
+let observer:NativePorts|undefined
+export const nativePorts=()=>observer
 
 export function startBridge(ingest:(t:number,raw:number[])=>boolean, state:(s:string)=>void, result:(msg:string,error?:boolean)=>void, receive:()=>void, invalid:()=>void, malformed:()=>void) {
   if(isDesktop) {
@@ -25,6 +29,7 @@ export function startBridge(ingest:(t:number,raw:number[])=>boolean, state:(s:st
       if(!host.QWebChannel)return state('桌面桥接不可用')
       new host.QWebChannel(host.qt!.webChannelTransport,channel=>{
         native=channel.objects.relay
+        observer=channel.objects.inputPorts
         native.stream.connect(batch=>{
           if(ingestPacket(batch,ingest,invalid,malformed))receive()
         })
@@ -62,6 +67,14 @@ export function saveInputCsv(csv:string){
     return
   }
   download(csv,'Relay-Input-','csv')
+}
+export function saveControllerCsv(csv:string){
+  if(isDesktop){
+    if(!native?.saveControllerCsv)throw Error('桌面端未就绪，无法导出控制器日志。')
+    native.saveControllerCsv(csv)
+    return
+  }
+  download(csv,'Relay-Controller-','csv')
 }
 export function saveProfile(text:string){
   if(native){native.saveLoadProfile(text);return}

@@ -9,8 +9,8 @@ export type End='manual'|'denied'|'hidden'|'disconnect'|'invalid'|'replaced'|'id
 const valid=(v:unknown,lo:number):v is number=>typeof v==='number'&&Number.isFinite(v)&&v>=lo&&v<=1
 export function readPad(p:PadInput):Reading|null{
   if(!p.connected||!Number.isInteger(p.index)||p.index<0||p.index>=limits.slots)return null
-  const na=p.axes.length,nb=p.buttons.length
-  if(!(na||nb))return null
+  const na=p.axes?.length,nb=p.buttons?.length
+  if(!Number.isSafeInteger(na)||!Number.isSafeInteger(nb)||na<0||nb<0||!(na||nb))return null
   const axes:number[]=[],buttons:number[]=[],pressed:boolean[]=[]
   for(let i=0;i<Math.min(limits.axes,na);i++){
     const v=p.axes[i]
@@ -31,6 +31,23 @@ export function axisView(value:number,zone:number){
   const z=Math.min(.4,Math.max(0,zone))
   return Math.abs(value)<=z?0:Math.sign(value)*(Math.abs(value)-z)/(1-z)
 }
+// 本次观察的活动提示只看原值的变化，与预览死区、单次静止偏移和轮询频率无关。
+export const activitySpan=.05
+class Activity {
+  readonly seen:boolean[]=[]
+  private low:number[]=[]
+  private high:number[]=[]
+  get count(){return this.seen.filter(Boolean).length}
+  add(values:number[],pressed?:boolean[]){
+    for(let i=0;i<values.length;i++){
+      const v=values[i]
+      this.low[i]=Math.min(this.low[i]??v,v)
+      this.high[i]=Math.max(this.high[i]??v,v)
+      this.seen[i]=!!(this.seen[i]||pressed?.[i]||this.high[i]-this.low[i]>=activitySpan-1e-9)
+    }
+  }
+  stop(){this.low=[];this.high=[]}
+}
 export class PadTrace {
   private start=0
   private stamp:number|null=null
@@ -38,6 +55,9 @@ export class PadTrace {
   private rows:Sample[]=[]
   private head=0
   private slot:number|null=null
+  private layout:[number,number]|null=null
+  readonly axisActivity=new Activity()
+  readonly keyActivity=new Activity()
   latest:Reading|null=null
   slots:number[]=[]
   reason:End|null=null
@@ -52,12 +72,15 @@ export class PadTrace {
   stop(reason:End){
     if(!this.live)return
     this.latest=null;this.reason=reason;this.slots=[]
+    this.axisActivity.stop();this.keyActivity.stop()
   }
   add(list:ReadonlyArray<PadInput|null>,time:number){
     if(!this.live||!Number.isFinite(time)||time<0||time-this.newest<limits.stepMs)return false
     this.newest=time
-    const pads=list.slice(0,limits.slots).filter((p):p is PadInput=>!!p?.connected&&Number.isInteger(p.index)&&p.index>=0&&p.index<limits.slots)
-    this.slots=pads.map(p=>p.index)
+    if(!Array.isArray(list)){this.stop('invalid');return false}
+    const pads=list.slice(0,limits.slots).filter((p):p is PadInput=>p?.connected===true&&Number.isInteger(p.index)&&p.index>=0&&p.index<limits.slots)
+    this.slots=pads.map(p=>p.index).sort((a,b)=>a-b)
+    if(this.slots.some((slot,i)=>i>0&&slot===this.slots[i-1])){this.stop('invalid');return false}
     if(this.slot===null)this.slot=this.slots[0]??null
     const pad=pads.find(p=>p.index===this.slot)
     if(!pad){
@@ -67,11 +90,13 @@ export class PadTrace {
     const row=readPad(pad)
     if(!row){this.stop('invalid');return false}
     const prev=this.latest
-    if(prev&&(prev.axes.length!==row.axes.length||prev.buttons.length!==row.buttons.length||
+    if(prev&&(this.layout?.[0]!==pad.axes.length||this.layout?.[1]!==pad.buttons.length||
       prev.standard!==row.standard||(row.stamp!==null&&this.stamp!==null&&row.stamp<this.stamp))){
       this.stop('replaced');return false
     }
-    if(!prev)this.start=time
+    if(!prev){this.start=time;this.layout=[pad.axes.length,pad.buttons.length]}
+    this.axisActivity.add(row.axes)
+    this.keyActivity.add(row.buttons,row.pressed)
     for(let i=0;i<row.pressed.length;i++){
       this.presses[i]=(this.presses[i]??0)+(row.pressed[i]&&!prev?.pressed[i]?1:0)
     }

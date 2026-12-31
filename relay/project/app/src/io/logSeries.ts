@@ -39,7 +39,7 @@ export function inspectSeries(points: readonly LogPoint[]) {
       const now = points[i].time, before = points[i-1].time
       // Decimal timestamps can differ by a few ulps at the exact boundary.
       const rounding = Number.isInteger(now) && Number.isInteger(before) && Number.isInteger(threshold)
-        ? 0 : 4 * Number.EPSILON * Math.max(now, before, threshold)
+        ? 0 : 4 * Number.EPSILON * Math.max(Math.abs(now), Math.abs(before), threshold)
       if (now - before > threshold + rounding) {
         longGaps++
         mark(i, '长间隔')

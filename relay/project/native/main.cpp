@@ -20,6 +20,7 @@
 #include <QCloseEvent>
 #include <QMessageBox>
 #include "stream.h"
+#include "port_observer.h"
 
 #ifdef Q_OS_WIN
 #include <windows.h>
@@ -95,15 +96,16 @@ static void projectResult(QPointer<Workbench> window,int attempts){
             const auto state=value.toString();
             const auto bytes=qApp->property("projectBytes").toInt();
             const auto input=qApp->property("inputCsvVerified").toBool();
-            if(attempts>0&&(state=="pending"||(state=="ready"&&(!bytes||!input)))){
+            const auto controller=qApp->property("controllerCsvVerified").toBool();
+            if(attempts>0&&(state=="pending"||(state=="ready"&&(!bytes||!input||!controller)))){
                 QTimer::singleShot(120,window.data(),[window,attempts]{projectResult(window,attempts-1);});
                 return;
             }
             const auto clips=qApp->property("projectClips").toInt();
             const auto frames=qApp->property("projectFrames").toInt();
             // 上一步录制了一段，内置演示不应写进项目。
-            const bool ok=state=="ready"&&bytes>0&&clips==1&&frames>=2&&input;
-            const QJsonObject result{{"status",state},{"bytes",bytes},{"clips",clips},{"frames",frames},{"savedPoint",state=="ready"},{"inputCsv",input},{"ok",ok}};
+            const bool ok=state=="ready"&&bytes>0&&clips==1&&frames>=2&&input&&controller;
+            const QJsonObject result{{"status",state},{"bytes",bytes},{"clips",clips},{"frames",frames},{"savedPoint",state=="ready"},{"inputCsv",input},{"controllerCsv",controller},{"ok",ok}};
             const auto report=QJsonDocument(result).toJson();
             QFile dump(QStringLiteral("project-qa.json"));
             const bool written=dump.open(QIODevice::WriteOnly)&&dump.write(report)==report.size();
@@ -163,6 +165,20 @@ static void checkProject(Workbench &window){
               await click('.input-lab','导出 CSV')
               await click('.input-lab','在日志中查看')
               await waitFor(()=>document.querySelector('.input-lab .log-domain')?.textContent.includes('gamepad-1'),'log-import')
+              // 此处只允许 --verify 专用内存端口。
+              await click('.input-lab','自定义控制器')
+              await click('.wire-panel','串口接收')
+              await click('.wire-panel','查找端口')
+              const option=await waitFor(()=>Array.from(document.querySelectorAll('#wire-key option')).find(item=>item.textContent==='TEST-CSV'),'port-sample')
+              const picker=option.parentElement
+              Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype,'value').set.call(picker,option.value)
+              picker.dispatchEvent(new Event('change',{bubbles:true}))
+              await click('.wire-panel','开始接收')
+              await waitFor(()=>document.querySelector('.wire-metrics dd')?.textContent==='3','port-reading')
+              await click('.wire-panel','停止接收')
+              await click('.wire-panel','导出控制器 CSV')
+              await click('.wire-panel','在日志中查看')
+              await waitFor(()=>document.querySelector('.input-lab .log-domain')?.textContent.includes('controller-port'),'controller-log')
               document.querySelector('.input-lab [aria-label="关闭输入观察"]').click()
               await waitFor(closed,'inputs-open')
             }finally{delete navigator.getGamepads}
@@ -171,7 +187,7 @@ static void checkProject(Workbench &window){
                   .catch(error=>document.body.dataset.projectCheck=error.message)
         })()
     )JS"));
-    projectResult(&window,70);
+    projectResult(&window,115);
 }
 
 // 在已有 --verify 的独立临时配置内，通过真实页面触发回放、负载估算和两个导出入口。
@@ -250,7 +266,7 @@ int main(int argc,char **argv){
     QApplication::setAttribute(Qt::AA_ShareOpenGLContexts);
     QApplication app(argc,argv);
     app.setApplicationName(QStringLiteral("Relay"));
-    app.setApplicationVersion(QStringLiteral("0.20.0"));
+    app.setApplicationVersion(QStringLiteral("0.21.0"));
     app.setWindowIcon(QIcon(QStringLiteral(":/brand/relay.png")));
     LocalResources resources;
     const bool verifying=app.arguments().contains("--verify");
@@ -282,6 +298,8 @@ int main(int argc,char **argv){
     auto channel=new QWebChannel(page);
     auto bridge=new Bridge(channel);
     channel->registerObject(QStringLiteral("relay"),bridge);
+    auto inputPorts=new PortObserver(verifying,channel);
+    channel->registerObject(QStringLiteral("inputPorts"),inputPorts);
     page->setWebChannel(channel);
     QObject::connect(bridge,&Bridge::ready,source,&Source::start);
     QObject::connect(source,&Source::batch,bridge,&Bridge::stream);
@@ -387,7 +405,7 @@ int main(int argc,char **argv){
                 });
             });
         });
-        QTimer::singleShot(34000,&window,[]{QCoreApplication::exit(4);});
+        QTimer::singleShot(42000,&window,[]{QCoreApplication::exit(4);});
     }
 
     const auto size=QGuiApplication::primaryScreen()->availableGeometry().size();

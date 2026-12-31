@@ -3,7 +3,11 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<meta http-equiv="refresh" content="0; url=project/app/dist/index.html">
+<noscript><meta http-equiv="refresh" content="0; url=project/app/dist/index.html"></noscript>
+<script>
+  const demo = ['#controller-demo', '#gamepad-demo', '#logs-demo'].includes(location.hash)
+  location.replace('project/app/dist/index.html' + (demo ? location.hash : ''))
+</script>
 <title>打开 Relay 机械臂工作台</title>
 </head>
 <body>

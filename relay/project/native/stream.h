@@ -1,6 +1,7 @@
 #pragma once
 #include "signal.hpp"
 #include "input_csv.hpp"
+#include "controller_csv.hpp"
 #include "rig.hpp"
 #include <QElapsedTimer>
 #include <QDateTime>
@@ -97,6 +98,20 @@ public:
     explicit Bridge(QObject* parent=nullptr):QObject(parent){}
 public slots:
     void begin(){ emit ready(); }
+    void saveControllerCsv(const QString &csv){
+        if(saving_)return;
+        if(csv.size()>qsizetype(relay::controller::maxBytes)){emit saved(tr("控制器日志过大，未导出"));return;}
+        const auto data=csv.toUtf8();
+        if(!relay::controller::validate(std::string_view(data.constData(),std::size_t(data.size())))){
+            emit saved(tr("控制器日志格式有误，未导出"));return;
+        }
+        if(qApp->arguments().contains("--verify")){
+            qApp->setProperty("controllerCsvVerified",data.contains("40.000,controller-port,humidity,46.2,"));
+            emit saved(tr("CSV 已导出"));
+            return;
+        }
+        saveAs(data,tr("导出控制器日志"),QStringLiteral("csv"),QStringLiteral("Relay-Controller-"),tr("CSV 已导出"));
+    }
     void saveInputCsv(const QString &csv){
         if(saving_)return;
         if(csv.size()>qsizetype(relay::input::maxBytes)){emit saved(tr("观察日志过大，未导出"));return;}

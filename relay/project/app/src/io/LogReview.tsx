@@ -1,8 +1,10 @@
 import {useEffect, useMemo, useRef, useState, type PointerEvent} from 'react'
-import {ChevronDown, CircleAlert, FileChartColumn, FileUp, ListFilter, ScanSearch, Trash2} from 'lucide-react'
-import {demoCsv, demoLog, logHeader, readLogFiles, type LogBook, type LogTrack} from './logCsv.ts'
+import {ChevronDown, CircleAlert, Columns3, FileChartColumn, FileUp, ListFilter, ScanSearch, Trash2} from 'lucide-react'
+import {demoCsv, demoLog, importLogs, logHeader, previewLogs, type LogBook, type LogTrack, type LogSource} from './logCsv.ts'
 import {formatLogNumber as fmt, inspectSeries} from './logSeries.ts'
 import './logReview.css'
+import {LogMatching} from './LogMatching.tsx'
+import {timeLabel, weatherExample, type LogTable, type Match} from './logWide.ts'
 
 const example = demoCsv().replace(/\r\n/g, '\n')
 function selectExample(target: HTMLTextAreaElement) {
@@ -15,7 +17,8 @@ function LogFormat() {
   return <details className="log-guide">
     <summary>CSV 格式、示例与统计说明</summary>
     <div>
-      <p>导入 UTF-8 编码的 CSV 文件，一行一个通道样本，按下方列顺序填写。最后一列 clock_id 可省略。</p>
+      <p>「匹配列」可预览以逗号或制表符分隔的宽表。表头需有 2 至 64 列，选择时间列及秒、毫秒或微秒。勾选的每个数值列分别计一条记录。最细支持纳秒精度，跨度过大时请分段导入。导入前请核对根据表头和前三条样本建议的设置。</p>
+      <p>标准长表可直接导入 UTF-8 编码的 CSV 文件，一行一个通道样本，按下方列顺序填写。最后一列 clock_id 可省略。</p>
       <code>{logHeader},clock_id</code>
       <p>time_ms 为非负毫秒数，可带小数。source、channel 分别是来源和通道名。value 为有限数值。unit 可留空，同一通道的单位需一致。含逗号的字段请用双引号包裹。</p>
       <p>一次可选 8 个文件，合计最多 12 MiB、150,000 条记录、64 个来源与时钟组合、256 个通道。文件只在本窗口分析，每次成功导入会替换当前数据。</p>
@@ -28,7 +31,7 @@ function LogFormat() {
   </details>
 }
 
-function Trace({track}: {track: LogTrack}) {
+function Trace({track, origin}: {track: LogTrack; origin?: LogSource['origin']}) {
   const {points, unit} = track
   const series = useMemo(() => inspectSeries(points), [points])
   const [index, setIndex] = useState(0)
@@ -54,9 +57,11 @@ function Trace({track}: {track: LogTrack}) {
         </div>
         <div>
           <span>文件第 {point.line} 行</span>
-          <b title={String(point.time) + ' ms'}>{point.time} ms</b>
+          <b title={String(point.time) + ' ms'}>{origin && '相对 '}{point.time} ms</b>
+          {origin && <span className="log-raw-time">原始 {point.rawTime} {timeLabel(origin.unit)}</span>}
         </div>
       </figcaption>
+      {origin && <p className="log-hint">本组起点 {origin.raw} {timeLabel(origin.unit)} · 各来源独立计时</p>}
       <div className="log-scale">
         <div className="log-axis">
           <span title={String(series.high)}>{fmt(series.high)}</span>
@@ -129,12 +134,15 @@ function LogSelectors({book}: {book: LogBook}) {
     <p className="log-footnote log-domain"><ListFilter size={13}/><span>
       {source.file} · {source.name} · {source.clock ? '时钟 ' + source.clock : '来源独立计时'} · {channel.name}
     </span></p>
-    <Trace key={sourceIndex + ':' + channelIndex} track={channel}/>
+    <Trace key={sourceIndex + ':' + channelIndex} track={channel} origin={source.origin}/>
   </>
 }
 
 export function LogReview({incoming}: {incoming?: File} = {}) {
   const picker = useRef<HTMLInputElement>(null)
+  const toolbar = useRef<HTMLButtonElement>(null)
+  const [plan, setPlan] = useState<{tables:LogTable[]; demo:boolean; id:number} | null>(null)
+  const generation = useRef(0)
   const job = useRef<AbortController | null>(null)
   const lastIncoming = useRef<File | undefined>(undefined)
   const [loading, setLoading] = useState(false)
@@ -148,21 +156,50 @@ export function LogReview({incoming}: {incoming?: File} = {}) {
     setRevision(value => value + 1)
     setError('')
   }
-  async function open(files: File[]) {
-    if (!files.length) return
+  function exitPlan() {
+    job.current?.abort()
+    setPlan(null)
+    setError('')
+    requestAnimationFrame(()=>toolbar.current?.focus())
+  }
+  async function read(work:(signal:AbortSignal)=>Promise<void>) {
     job.current?.abort()
     const controller = new AbortController()
     job.current = controller
     setLoading(true)
     setError('')
     try {
-      const book = await readLogFiles(files, controller.signal)
-      if (!controller.signal.aborted) replace(book)
+      await work(controller.signal)
     } catch (e) {
       if (!controller.signal.aborted) setError(e instanceof Error ? e.message : '读取失败，请检查文件。')
     } finally {
       if (job.current === controller) { job.current = null; setLoading(false) }
     }
+  }
+  function open(files: File[], preview = !!plan, demo = false) {
+    if (!files.length) return
+    void read(async signal => {
+      const tables = await previewLogs(files, signal)
+      signal.throwIfAborted()
+      if (preview || tables.some(t=>!t.standard || t.separator==='\t')) {
+        setPlan({tables, demo, id:++generation.current})
+        return
+      }
+      const book = await importLogs(tables,[],signal)
+      signal.throwIfAborted()
+      replace(book)
+      setPlan(null)
+    })
+  }
+  function commit(matches: readonly (Match | undefined)[]) {
+    if (!plan) return
+    void read(async signal => {
+      const book = await importLogs(plan.tables,matches,signal)
+      signal.throwIfAborted()
+      replace(book,plan.demo)
+      setPlan(null)
+      requestAnimationFrame(()=>toolbar.current?.focus())
+    })
   }
   useEffect(() => {
     setLoading(false)
@@ -177,36 +214,45 @@ export function LogReview({incoming}: {incoming?: File} = {}) {
   useEffect(() => {
     if (incoming && incoming !== lastIncoming.current) {
       lastIncoming.current = incoming
-      void open([incoming])
+      open([incoming],false)
     }
   }, [incoming])
 
   return <section className={'log-review' + (dragging ? ' log-dragging' : '')} aria-label="离线数据日志"
     data-capture-keys="" aria-busy={loading}
     onDragOver={e => { if (e.dataTransfer.types.includes('Files')) { e.preventDefault(); setDragging(true) } }}
-    onDragLeave={e => { if (!e.currentTarget.contains(e.relatedTarget as Node | null)) setDragging(false) }}
+    onDragLeave={e => { if (!(e.relatedTarget instanceof Node) || !e.currentTarget.contains(e.relatedTarget)) setDragging(false) }}
     onDrop={e => {
       e.preventDefault()
       e.stopPropagation()
       setDragging(false)
-      void open(Array.from(e.dataTransfer.files))
+      open(Array.from(e.dataTransfer.files))
     }}>
-    <div className="log-toolbar">
-      <input type="file" hidden multiple ref={picker} accept=".csv,text/csv" aria-label="选择日志 CSV"
-        onChange={e => {void open(Array.from(e.currentTarget.files ?? [])); e.currentTarget.value = ''}}/>
-      <button className="primary" type="button" onClick={() => picker.current?.click()}>
-        <FileUp size={15}/>{loading ? '正在读取…' : '导入 CSV'}
-      </button>
-      {data && <span>{data.demo ? '内置示例' : data.book.files + ' 个文件'} · {data.book.sources.length} 个来源分组 · {data.book.channels} 个通道 · {data.book.rows.toLocaleString('zh-CN')} 条</span>}
-      {data && !loading && <button className="log-link" type="button" onClick={() => replace(null)}><Trash2 size={14}/>清空</button>}
+    <input type="file" hidden multiple ref={picker} accept=".csv,.tsv,text/csv,text/tab-separated-values" aria-label="选择日志 CSV"
+      onChange={e => {open(Array.from(e.currentTarget.files ?? [])); e.currentTarget.value = ''}}/>
+    {plan && <LogMatching key={plan.id} tables={plan.tables} loading={loading} error={error}
+      pick={()=>picker.current?.click()} demo={()=>open([weatherExample()],true,true)}
+      cancel={exitPlan} submit={commit} changed={()=>{if(error)setError('')}}/>}
+    <div hidden={!!plan} className="log-content">
+      <div className="log-toolbar">
+        <button className="primary" type="button" onClick={() => picker.current?.click()}>
+          <FileUp size={15}/>{loading ? '正在读取…' : '导入 CSV'}
+        </button>
+        <button type="button" className="secondary" ref={toolbar} disabled={loading}
+          onClick={()=>{setError('');setPlan({tables:[],demo:false,id:++generation.current})}}>
+          <Columns3 size={15}/>匹配列
+        </button>
+        {data && <span>{data.demo ? '内置示例' : data.book.files + ' 个文件'} · {data.book.sources.length} 个来源分组 · {data.book.channels} 个通道 · {data.book.rows.toLocaleString('zh-CN')} 条</span>}
+        {data && !loading && <button className="log-link" type="button" onClick={() => replace(null)}><Trash2 size={14}/>清空</button>}
+      </div>
+      {!plan && error && <div className="log-error" role="alert"><CircleAlert size={16}/><span>{error}{data && ' 已保留当前数据。'}</span></div>}
+      {data ? <LogSelectors key={revision} book={data.book}/> :
+        <div className="log-empty">
+          <FileChartColumn size={28}/>
+          <p>拖入 CSV 或 TSV 文件，按来源查看通道与时间质量。</p>
+          <button className="secondary" type="button" disabled={loading} onClick={() => replace(demoLog(), true)}>查看内置示例</button>
+        </div>}
+      <LogFormat/>
     </div>
-    {error && <div className="log-error" role="alert"><CircleAlert size={16}/><span>{error}{data && ' 已保留当前数据。'}</span></div>}
-    {data ? <LogSelectors key={revision} book={data.book}/> :
-      <div className="log-empty">
-        <FileChartColumn size={28}/>
-        <p>拖入一个或多个 CSV 文件，按来源查看通道与时间质量。</p>
-        <button className="secondary" type="button" disabled={loading} onClick={() => replace(demoLog(), true)}>查看内置示例</button>
-      </div>}
-    <LogFormat/>
   </section>
 }

@@ -4,7 +4,7 @@ import os,re,html,sys,json
 from urllib.parse import unquote
 root=Path(sys.argv[1] if len(sys.argv)>1 else '.').resolve()
 version=json.loads((root/'project/app/package.json').read_text(encoding='utf-8'))['version']
-documents=['验证/输入与回放复核.md','验证/工作台复核.md','负载公式与校核.md','电机负载说明.md','使用说明.md','键鼠与模型库.md','Mac 构建.md','验证/复核结果.md','电机模型/安装说明.md']
+documents=['验证/控制器与日志复核.md','验证/输入与回放复核.md','验证/工作台复核.md','负载公式与校核.md','电机负载说明.md','使用说明.md','键鼠与模型库.md','Mac 构建.md','验证/复核结果.md','电机模型/安装说明.md']
 def h(s):return html.escape(str(s))
 def put(name,text):
  (root/name).write_text(text,encoding='utf8',newline='\n')
@@ -70,9 +70,9 @@ def shell(title,body,base=''):
  return f"""<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="referrer" content="no-referrer"><title>{h(title)} · Relay {h(version)}</title><style>{css}</style></head>
 <body><header><a href="{base}先读我.html"><strong>Relay</strong><small>{h(version)}　/　机械臂工作台</small></a>
-<nav><a href="{base}使用说明.html">使用说明</a><a href="{base}负载公式与校核.html">计算公式</a><a href="{base}验证/输入与回放复核.html">验证记录</a><a class="cta" href="{base}Relay.html">打开工作台 ↗</a></nav></header>
+<nav><a href="{base}使用说明.html">使用说明</a><a href="{base}负载公式与校核.html">计算公式</a><a href="{base}验证/控制器与日志复核.html">验证记录</a><a class="cta" href="{base}Relay.html">打开工作台 ↗</a></nav></header>
 <main>{body}</main>
-<footer><span>Relay {h(version)}　·　离线模型预览与估算　·　未连接实机</span><a href="{base}先读我.html">返回图文入口 ↑</a></footer></body></html>"""
+<footer><span>Relay {h(version)}　·　本地预览　·　独立输入观察</span><a href="{base}先读我.html">返回图文入口 ↑</a></footer></body></html>"""
 def render_doc(path):
  base='../' if '/' in path else ''
  def link(m):
@@ -123,28 +123,28 @@ def render_doc(path):
  put(path[:-3]+'.html',shell(lines[0][2:],'\n'.join(stack),base))
 for doc in documents:render_doc(doc)
 gallery=[
- ('手柄观察','手柄','合成手柄读数与摇杆死区预览'),
- ('多源日志','日志','分源通道曲线和间隔提示'),
- ('项目差异','存档','切换前比较输入、录制和外观'),
+ ('控制器示例','控制器','内置的温湿度与光照曲线，含无效行和时序提示'),
+ ('手柄示例','手柄','模拟手柄的摇杆、压力值和死区'),
+ ('日志匹配','匹配列','从环境数据表格挑选时间、来源、时钟和通道'),
+ ('时间核对','时间','原始时间戳和相对时间，精确到微秒的例子'),
  ('映射连接图','映射','来源到通道和仿真关节的连接'),
- ('区间复核','回放','A 与 B 之间的样本、极值和差异'),
- ('工作台外观','外观','主题与机械臂工作台')]
+ ('区间复核','回放','A 与 B 之间的样本、极值和差异')]
 buttons=''.join(f'<button aria-pressed="{str(i==0).lower()}" data-img="检查图/{h(file)}.jpg" data-alt="{h(alt)}">{h(name)}</button>' for i,(file,name,alt) in enumerate(gallery))
 intro="""<section class="lead"><div>
 <div class="kicker">RELAY　/　工作台指南</div>
-<h1>从输入到回放</h1>
-<p>先打开「设备中心 → 输入观察 → 数据日志」，用内置示例查看通道和异常间隔。按 <b>Ctrl K</b> 或 <b>⌘ K</b> 也能搜索「输入观察」。手柄需主动开始观察，只读取当前状态。</p>
-<div class="buttons"><a class="cta" href="Relay.html">打开工作台　↗</a><a href="使用说明.html">查看操作说明</a></div>
+<h1>先看输入，再查异常</h1>
+<p>不接设备也能试。切换温度和光照，展开「异常记录」，对比相邻两帧。回到工作台，用 <b>Ctrl K</b> 或 <b>⌘ K</b> 搜索「自定义控制器」。</p>
+<div class="buttons"><a class="cta" href="Relay.html">打开工作台　↗</a><a href="Relay.html#controller-demo">试控制器示例 →</a></div>
 </div>
-<figure><a id="viewer" href="检查图/手柄观察.jpg" aria-label="查看当前检查图原图"><img src="检查图/手柄观察.jpg" alt="合成手柄读数与摇杆死区预览"></a>
+<figure><a id="viewer" href="检查图/控制器示例.jpg" aria-label="查看当前检查图原图"><img src="检查图/控制器示例.jpg" alt="内置的温湿度与光照曲线，含无效行和时序提示"></a>
 <div class="tabs" role="group" aria-label="切换检查图">"""+buttons+"""</div></figure></section>
 <div class="shelf">
-<div><h2>保留工作进度</h2><p>按 Ctrl S 或 ⌘ S 为当前版本命名。5 个保存点独立于最近 3 份存档。更换电脑前请导出 .relay，单独保留外部模型和日志。</p><a href="检查图/项目差异.jpg">查看切换前对比 →</a></div>
-<div><h2>核对输入去向</h2><p>在「输入映射」打开连接图，点选来源或关节。共用按键、停用来源或手动接管会在应用前提醒。手柄观察不写入映射。</p><a href="键鼠与模型库.html">查看键鼠和模型库 →</a></div>
-<div><h2>逐帧查看录制</h2><p>「数据回放 → 区间复核」可用左右键切换帧，按 I 和 O 标记起止。点极值跳到对应时刻，按需导出选段 CSV。</p><a href="验证/输入与回放复核.html">查看本版验证 →</a></div>
+<div><h2>拖动游戏手柄</h2><p>不用接手柄。拖动摇杆，调节死区，比较原值和预览。还可点按 B0 到 B3，或拖动 B4 观察压力。</p><a href="Relay.html#gamepad-demo">打开模拟手柄 →</a></div>
+<div><h2>核对两台设备</h2><p>在「匹配列」试环境示例，或选择输入示例目录里的 TSV 文件。每个来源和时钟单独计时，可对照原始行号。</p><a href="Relay.html#logs-demo">打开数据日志 →</a></div>
+<div><h2>换电脑继续</h2><p>按 Ctrl S 或 ⌘ S 打开项目面板，导出 .relay。请单独保存原始日志和外部模型，临时观察数据不会写入项目。</p><a href="验证/控制器与日志复核.html">查看本版验证 →</a></div>
 </div>
-<div class="subnav"><a href="检查图/六套主题.jpg">六套外观</a><a href="电机负载说明.html">负载说明</a><a href="检查图/腕部关节与打印接口.jpg">历史装配图</a><a href="键鼠与模型库.html">键鼠与模型库</a><a href="电机模型/装配检视.html">电机检视</a><a href="电机模型/安装说明.html">电机型号</a><a href="负载示例/零件质量图册.html">质量图册</a><a href="动力学校核/关节扭矩分项.csv">六轴参考表</a><a href="负载示例/07-上部打印接口.json">默认参数</a><a href="Mac 构建.html">Mac 打开方式</a></div>
-<p class="note">安装版可从开始菜单打开 Relay。ZIP 请先解压，Windows 便携版打开 Windows 文件夹里的 Relay.exe，Mac 打开 Relay.html。工作台使用本地模拟输入和窗口键鼠。手柄观察与日志分析独立运行，未连接执行器。</p>
+<div class="subnav"><a href="使用说明.html">完整说明</a><a href="输入示例/控制器温湿度.csv">控制器 CSV</a><a href="输入示例/双来源读数.tsv">双来源 TSV</a><a href="检查图/六套主题.jpg">六套外观</a><a href="电机负载说明.html">负载说明</a><a href="检查图/腕部关节与打印接口.jpg">历史装配图</a><a href="键鼠与模型库.html">键鼠与模型库</a><a href="电机模型/装配检视.html">电机检视</a><a href="电机模型/安装说明.html">电机型号</a><a href="负载示例/零件质量图册.html">质量图册</a><a href="动力学校核/关节扭矩分项.csv">六轴参考表</a><a href="负载示例/07-上部打印接口.json">默认参数</a><a href="Mac 构建.html">Mac 打开方式</a></div>
+<p class="note">安装版可从开始菜单打开 Relay。ZIP 请先解压，Windows 便携版打开 Windows 文件夹里的 Relay.exe，Mac 打开 Relay.html。工作台使用本地模拟输入和窗口键鼠。手柄、控制器和日志独立观察，不发送命令。</p>
 <script>
 const view=document.getElementById('viewer'),image=view.querySelector('img'),all=document.querySelectorAll('[data-img]')
 for (const b of all) b.addEventListener('click',()=>{

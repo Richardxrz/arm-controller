@@ -1,21 +1,23 @@
-# Relay 0.20.0 · I/O 控制终端
+# Relay 0.21.0 · I/O 控制终端
 
 以下命令均从源码包的 `project` 目录执行。关于带载模型的构建与复测，请参阅[更新工程数据](tools/负载构建.md)与[复测步骤](../lab/复测.md)。
 
-这是一份单独开发的本地交互原型。可用工作台内的虚拟控制器、两种虚拟板卡和窗口键鼠验证输入、映射、关节显示与回放。程序没有连接机械臂、串口、网络板卡或摄像头的能力，没有向执行器发指令的路径。
+工作台用虚拟控制器、两种虚拟板卡和窗口键鼠验证输入、映射、关节显示与回放。独立的「输入观察」可读游戏手柄状态、带时间戳的串口文本和日志文件。观察值不进入模拟映射，程序没有向执行器发指令的路径。
 
 ## 本次更新
 
+- `app/src/controller/` 负责接收传感器文本、拆分字节流、标记重复时间与跳号、导出有效帧。浏览器通过 Web Serial 获取手动选择的端口，桌面版经 `native/port_observer.h` 以只读方式打开端口。桌面保存前使用 `native/controller_csv.hpp` 再验一次内容与上限。协议与例子见[操作说明](../使用说明.md)。
+- `app/src/io/logWide.ts` 负责 CSV、TSV 的列匹配和时间换算。按文件、来源与时钟分组，先用整数纳秒求相对差，再转换到显示单位。
 - `app/src/input/` 只在前台主动观察手柄，使用单调时间标记本次读取。导出为长表 CSV。在 Qt 端经过 `native/input_csv.hpp` 的数值、通道和时间边界检查再使用 QSaveFile 保存。
 - `app/src/io/` 分文件、来源、时钟和通道分析 CSV，`measure.ts` 对工作台的固定频率模拟信号单独检查。手柄与文件读取均不能写入模拟映射。
 - `RouteWorkspace.tsx`、`RouteGraph.tsx`、`RouteMap.ts` 显示已应用映射和草稿、定位编辑并提示冲突。`app/src/replay/` 以实际帧时间复核 A/B 选段，导出时保持原始片段不变。
-- 旧版 .relay 格式仍为 v1。恢复前可对比五类数据，保留本机副本。输入日志、手柄缓存和 A/B 标记不进入项目文件。
+- 旧版 .relay 格式仍为 v1。恢复前可对比五类数据，保留本机副本。输入日志、控制器及手柄缓存和 A/B 标记不进入项目文件。
 
 - 外观参数在 `app/src/appearance.ts`，控制层、面板和主题库在 `app/src/mac/`，透明度与交互高光不改变机械模型。
 - `app/src/telemetry.ts` 提供只读通道快照，`MappingStore.ts` 管理本机命名方案。输入源仍使用原来的虚拟信号和本窗口键鼠。
 - `app/src/project.ts` 定义项目格式。每帧依次存放时间、六轴角度和 0 或 1 的不连续点标记。原始精度由 JSON 数值保留。桌面端使用固定 .relay 后缀和 QSaveFile 提交文件。
 - 在 `app/src/mac/storage.ts` 中，目录与正文通过同一 IndexedDB 事务写入，原有工作区轮换保存最近 3 份，另一个数据库 relay.keep.v1 保存 5 个命名副本。需要转移数据时请导出项目。
-- Windows 自检通过实际界面触发项目导出，在测试目录写入 `project-qa.json`，验证格式与行数、本机保存点事务、合成手柄的 Qt 导出和日志导入。不会打开系统保存框。
+- Windows 自检通过实际界面触发项目导出，在测试目录写入 `project-qa.json`，验证格式与行数、本机保存点事务、合成手柄的 Qt 导出、内存端口的分块读取和日志导入。不会枚举硬件或打开系统保存框。
 
 ## 快速预览
 
@@ -78,7 +80,7 @@
 
 ## 构建 Qt 桌面程序
 
-已附上完整的 `app/dist/index.html`，只编译桌面端时无需运行 npm。使用 CMake 3.22 或更高版本和 C++20。当前 Windows 版验证环境为 Qt 6.10.3 MSVC 2022 x64 套件、MSVC 14.51、Ninja 和 CMake 3.31。Qt 至少需要 Widgets、WebEngineWidgets、WebChannel 及其依赖，含 Qt Quick、Positioning。
+已附上完整的 `app/dist/index.html`，只编译桌面端时无需运行 npm。使用 CMake 3.22 或更高版本和 C++20。当前 Windows 版验证环境为 Qt 6.10.3 MSVC 2022 x64 套件、MSVC 14.51、Ninja 和 CMake 3.31。Qt 至少需要 Widgets、WebEngineWidgets、WebChannel 及其依赖，含 Qt Quick、Positioning。可选的 Qt Serial Port 模块启用桌面端串口接收。模块装在另一处时，Windows 脚本可用 `-SerialPrefix` 指向同版本、同编译器的模块前缀目录。
 
 ### macOS
 
@@ -165,9 +167,14 @@ python ../lab/interface19.py --engine edge --out ../../../relay-check --gallery
 python ../lab/interface19.py --engine webkit --out ../../../relay-check
 ```
 
-在 project 目录继续验证 0.20.0 的专项交互。以下命令使用 WebKit，可将 `webkit` 替换为 `edge` 运行另一套浏览器测试。所有测试都使用合成输入和临时浏览器环境。
+在 project 目录继续验证 0.21.0 的专项交互。以下命令使用 WebKit，可将 `webkit` 替换为 `edge` 运行另一套浏览器测试。所有测试都使用合成输入和临时浏览器环境。
 
 ```sh
+python ../lab/controller21.py --engine webkit --page app/dist/index.html --out ../../../relay-check/controller
+python ../lab/pad21.py --engine webkit --page app/dist/index.html --out ../../../relay-check/pad
+python ../lab/logs21.py --engine webkit --page app/dist/index.html --out ../../../relay-check/logs
+python ../lab/continuous21.py --engine webkit --page app/dist/index.html --out ../../../relay-check/continuous
+node --experimental-strip-types ../lab/controller21-check.mjs ../../../relay-check/synthetic
 python ../lab/interface20.py --engine webkit --feature input --page app/dist/index.html --out ../../../relay-check/input
 python ../lab/interface20.py --engine webkit --feature projects --page app/dist/index.html --out ../../../relay-check/projects
 python ../lab/routes20.py --engine webkit --page app/dist/index.html --out ../../../relay-check/routes

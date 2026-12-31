@@ -43,6 +43,7 @@ export function actions(dark:boolean):Action[]{
     entry('home','工作台',group,'主界面 首页 home dashboard',PanelsTopLeft),
     entry('center','控制中心','工具','状态岛 灵动岛 控制中心 panel',Command),
     tools.inputs,
+    entry('controller','自定义控制器','设备中心','串口接收 串口诊断 STM32 ESP32 传感器 串行 自定义设备 串口日志 UART USB CDC Serial COM',Cable),
     entry('logs','数据日志','设备中心','多源 输入 信号 曲线 传感器 采样 时间戳 只读 CSV 诊断 STM32 ESP32 log',FileChartColumn),
     tools.prefs,tools.health,tools.edit,
     {...tools.dark,name:dark?'切换至浅色':'切换至深色'},

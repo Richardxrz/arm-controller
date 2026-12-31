@@ -1,0 +1,68 @@
+.log-content:not([hidden]) {display:contents}
+.log-review .log-hint,.log-review .log-match p {margin:0;color:var(--soft);font:12px/1.5 var(--ui);overflow-wrap:anywhere}
+.log-review .log-match .log-warning {color:var(--warn);font-size:12px;overflow-wrap:anywhere}
+.log-trace .log-raw-time {font:500 11.5px/1.5 var(--mono);user-select:text}
+.log-stage {margin:0;border:none;padding:0;min-width:0}
+.log-match,.log-stage {display:grid;grid-template-columns:minmax(0,1fr);gap:11px}
+.log-match :is(h3,h4) {margin:0;font-size:13px;font-weight:585;color:var(--text)}
+.log-match-head,.log-match-head h3,.log-channel-head,.log-file-select,.log-match-actions,.log-start>div {
+  display:flex;align-items:center;flex-wrap:wrap;gap:7px
+}
+.log-match-head h3 {margin-right:auto;outline:none;font-size:15px}
+.log-match-head svg,.log-start>svg {color:var(--accent)}
+.log-match-head .log-link:last-child {color:var(--soft)}
+.log-match .log-start {display:grid;justify-items:center;text-align:center;gap:12px;padding:26px 12px;border:1px dashed var(--line-strong);border-radius:16px;background:var(--log-card)}
+.log-start h4 {font-size:15px}
+.log-start>div {justify-content:center;margin-top:4px}
+.log-file-select,.log-channel-head,.log-match-actions {justify-content:space-between}
+.log-file-select>strong {min-width:0;overflow-wrap:anywhere;font-size:13px}
+.log-file-select>span,.log-file-select label,.log-match-actions>span {font-size:12px;color:var(--soft)}
+.log-file-select>label {display:flex;align-items:center;gap:8px;min-width:0;max-width:100%}
+.log-file-select>label span {white-space:nowrap}
+.log-raw {max-width:100%;border:1px solid var(--edge-soft);border-radius:12px;background:var(--log-card);overflow:auto}
+.log-raw table {min-width:100%;border-spacing:0;text-align:left;-webkit-user-select:text;user-select:text;white-space:nowrap;font:500 12px var(--mono)}
+.log-raw :is(th,td) {padding:6px 11px}
+.log-raw th {font:550 12px var(--ui);color:var(--medium)}
+.log-raw thead th {background:var(--subtle)}
+.log-raw tbody :is(th,td) {border-top:1px solid var(--edge-soft)}
+.log-raw tr>:first-child {position:sticky;left:0;background:var(--panel-2);color:var(--soft)}
+.log-raw td em {font-style:normal;color:var(--soft)}
+.log-options {display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:9px}
+.log-options>label {display:grid;gap:4px;grid-template-columns:minmax(0,1fr);font-size:12px;color:var(--soft)}
+.log-options .log-fixed {grid-column:span 2}
+.log-options label>span {position:relative;display:block;min-width:0}
+.log-options svg {position:absolute;right:8px;top:50%;transform:translateY(-50%);pointer-events:none}
+.log-match :is(select,input:not([type=checkbox])) {
+  width:100%;min-width:0;color:var(--text);font:500 12px var(--ui);height:32px;padding:0 9px;
+  background:var(--field);border:1px solid var(--line);border-radius:9px;text-overflow:ellipsis
+}
+.log-match input::placeholder {color:var(--soft);opacity:.88}
+.log-match .log-options select {padding-right:25px;appearance:none}
+.log-match .log-file-select select {max-width:400px}
+.log-match option {color:var(--text);background:var(--field)}
+.log-channel-head {margin-block:1px -7px}
+.log-columns {padding:5px 12px;border-radius:14px;border:1px solid var(--edge-soft);background:var(--log-card)}
+.log-columns>div {display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,1.15fr) minmax(70px,.65fr);gap:10px;align-items:center;padding-block:5px}
+.log-columns>div+div {border-top:1px solid var(--edge-soft)}
+.log-columns>div:first-child {color:var(--soft);font-size:11.5px}
+.log-columns label {display:flex;align-items:center;gap:8px;cursor:pointer;min-height:32px;line-height:1.35;color:var(--medium);font-size:12px}
+.log-columns label span {min-width:0;overflow-wrap:anywhere}
+.log-columns input[type=checkbox] {appearance:auto;accent-color:var(--accent);flex-shrink:0;width:16px;height:16px;padding:0;margin:0;cursor:pointer}
+.log-columns input:disabled {opacity:.57}
+.log-match-actions {border-top:1px solid var(--edge-soft);padding-top:10px}
+@container relay-log (max-width:620px) {
+  .log-review .log-toolbar>span {order:3;flex:0 0 100%}
+  .log-review .log-toolbar .secondary {margin-right:auto}
+  .log-options {grid-template-columns:repeat(2,minmax(0,1fr))}
+}
+@container relay-log (max-width:400px) {
+  .log-review .log-toolbar,.log-match-head {gap:5px}
+  .log-review .log-toolbar button,.log-match .log-start button {padding-inline:9px;gap:4px;font-size:12px}
+  .log-match-head h3 {font-size:13px;gap:4px}
+  .log-match-head button.log-link {padding-inline:4px}
+  .log-raw :is(th,td) {padding:6px 8px}
+  .log-columns {padding-inline:8px}
+  .log-columns>div {gap:6px;grid-template-columns:minmax(0,1.18fr) minmax(0,1fr) minmax(55px,.7fr)}
+  .log-columns label {gap:5px}
+  .log-columns input:not([type=checkbox]) {padding-inline:6px}
+}

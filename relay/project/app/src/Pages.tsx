@@ -35,7 +35,7 @@ export function Devices({id,select,add,map,inputs}:DeviceProps){
         <Glyph type={d.type}/>
         <div><h1>{d.name}</h1><p>{sub} <span>·</span> {d.info}</p></div>
         <div className="actions">
-          <button className="secondary open-inputs" onClick={inputs} title="查看手柄输入或导入多源日志"><Gamepad2 size={16}/>输入观察</button>
+          <button className="secondary open-inputs" onClick={inputs} title="观察手柄、自定义控制器或导入数据日志"><Gamepad2 size={16}/>输入观察</button>
           {d.type==='node'&&<button className="danger" onClick={()=>{if(!confirm){ask(true);return}remove(d.id);select('pad');ask(false)}}>{confirm?'确认移除并重置关联映射':'移除节点'}</button>}
           <span className="muted-text">{d.active?'已启用':'已停用'}</span><Switch label={'启用 '+d.name} checked={d.active} change={()=>toggleDevice(d.id)}/>
         </div>
@@ -203,7 +203,7 @@ export function Dialog({mode,close:requestClose,added}:{mode:Exclude<DialogId,nu
         <div className="actions"><button type="button" className="secondary" onClick={close}>取消</button><button type="submit" className="primary" disabled={!name.trim()||same||number>12}>添加设备</button></div>
       </form>:mode==='health'?<ReceptionInfo/>:mode==='prefs'?<>
         {items.map(([key,label,note])=><div className="setting-row" key={key}><div><strong>{label}</strong><p>{note}</p></div><Switch label={label} checked={prefs[key]} change={()=>setting(key)}/></div>)}
-        <p className="caption">Relay 0.20.0 · {backend}</p>
+        <p className="caption">Relay 0.21.0 · {backend}</p>
       </>:<>
         <p className="intro">这是一份离线交互原型，所有机械臂动作仅显示在屏幕内。</p>
         {[

@@ -64,7 +64,7 @@ function Footer({inspect,project}:{inspect:()=>void;project:()=>void}){
       <i className="divider"/><button className="inspect-rate" title="查看接收速率、样本连续性和到达间隔" aria-label="采样诊断" onClick={inspect}><Signal/>采样 <b>{rate?Math.max(1,rate)+' Hz':'—'}</b></button>
       {record&&<span className="status-rec"><Radio/>录制中</span>}
     </div>
-    <div className="status-right"><button className="project-access" aria-label="项目与存档" onClick={project}><ProjectInfo/></button><span><Box/>{backend}</span><i className="divider"/><span className="version">v0.20.0</span>
+    <div className="status-right"><button className="project-access" aria-label="项目与存档" onClick={project}><ProjectInfo/></button><span><Box/>{backend}</span><i className="divider"/><span className="version">v0.21.0</span>
       <i className="divider"/><span><Clock3/><b>{clockText(now)}</b></span>
     </div>
   </footer>
@@ -88,8 +88,14 @@ function WorkspaceTab({active,children}:{active:boolean;children:ReactNode}){
   </div>
 }
 
+// 本地报告只允许打开预置示例。片段名不能执行命令或请求访问硬件。
+const landing=location.protocol==='file:'?(
+  location.hash==='#controller-demo'?'demo-controller':
+  location.hash==='#gamepad-demo'?'demo-pad':
+  location.hash==='#logs-demo'?'logs':''
+):''
 function App(){
-  const [page,setPage]=useState(0)
+  const [page,setPage]=useState(landing?1:0)
   const [epoch,resetWorkspace]=useState(0)
   const content=useRef<HTMLDivElement>(null)
   const lastPage=useRef(page)
@@ -109,7 +115,7 @@ function App(){
   const [dialog,modal]=useState<DialogId>(null)
   const [device,select]=useState('pad')
   const {prefs,notice,problem,finish,look}=useStateBus()
-  const [sheet,present]=useState('')
+  const [sheet,present]=useState<string>(landing)
   const [bar,arrange]=useState(readTools)
   useLayoutEffect(()=>{
     const key=(e:KeyboardEvent)=>{
@@ -170,7 +176,7 @@ function App(){
     }
     present('')
     if(Object.hasOwn(navigate,id))setPage(navigate[id])
-    else if(id==='inputs'||id==='logs'||id==='project'||id==='theme'||id==='edit'||id==='spot'||action==='wall')present(id)
+    else if(id==='controller'||id==='inputs'||id==='logs'||id==='project'||id==='theme'||id==='edit'||id==='spot'||action==='wall')present(id)
     else if(id==='prefs'||id==='health'||id==='mode')modal(id)
     else if(id==='center')requestAnimationFrame(()=>window.dispatchEvent(new Event('relay:center')))
     else if(action==='device')open(value)
@@ -210,7 +216,9 @@ function App(){
         <WorkspaceTab active={page===4}><Library/></WorkspaceTab>
       </div>
       <Footer inspect={()=>modal('health')} project={()=>run('project')}/>
-      {(sheet==='inputs'||sheet==='logs')&&<InputLab logs={sheet==='logs'} close={()=>present('')}/>}
+      {(sheet==='inputs'||sheet==='logs'||sheet==='controller'||sheet==='demo-controller'||sheet==='demo-pad')&&
+        <InputLab initialController={sheet==='controller'||sheet==='demo-controller'} initialDemo={sheet==='demo-pad'||sheet==='demo-controller'}
+          logs={sheet==='logs'} close={()=>present('')}/>}
       {sheet==='project'&&<Projects close={()=>present('')} restored={()=>{
         present('');select('pad');resetWorkspace(n=>n+1);setPage(bus.mostRecent?3:0)
       }}/>}
