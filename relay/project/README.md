@@ -1,4 +1,6 @@
-# Relay 0.24.0 · I/O 控制终端
+# Relay 0.29.0 · I/O 控制终端
+
+Ubuntu 22.04 与 24.04 的 amd64 构建、验证和安装步骤见[Linux 试用说明](https://github.com/Richardxrz/arm-controller/blob/main/relay/Ubuntu%20试用.md)。两个系统使用不同的安装包。
 
 以下命令均从源码包的 `project` 目录执行。关于带载模型的构建与复测，请参阅[更新工程数据](tools/负载构建.md)与[复测步骤](../lab/复测.md)。
 

@@ -18,3 +18,5 @@ pages/relay-web/** -text -whitespace linguist-generated=true
 pages/relay-web.json text eol=lf
 docs/relay-versions.json text eol=lf
 .github/workflows/relay-desktop.yml text eol=lf
+.github/workflows/relay-ubuntu.yml text eol=lf
+relay/project/tools/ubuntu/* text eol=lf

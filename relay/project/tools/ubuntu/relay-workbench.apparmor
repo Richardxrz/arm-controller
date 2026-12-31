@@ -1,0 +1,13 @@
+# Ubuntu 24.04 只为本包安装的程序声明 Qt WebEngine 渲染沙箱所需的用户命名空间。
+abi <abi/4.0>,
+include <tunables/global>
+
+/opt/relay-workbench/bin/Relay flags=(unconfined) {
+  userns,
+  include if exists <local/relay-workbench>
+}
+
+/opt/relay-workbench/libexec/QtWebEngineProcess flags=(unconfined) {
+  userns,
+  include if exists <local/relay-workbench-helper>
+}

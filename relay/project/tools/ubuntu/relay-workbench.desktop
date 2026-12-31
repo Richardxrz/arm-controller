@@ -1,0 +1,16 @@
+[Desktop Entry]
+Type=Application
+Name=Relay
+GenericName=Relay Workbench
+GenericName[zh_CN]=Relay 工作台
+Comment=Open the local Relay workbench
+Comment[zh_CN]=打开 Relay 本地工作台
+Exec=relay-workbench
+TryExec=relay-workbench
+Icon=relay-workbench
+Terminal=false
+Categories=Education;Science;Engineering;
+Keywords=Relay;Workbench;Data;
+Keywords[zh_CN]=Relay;工作台;数据;
+StartupNotify=true
+StartupWMClass=Relay

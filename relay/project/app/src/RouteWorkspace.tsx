@@ -9,6 +9,7 @@ import {joints,palette} from './signal.ts'
 import {IconBtn,tint} from './ui.tsx'
 import './RouteWorkspace.css'
 import './routeEdit.css'
+import './routeLayout.css'
 
 const canvasView=-2
 

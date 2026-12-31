@@ -1,20 +1,30 @@
-import {useEffect,useReducer,useState} from 'react'
+import {useEffect,useRef,useState,useSyncExternalStore} from 'react'
 import {ArrowRight,Bookmark,ChevronRight,CircleAlert,FolderOpen,Info,Keyboard,Mouse,Pencil,Redo2,RotateCcw,FileJson,Undo2,Trash2,TriangleAlert,X} from 'lucide-react'
-import {beginEditing,revise,type Edit} from './RouteEdit.ts'
+import type {Edit} from './RouteEdit.ts'
+import {RouteLayoutSession,positionIndex,positionKey} from './routeLayout.ts'
 import {RouteFiles} from './RouteFiles.tsx'
 import {isLocal,preset} from './bindings.ts'
 import {bus} from './engine.ts'
 import {Sheet} from './mac/Sheet.tsx'
 import {joints,palette,type Device,type Route} from './signal.ts'
 import {IconBtn,tint} from './ui.tsx'
-import {copyRows,describeRow,deviceFor,duplicate,fromApplied,mappingIssues,plainRoute,readLibrary,sameMapping,uniqueName,withDevice,writeLibrary,
+import {copyRows,describeRow,deviceFor,duplicate,fromApplied,mappingIssues,plainRoute,profileKey,readLibrary,sameMapping,uniqueName,withDevice,writeLibrary,
   type Issue,type Library,type MappingRow,type Profile} from './MappingStore.ts'
 
 export function useMapping(devices:Device[]){
-  const [history,dispatch]=useReducer(revise,devices,items=>beginEditing(fromApplied(bus.routes,items)))
+  const [positions]=useState(()=>new RouteLayoutSession(fromApplied(bus.routes,devices)))
+  const {history,notice,selected}=useSyncExternalStore(positions.subscribe,positions.read)
+  const {dispatch}=positions
   const {rows:draft,layout}=history.now
   const edit=(next:Edit)=>dispatch({type:'rows',next})
   const canUndo=!!history.past.length,canRedo=!!history.future.length
+  useEffect(()=>{
+    const sync=(e:StorageEvent)=>{
+      if(e.key===null||e.key===positionKey||e.key===profileKey)positions.external()
+    }
+    window.addEventListener('storage',sync)
+    return ()=>window.removeEventListener('storage',sync)
+  },[positions])
   useEffect(()=>{
     const shortcut=(e:KeyboardEvent)=>{
       if(e.defaultPrevented||e.isComposing||e.altKey||!(e.ctrlKey||e.metaKey)||
@@ -51,7 +61,8 @@ export function useMapping(devices:Device[]){
     bus.apply(draft.map(plainRoute))
     return true
   }
-  return {draft,edit,current,issues,missing,changed,options,replace,update,apply,devices,layout,dispatch,canUndo,canRedo}
+  return {draft,edit,current,issues,missing,changed,options,replace,update,apply,devices,layout,dispatch,canUndo,canRedo,
+    positions,notice,selected}
 }
 export type Editor=ReturnType<typeof useMapping>
 
@@ -95,7 +106,11 @@ function summary(rows:MappingRow[]){
 }
 
 type Panel={mode:'save'|'list'}|{mode:'rename'|'delete';item:Profile}
-type ProfileActions={create:(next:Profile[])=>void;preview:(p:Profile)=>void;show:(panel:Panel|null)=>void}
+type ProfileActions={
+  create:(next:Profile[],key:string|null,prior:string|null)=>void
+  preview:(p:Profile,key:string|null)=>void
+  show:(panel:Panel|null)=>void
+}
 
 function ProfileSheet({panel,library,rows,base,actions}:{panel:Panel;library:Library;rows:MappingRow[];base:string;actions:ProfileActions}){
   const {mode}=panel
@@ -104,19 +119,34 @@ function ProfileSheet({panel,library,rows,base,actions}:{panel:Panel;library:Lib
   const [name,setName]=useState(()=>editing?.name??uniqueName(items,base))
   const [query,search]=useState('')
   const [failure,warn]=useState('')
+  const [busy,wait]=useState(false)
+  const active=useRef(true)
+  useEffect(()=>{active.current=true;return ()=>{active.current=false}},[])
   const duplicateName=duplicate(items,name,editing??undefined)
   const valid=!!name.trim()&&!duplicateName&&storage!=='protected'
-  const set=(items:Profile[])=>{
-    try{actions.create(items);return true}
-    catch(e){warn(e instanceof Error?e.message:'未能保存，原方案仍保留。');return false}
+  const prepare=async(next:string,commit:(key:string|null,prior:string|null)=>void)=>{
+    if(busy)return
+    wait(true)
+    const key=(text?:string)=>text&&storage==='local'?positionIndex(text):null
+    try{
+      const [index,prior]=await Promise.all([key(next),key(editing?.name)])
+      if(active.current)commit(index,prior)
+    }catch(e){if(active.current)warn(e instanceof Error?e.message:'未能保存，原方案仍保留。')}
+    finally{if(active.current)wait(false)}
   }
   const close=()=>actions.show(editing?{mode:'list'}:null)
   const save=()=>{
     if(!valid)return
     const item={name:name.trim(),rows:copyRows(editing?.rows??rows)}
-    if(set(editing?items.map(p=>p===editing?item:p):[item,...items]))close()
+    void prepare(item.name,(key,prior)=>{
+      actions.create(editing?items.map(p=>p===editing?item:p):[item,...items],key,prior)
+      close()
+    })
   }
-  const remove=()=>{if(set(items.filter(p=>p!==editing)))close()}
+  const remove=()=>void prepare('',(_,prior)=>{
+    actions.create(items.filter(p=>p!==editing),null,prior)
+    close()
+  })
   const title=mode==='save'?'另存为方案':mode==='list'?'本机方案':mode==='rename'?'重命名方案':'删除方案'
   const filtered=items.filter(p=>p.name.toLowerCase().includes(query.trim().toLowerCase()))
   const blocked=storage==='protected'
@@ -136,8 +166,9 @@ function ProfileSheet({panel,library,rows,base,actions}:{panel:Panel;library:Lib
         </div>:<div className="profile-list">{filtered.map((p,i)=>{
           const {text,note}=summary(p.rows)
           return <div className="profile-row" key={p.name}>
-            <button className="pick-profile" data-first={i===0?'':undefined} aria-label={'预览方案 '+p.name}
-              title={[p.name,...p.rows.map((r,j)=>'J'+j+'　'+rowDescription(r))].join('\n')} onClick={()=>actions.preview(p)}>
+            <button className="pick-profile" disabled={busy} data-first={i===0?'':undefined} aria-label={'预览方案 '+p.name}
+              title={[p.name,...p.rows.map((r,j)=>'J'+j+'　'+rowDescription(r))].join('\n')}
+              onClick={()=>void prepare(p.name,key=>actions.preview(p,key))}>
               <span><strong>{p.name}</strong><small>{note&&<em>{note}</em>}{text}</small></span>
               <b>预览<ChevronRight size={13}/></b>
             </button>
@@ -147,7 +178,7 @@ function ProfileSheet({panel,library,rows,base,actions}:{panel:Panel;library:Lib
         })}</div>}
       </>:mode==='delete'?<>
         <p className="delete-title">确定删除「{editing?.name}」？</p>
-        <p className="sheet-caption">只移除这份本机方案。当前预览和已应用的映射都会保留。</p>
+        <p className="sheet-caption">移除这份本机方案和记住的节点位置。当前预览和已应用的映射都会保留。</p>
       </>:<>
         <form id="save-profile" onSubmit={e=>{e.preventDefault();save()}}>
           <label>方案名称
@@ -157,49 +188,51 @@ function ProfileSheet({panel,library,rows,base,actions}:{panel:Panel;library:Lib
           {duplicateName&&<p role="alert" className="mac-error">已有同名方案，请换个名称。</p>}
         </form>
         <RowSummary rows={editing?.rows??rows}/>
+        {!editing&&<p className="sheet-caption">一并记住当前节点位置。最近 24 份布局单独保存在本机，不随方案文件导出。</p>}
         {(editing?.rows??rows).some(r=>r.node)&&<p className="sheet-caption">虚拟节点只在本次会话有效。下次打开时，请重新选择对应的输入设备。</p>}
       </>}
       {failure&&<p role="alert" className="mac-error">{failure}</p>}
     </div>
     <footer className="sheet-tools">
-      {mode==='list'||blocked?<>{!blocked&&(items.length?<p className="sheet-caption">预览会替换草稿，点击「应用映射」后生效。</p>:
+      {mode==='list'||blocked?<>{!blocked&&(items.length?<p className="sheet-caption">预览会替换草稿并恢复节点位置。映射需点击「应用映射」才生效。</p>:
         <button className="mac-plain" onClick={()=>actions.show({mode:'save'})}>保存当前预览</button>)}
         <button className="mac-primary" onClick={close}>完成</button></>:
       <><button className="mac-plain" onClick={close} data-first={mode==='delete'?'':undefined}>取消</button>
-        {mode==='delete'?<button className="mac-primary remove-profile" onClick={remove}>确认删除</button>:
-        <button className="mac-primary" form="save-profile" type="submit" disabled={!valid}>{editing?'完成':'保存'}</button>}
+        {mode==='delete'?<button className="mac-primary remove-profile" disabled={busy} onClick={remove}>确认删除</button>:
+        <button className="mac-primary" form="save-profile" type="submit" disabled={!valid||busy}>{editing?'完成':'保存'}</button>}
       </>}
     </footer>
   </Sheet>
 }
 
 export function Profiles({editor}:{editor:Editor}){
-  const {draft,edit,current,changed}=editor
+  const {draft,edit,current,changed,positions,selected}=editor
   const [library,sync]=useState(()=>readLibrary())
   const [panel,show]=useState<Panel|null>(null)
   const [fileOpen,files]=useState(false)
-  const [preferred,choose]=useState('')
   const count=changed.filter(Boolean).length
   useEffect(()=>{
     if(panel)return
-    const refresh=()=>sync(readLibrary())
+    const refresh=(e?:StorageEvent)=>{if(e?.key!==positionKey)sync(readLibrary())}
     refresh()
     window.addEventListener('storage',refresh)
     return ()=>window.removeEventListener('storage',refresh)
   },[panel])
   const matches=(rows:MappingRow[])=>rows.every((r,i)=>sameMapping(r,draft[i]))
   const keyboard=matches(preset(false)),mixed=matches(preset(true))
-  const matched=library.items.find(p=>p.name===preferred&&matches(p.rows))??library.items.find(p=>matches(p.rows))
-  const base=matched?.name??(keyboard?'六轴键盘':mixed?'键鼠联控':'我的方案')
-  const create=(items:Profile[])=>{
+  const matched=library.items.find(p=>p.name===selected&&matches(p.rows))
+  const base=matched?.name??library.items.find(p=>matches(p.rows))?.name??(keyboard?'六轴键盘':mixed?'键鼠联控':'我的方案')
+  const create:ProfileActions['create']=(items,key,prior)=>{
     const next=writeLibrary(library,items)
     sync(next)
-    if(panel?.mode==='save')choose(items[0].name)
-    if(panel?.mode==='rename'&&preferred===panel.item.name)choose(items[library.items.indexOf(panel.item)].name)
-    if(panel?.mode==='delete'&&preferred===panel.item.name)choose('')
-    if(panel?.mode==='save')bus.toast(next.mode==='temporary'?'已保存到本次窗口':'方案已保存到本机')
+    if(panel?.mode==='save'){
+      positions.saved(next.items[0],next,key)
+      bus.toast(next.mode==='temporary'?'已保存到本次窗口':'方案已保存到本机')
+    }else if(panel?.mode==='rename'){
+      positions.change(next,panel.item.name,prior,next.items[library.items.indexOf(panel.item)].name,key)
+    }else if(panel?.mode==='delete')positions.change(next,panel.item.name,prior)
   }
-  const preview=(p:Profile)=>{edit(copyRows(p.rows));choose(p.name);show(null)}
+  const preview:ProfileActions['preview']=(p,key)=>{positions.preview(p,library,key);show(null)}
   return <>
     <div className="profiles">
       <div className="profile-presets">

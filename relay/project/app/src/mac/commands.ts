@@ -17,7 +17,7 @@ export const tools:Record<Tool,Action>={
   prefs:entry('prefs','工作台设置','工具','设置 偏好 preferences settings',Settings2),
   dark:entry('dark','切换主题','外观','白天 黑夜 夜间 日间 浅色 深色 light dark',SunMoon),
   grid:entry('grid','地面网格','视图','参考线 grid',Grid2X2),
-  layout:entry('layout','工作台布局','工作台','工作空间 面板 位置 尺寸 拖拽 布局 layout workspace',PanelsTopLeft),
+  layout:entry('layout','工作台布局','工作台','工作空间 个人布局 保存预览 收藏 面板 位置 尺寸 拖拽 布局 layout workspace',PanelsTopLeft),
   health:entry('health','采样诊断','工具','采样率 延迟 统计 接收 诊断 health hz',Activity),
   performance:entry('performance','画面性能','工具','帧率 卡顿 帧间隔 优化 渲染 流畅 自动 精细 画质 fps performance',Gauge),
   gesture:entry('gesture','手势设置','视图','触控板 鼠标 缩放 旋转 gestures trackpad',Hand),

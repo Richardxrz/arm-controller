@@ -140,6 +140,8 @@ public:
         const auto platform=QStringLiteral("windows");
 #elif defined(Q_OS_MACOS)
         const auto platform=QStringLiteral("macos");
+#elif defined(Q_OS_LINUX) && !defined(Q_OS_ANDROID)
+        const auto platform=QStringLiteral("linux");
 #else
         const auto platform=QStringLiteral("other");
 #endif

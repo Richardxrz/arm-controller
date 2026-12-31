@@ -16,6 +16,21 @@ const valueFor=(lane:RouteLane)=>wireValues(lane.row,bus.sources,!lane.missing&&
 const mode=(l:RouteLane)=>l.missing?'missing':l.disabled?'off':l.shared.length?'shared':l.manual!==null?'manual':'ok'
 const amount=(v:number)=>(Math.abs(v)<.05?0:v).toFixed(1)
 const fault=(l:RouteLane)=>l.missing?'需重选':l.disabled?'已停用':'—'
+const positionNotes={
+  draft:'位置仅在草稿中。预览或另存本机方案可记住位置。',
+  detached:'草稿已脱离方案，移动不会改写原方案的布局。',
+  linked:'跟随所选方案，移动后在本机记住位置。',
+  restored:'已恢复所选方案的节点位置。',
+  saved:'位置已记在本机，重新预览此方案时恢复。',
+  reset:'已恢复默认排列，并清除该方案记住的位置。',
+  'draft-reset':'草稿已恢复默认排列，已存方案不变。',
+  invalid:'原布局无效或已过期，已自动排列。',
+  temporary:'无法保存到本机，位置仅在此页保留。',
+  'temporary-reset':'此页已恢复默认排列，未写入本机。',
+  conflict:'另一页已更新，已暂停记忆。请重新预览方案。',
+  'conflict-reset':'仅此页恢复默认排列，保留了另一页的更新。',
+  deleted:'方案已移除，当前节点位置仅留在草稿。'
+}
 function Readout({lane,raw=false}:{lane:RouteLane;raw?:boolean}){
   const read=()=>{
     const v=valueFor(lane)
@@ -226,9 +241,13 @@ export function RouteCanvas({view}:{view:RouteWorkspace}){
         <button aria-pressed={!swap} onClick={()=>{exchange(false);say('多个关节可以共用同一输入，会提示联动。')}} title="保留原连接，其他关节一起响应"><GitFork size={14}/>共用</button>
         <button aria-pressed={swap} onClick={()=>{exchange(true);say('仅交换输入，保留各关节的增益和反向设置。')}} title="交换两轴的输入通道"><ArrowLeftRight size={14}/>交换</button>
       </div>
-      <span role="status">{hint}</span>
+      <span className="patch-hints">
+        <span role="status">{hint}</span>
+        <small role="status" data-route-layout={editor.notice}>{positionNotes[editor.notice]}</small>
+      </span>
       {source!==null?<IconBtn icon={X} label="取消连线" onClick={cancel}/>:
-        <button title="将卡片恢复到默认位置，保留映射" className="patch-arrange" onClick={()=>dispatch({type:'arrange'})}><LayoutGrid size={14}/>整理布局</button>}
+        <button title="仅恢复节点位置，不改动映射。可撤销。" data-cmd="route-layout-reset" className="patch-arrange"
+          onClick={()=>dispatch({type:'arrange'})}><LayoutGrid size={14}/>恢复默认排列</button>}
     </header>
     <div ref={scroll} className="patch-scroll" tabIndex={0} aria-label="节点画布。方向键移动选中卡片，空白处可试按映射键。">
       <div className="patch-size" style={{width:zoom*board.width,height:zoom*board.height}}>

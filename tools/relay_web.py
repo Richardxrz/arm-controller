@@ -42,10 +42,15 @@ LAYOUT_026 = {
     "js": LAYOUT_025["js"] | {"VideoPanel"},
     "css": LAYOUT_025["css"] | {"VideoPanel"},
 }
-EXPECTED = {
+LAYOUT_028 = {
     **LAYOUT_026,
     "js": LAYOUT_026["js"] | {"ExtensionCenter", "diagnosticSeries", "clock"},
     "css": LAYOUT_026["css"] | {"ExtensionCenter"},
+}
+EXPECTED = {
+    **LAYOUT_028,
+    "js": (LAYOUT_028["js"] - {"Deferred"}) | {"SourcePin"},
+    "css": LAYOUT_028["css"] | {"SourcePin"},
 }
 HASHED = re.compile(r"assets/([a-zA-Z0-9_-]+)-([a-f0-9]{12})\.([a-z0-9]+)")
 META = {"index.html", "Relay-CAD.js"}
@@ -80,12 +85,9 @@ def inspect_web(folder: Path, *, layout=None, previous_version=None) -> dict:
     if files["Relay-CAD.js"] != fingerprint(CAD):
         raise ValueError("网页 STEP 解析器与已发布的解析器不一致")
     html = (folder / "index.html").read_text(encoding="utf8")
-    if layout is None:
-        version = json.loads((APP / "package.json").read_text(encoding="utf8"))["version"]
-        expected_versions = [version] + ([previous_version] if previous_version is not None else [])
-        if html.count('name="relay-version"') != 1 or not any(
-                f'<meta name="relay-version" content="{v}"' in html for v in expected_versions):
-            raise ValueError("网页快照与源码版本不同，请重新构建")
+    version = previous_version or json.loads((APP / "package.json").read_text(encoding="utf8"))["version"]
+    if html.count('name="relay-version"') != 1 or f'<meta name="relay-version" content="{version}"' not in html:
+        raise ValueError("网页快照与源码版本不同，请重新构建")
     if files["index.html"]["bytes"] >= 32768 or "Relay-CAD.js" in html:
         raise ValueError("请检查入口大小与 CAD 按需加载")
     urls = re.findall(r'\b(?:href|src)="([^"]*)"', html)
@@ -103,8 +105,12 @@ def public_files(*, previous=False) -> dict[str, Path]:
     if MANIFEST.is_symlink() or MANIFEST.resolve() != MANIFEST:
         raise ValueError("网页资源清单不能为链接")
     # 发布只用当版清单。迁移时允许上一版，但旧文件仍需全部满足原清单及内容摘要。
-    # 本轮的入口版本变化，构建资源名称集合不变。只在显式迁移时接受原版号。
-    files = inspect_web(WEB, previous_version="0.27.0" if previous else None)
+    try:
+        files = inspect_web(WEB)
+    except ValueError:
+        if not previous:
+            raise
+        files = inspect_web(WEB, layout=LAYOUT_028, previous_version="0.28.0")
     if json.loads(MANIFEST.read_text(encoding="utf8")) != files:
         raise ValueError("网页资源校验失败，请复核构建产物")
     return {f"relay/{name}": WEB / name for name in files}

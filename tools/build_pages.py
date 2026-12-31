@@ -89,6 +89,7 @@ def build_site() -> None:
         "asset/relay-0.25.0.jpg": PAGES / "asset" / "relay-0.25.0.jpg",
         "asset/relay-0.26.0.jpg": PAGES / "asset" / "relay-0.26.0.jpg",
         "asset/relay-0.27.0.jpg": PAGES / "asset" / "relay-0.27.0.jpg",
+        "asset/relay-0.28.0.jpg": PAGES / "asset" / "relay-0.28.0.jpg",
         COVER: PAGES / COVER,
         "asset/relay-0.22.0.jpg": PAGES / "asset" / "relay-0.22.0.jpg",
         "asset/relay-0.21.0.jpg": PAGES / "asset" / "relay-0.21.0.jpg",

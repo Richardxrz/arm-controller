@@ -33,8 +33,8 @@ class DistributionTest(unittest.TestCase):
         self.log.mkdir(parents=True)
         self.output = self.root / "download"
         self.arch = "arm64"
-        self.version = "0.28.0"
-        self.name = "Relay-0.28.0-macOS-arm64.dmg"
+        self.version = "0.29.0"
+        self.name = "Relay-0.29.0-macOS-arm64.dmg"
         (self.artifacts / self.name).write_bytes(b"synthetic")
         (self.artifacts / "private.txt").write_bytes(b"unlisted")
         self.proof = dict(complete=True, arch=self.arch, version=self.version, signing="ad-hoc",
@@ -197,7 +197,7 @@ foreach ($dir in Get-ChildItem -Directory) {
         self.assertCountEqual(result.stdout.splitlines(), [f"{kind} {i}" for i,(kind,_) in enumerate(cases)])
 
     def test_invalid_sources(self):
-        for key, bad in [("revision","refs/heads/main"),("arch","../"),("version","0.28.0/../../")]:
+        for key, bad in [("revision","refs/heads/main"),("arch","../"),("version","0.29.0/../../")]:
             old=getattr(self,key)
             setattr(self,key,bad)
             with self.subTest(key=key), self.assertRaises(ValueError):

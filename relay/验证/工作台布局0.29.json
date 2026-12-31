@@ -1,0 +1,150 @@
+{
+  "version": "0.29.0",
+  "host": "Windows",
+  "web": {
+    "edge": {
+      "engine": "159.0.4402.78",
+      "sizes": [
+        [
+          320,
+          568
+        ],
+        [
+          390,
+          844
+        ],
+        [
+          568,
+          320
+        ],
+        [
+          740,
+          640
+        ],
+        [
+          741,
+          640
+        ],
+        [
+          1024,
+          768
+        ],
+        [
+          1440,
+          900
+        ]
+      ],
+      "layoutRatios": [
+        17.98,
+        23.77,
+        28.82
+      ],
+      "conflictProtected": true,
+      "quotaFailurePreservesOriginal": true,
+      "projectOmitsLayoutNames": true,
+      "recoveredNodeX": 385,
+      "unrelatedChanges": true,
+      "snapshotsAdded": 14,
+      "snapshotsRemoved": 6,
+      "pointLimit": 300000,
+      "nestedPreviewRetained": true,
+      "devices": 0,
+      "unexpectedRequests": 0,
+      "platformCases": [
+        "devices",
+        "handoff",
+        "mapping",
+        "project",
+        "recovery",
+        "visuals",
+        "windows",
+        "workspaces"
+      ]
+    },
+    "webkit": {
+      "engine": "27.2",
+      "sizes": [
+        [
+          320,
+          568
+        ],
+        [
+          390,
+          844
+        ],
+        [
+          568,
+          320
+        ],
+        [
+          740,
+          640
+        ],
+        [
+          741,
+          640
+        ],
+        [
+          1024,
+          768
+        ],
+        [
+          1440,
+          900
+        ]
+      ],
+      "layoutRatios": [
+        17.98,
+        23.77,
+        28.82
+      ],
+      "conflictProtected": true,
+      "quotaFailurePreservesOriginal": true,
+      "projectOmitsLayoutNames": true,
+      "recoveredNodeX": 385,
+      "unrelatedChanges": true,
+      "snapshotsAdded": 14,
+      "snapshotsRemoved": 6,
+      "pointLimit": 300000,
+      "nestedPreviewRetained": true,
+      "devices": 0,
+      "unexpectedRequests": 0,
+      "platformCases": [
+        "devices",
+        "handoff",
+        "mapping",
+        "project",
+        "recovery",
+        "visuals",
+        "windows",
+        "workspaces"
+      ]
+    }
+  },
+  "unitTests": 553,
+  "publishedWebChecks": 6,
+  "windowsCTest": 12,
+  "deliveryScripts": 41,
+  "macPackagingScripts": 25,
+  "homeLayoutChecks": 48,
+  "windowsPortable": {
+    "frames": 30,
+    "platform": {
+      "appVersion": "0.29.0",
+      "architecture": "x86_64",
+      "platform": "windows",
+      "qtVersion": "6.10.3",
+      "serialPort": true
+    }
+  },
+  "offlineCases": [
+    "edge-source",
+    "edge-standalone",
+    "edge-win",
+    "webkit-mac",
+    "webkit-source",
+    "webkit-standalone"
+  ],
+  "entrySha256": "fb57a2d198324bb7e2895ac281cd032cbf280d9cd0bfa4f42b34d78b6a9b2d2c",
+  "scope": "临时浏览器和本机隔离示例。Ubuntu 安装与桌面自测以对应提交的 Relay Ubuntu 运行记录为准。"
+}

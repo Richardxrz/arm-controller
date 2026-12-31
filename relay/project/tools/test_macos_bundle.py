@@ -18,7 +18,7 @@ else:
 
 HERE = Path(__file__).resolve().parent
 SCRIPT = HERE/'build-macos.sh'
-VERSION = '0.28.0'
+VERSION = '0.29.0'
 VIDEO = dict(width=960, height=540, bars=6, cameraHidden=True, recordDisabled=True)
 
 

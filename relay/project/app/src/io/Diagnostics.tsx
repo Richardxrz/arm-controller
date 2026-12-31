@@ -4,7 +4,8 @@ import {FileDown,FolderOpen,ShieldCheck,X} from 'lucide-react'
 import {Sheet} from '../mac/Sheet.tsx'
 import {IconBtn} from '../ui.tsx'
 import {saveObservation} from '../bridge.ts'
-import {sourceShelf} from './sourceShelf.ts'
+import {sourceCapacity,sourcePoints,sourceShelf,type SavedSource} from './sourceShelf.ts'
+import {SourceCapacity} from './SourcePin.tsx'
 import {candidates} from './comparison.ts'
 import {demoSources,type SourceSnapshot} from './sourceData.ts'
 import {diagnosticSample} from './diagnosticSeries.ts'
@@ -13,18 +14,18 @@ import {prepareExport,prepareImport} from './observationJob.ts'
 import './diagnostics.css'
 
 type Transfer={kind:'import';source:SourceSnapshot;bytes:number}|{kind:'export';source:SourceSnapshot;bytes:number;text:string}
-const pointCount=(s:SourceSnapshot)=>s.channels.reduce((n,ch)=>n+ch.points.length,0)
 const size=(n:number)=>n<1024?n+' B':(n/1024).toLocaleString('zh-CN',{maximumFractionDigits:1})+' KiB'
 const kindNames={pad:'手柄',serial:'串口',log:'日志',text:'文本',simulation:'模拟',window:'窗口'}
 const notice=(e:unknown)=>e instanceof Error?e.message:'读取失败，请检查文件并重试。'
 
-function Preview({item}:{item:Transfer}){
+function Preview({item,saved,capacity}:{item:Transfer;saved:readonly SavedSource[];capacity:ReturnType<typeof sourceCapacity>}){
   const {source:s,bytes}=item
   const incoming=item.kind==='import'
   return <section aria-label="快照预览" className="dg-preview">
     <ShieldCheck size={30}/>
     <h3>{incoming?'检查后加入设备中心':'检查后导出快照'}</h3>
-    <p>{kindNames[s.kind]}{s.origin==='demo'?'示例':'记录'} · {s.channels.length} 个通道 · {pointCount(s).toLocaleString('zh-CN')} 个样本 · {size(bytes)}</p>
+    <p>{kindNames[s.kind]}{s.origin==='demo'?'示例':'记录'} · {s.channels.length} 个通道 · {sourcePoints(s).toLocaleString('zh-CN')} 个样本 · {size(bytes)}</p>
+    {incoming&&<SourceCapacity saved={saved} capacity={capacity}/>}
     <ul>{s.channels.slice(0,6).map((ch,i)=><li key={i}>
       <span>通道 {i+1}</span><span>{ch.points.length.toLocaleString('zh-CN')} 个样本</span>
       <span>首个读数 {String(ch.points[0].value)}</span>
@@ -45,6 +46,7 @@ function DiagnosticsView({initial,close}:{initial?:string;close:()=>void}){
   const [track,pick]=useState(0)
   const channel=selected.channels[track]??selected.channels[0]
   const [item,stage]=useState<Transfer|null>(null)
+  const capacity=sourceCapacity(saved,item?.kind==='import'?item.source:undefined)
   const [busy,work]=useState(false)
   const [error,warn]=useState('')
   const [message,inform]=useState(initial?.startsWith('live-')?'实时来源仍在变化，先用内置示例查看。要分析自己的数据，请先停止观察并加入设备中心。':'')
@@ -86,6 +88,7 @@ function DiagnosticsView({initial,close}:{initial?:string;close:()=>void}){
     if(!transfer)return
     function handleEscape(e:KeyboardEvent){
       if(e.key!=='Escape'||e.isComposing||e.defaultPrevented)return
+      if(e.target instanceof Element&&e.target.closest('[data-source-capacity][data-managing="true"]'))return
       e.preventDefault()
       e.stopPropagation()
       cancel()
@@ -116,7 +119,7 @@ function DiagnosticsView({initial,close}:{initial?:string;close:()=>void}){
     }
   }
   function confirm(){
-    if(!item)return
+    if(!item||(item.kind==='import'&&!capacity.canAdd))return
     try{
       if(item.kind==='import'){
         const index=sourceShelf.add(item.source)
@@ -127,7 +130,9 @@ function DiagnosticsView({initial,close}:{initial?:string;close:()=>void}){
         inform('已请求保存 .relayio，请在本机确认保存结果。')
       }
       cancel()
-    }catch(e){warn(notice(e))}
+    }catch(e){
+      if(item.kind!=='import'||sourceCapacity(sourceShelf.read(),item.source).canAdd)warn(notice(e))
+    }
   }
   const leave=transfer?cancel:close
   return <Sheet title="采集诊断" close={leave} kind="io-diagnostics">
@@ -150,7 +155,7 @@ function DiagnosticsView({initial,close}:{initial?:string;close:()=>void}){
     </header>
     <div className="sheet-scroll" ref={scroll} aria-busy={busy}>
       {busy&&<p className="dg-pending" role="status">正在本机检查快照…</p>}
-      {item&&<Preview item={item}/>}
+      {item&&<Preview item={item} saved={saved} capacity={capacity}/>}
       {error&&<p className="dg-error" role="alert">{error}</p>}
       <div hidden={transfer}>
         {message&&<p className="dg-message" role="status">{message}</p>}
@@ -169,7 +174,8 @@ function DiagnosticsView({initial,close}:{initial?:string;close:()=>void}){
     {transfer&&<footer className="sheet-tools">
       <span className="sheet-caption">.relayio · 本机文件</span>
       <button className="mac-plain" ref={cancelButton} onClick={cancel}>取消</button>
-      {item&&<button className="mac-primary" onClick={confirm}>{item.kind==='import'?'确认加入':'确认导出'}</button>}
+      {item&&<button className="mac-primary" disabled={item.kind==='import'&&!capacity.canAdd}
+        onClick={confirm}>{item.kind==='import'?'确认加入':'确认导出'}</button>}
     </footer>}
   </Sheet>
 }

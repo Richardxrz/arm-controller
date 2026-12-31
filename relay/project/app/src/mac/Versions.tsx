@@ -15,7 +15,7 @@ const bundled=parseVersions(JSON.stringify(packaged))
 const home='https://richardxrz.github.io/arm-controller/relay/'
 const releases='https://github.com/Richardxrz/arm-controller/releases/latest'
 const kind=isDesktop?'Qt 桌面版':location.protocol==='file:'?'离线网页版':'网页版'
-const systems={windows:'Windows',macos:'macOS',other:'其他系统'}
+const systems={windows:'Windows',macos:'macOS',linux:'Linux',other:'其他系统'}
 const arch={x86_64:'x64',arm64:'ARM64',x86:'x86',arm:'ARM',other:'其他架构'}
 
 function downloadBuild(){

@@ -1,0 +1,8 @@
+#!/bin/sh
+set -eu
+if [ "$1" = remove ] && [ -x /usr/sbin/apparmor_parser ] &&
+   [ -d /sys/kernel/security/apparmor ] && [ -r /etc/apparmor.d/relay-workbench ]; then
+    # 管理员可能已提前卸载这两条规则。
+    /usr/sbin/apparmor_parser -R /etc/apparmor.d/relay-workbench || true
+fi
+exit 0

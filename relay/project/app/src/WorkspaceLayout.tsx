@@ -8,6 +8,7 @@ import {defaultLayout,isPreset,layoutTitles,panelIds,panelNames,presetIds,preset
   selectedPreset,togglePanel,workspaceLayout,type WorkbenchLayout} from './layout.ts'
 import {gridAreas,hiddenPanels,keySplit,moveSplit,planLayout,setSplit,type Grip,type LayoutPlan,type WorkspaceSize} from './layoutGrid.ts'
 import './workspaceLayout.css'
+import {usePersonalLayouts} from './PersonalLayouts.tsx'
 
 const symbols={devices:Network,scene:Box,joints:SlidersHorizontal,monitor:Keyboard,chart:Activity,events:ClipboardList}
 const sizes={sideWidth:'参数栏宽度',inputWidth:'输入栏宽度',secondaryHeight:'辅助区高度'}
@@ -24,17 +25,19 @@ function Choices({label,items,value,choose}:{label:string;items:readonly [string
 }
 
 function Editor({draft,previous,plan,preview,close,apply}:EditorProps){
+  const personal=usePersonalLayouts(draft,preview)
+  const dismiss=()=>{if(personal.confirm)personal.back();else close()}
   const preset=selectedPreset(draft)
   const grips=plan.grips.filter((g,i,list)=>list.findIndex(o=>o.key===g.key)===i)
-  return <Sheet title="工作台布局" kind="layout-editor" close={close}>
+  return <Sheet title="工作台布局" kind="layout-editor" close={dismiss} stepEscape>
     <header className="sheet-head">
       <div><h2><PanelLeft size={18}/>工作台布局</h2>
         <small>实时预览 · 应用后保存到当前工程</small>
       </div>
-      <IconBtn icon={X} label="关闭布局编辑" onClick={close}/>
+      <IconBtn icon={X} label="关闭布局编辑" onClick={close} disabled={personal.busy}/>
     </header>
-    <div className="sheet-scroll">
-      <section>
+    <div className="sheet-scroll" key={personal.confirm?'personal':'main'}>
+      {personal.confirm??<><section>
         <h3>工作空间<small aria-live="polite">{preset?layoutTitles[preset]:'自定义'}</small></h3>
         <div className="layout-presets" role="group" aria-label="工作空间">
           {presetIds.map(key=><button key={key} aria-pressed={key===preset}
@@ -44,6 +47,7 @@ function Editor({draft,previous,plan,preview,close,apply}:EditorProps){
           </button>)}
         </div>
       </section>
+      {personal.list}
       <section>
         <h3>显示面板<small>{draft.visible.length} / {panelIds.length}</small></h3>
         <div className="layout-panels" role="group" aria-label="面板可见性">
@@ -84,8 +88,9 @@ function Editor({draft,previous,plan,preview,close,apply}:EditorProps){
         </div>)}
         <p className="sheet-caption">也可在工作台拖动分隔线，或聚焦后用方向键微调。双击或按回车恢复自动尺寸。</p>
       </section>}
+      </>}
     </div>
-    <footer className="sheet-tools">
+    {!personal.confirm&&<footer className="sheet-tools">
       <div className="layout-revert">
         <button className="link-action" onClick={()=>preview(defaultLayout())}><RotateCcw size={13}/>恢复默认</button>
         {previous&&<button className="link-action" aria-label="恢复上一次布局" title="恢复上一次布局" onClick={()=>preview(previous)}>
@@ -94,7 +99,7 @@ function Editor({draft,previous,plan,preview,close,apply}:EditorProps){
       </div>
       <button className="mac-plain" onClick={close}>取消</button>
       <button className="mac-primary" onClick={apply}>应用布局</button>
-    </footer>
+    </footer>}
   </Sheet>
 }
 

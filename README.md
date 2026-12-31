@@ -1,12 +1,18 @@
-# Relay 0.28.0 · 六轴机械臂工作台
+# Relay 0.29.0 · 六轴机械臂工作台
 
-**[打开在线工作台](https://richardxrz.github.io/arm-controller/relay/)**　·　[试用分享检查](https://richardxrz.github.io/arm-controller/relay/#share)　·　[定制数据卡片](https://richardxrz.github.io/arm-controller/relay/#extensions)　·　[试录合成画面](https://richardxrz.github.io/arm-controller/relay/#video)　·　[试用联合回放](https://richardxrz.github.io/arm-controller/relay/#sync)　·　[预览一份交接工程](https://richardxrz.github.io/arm-controller/relay/#handoff)　·　[核对双方版本](https://richardxrz.github.io/arm-controller/relay/#versions)　·　[Mac 原生试用构建](https://github.com/Richardxrz/arm-controller/actions/workflows/relay-desktop.yml)　·　[0.21.0 历史下载](https://github.com/Richardxrz/arm-controller/releases/tag/relay-v0.21.0)
+**[打开在线工作台](https://richardxrz.github.io/arm-controller/relay/)**　·　[个人布局](https://richardxrz.github.io/arm-controller/relay/#layout)　·　[工程交接](https://richardxrz.github.io/arm-controller/relay/#share)　·　[设备与来源](https://richardxrz.github.io/arm-controller/relay/#devices)　·　[Ubuntu 试用](relay/Ubuntu%20试用.md)　·　[核对版本](https://richardxrz.github.io/arm-controller/relay/#versions)
 
-Windows 和 Mac 可以用浏览器打开同一版工作台。查看只读输入，给六轴预览设置键鼠映射，录一段动作，再将工程交给队友。试用内置示例不需要连接任何设备。
+Windows、macOS 和 Linux 可以使用同一版网页。内置示例无需连接设备。桌面试用包与正式下载分开标注。
 
-[![Relay 0.28.0 工作台、六轴预览与实时波形](pages/asset/relay-0.28.0.jpg)](https://richardxrz.github.io/arm-controller/relay/)
+[![Relay 0.29.0 工作台、六轴预览与实时波形](pages/asset/relay-0.29.0.jpg)](https://richardxrz.github.io/arm-controller/relay/)
 
 ## 从哪里开始
+
+**先选一种工作方式。** 打开[工作台布局](https://richardxrz.github.io/arm-controller/relay/#layout)，选择常用面板、位置和大小，点「保存预览」。可保留 8 套个人布局。点「应用布局」后，队友从工程中能看到这套排列，个人布局名称留在你的电脑上。[使用说明](relay/使用说明.md#个人布局) · [界面示例](relay/检查图/个人布局.jpg) · [验证记录](relay/验证/工作台布局0.29.md)
+
+**Linux 试用。** [Ubuntu 22.04 和 24.04](relay/Ubuntu%20试用.md) 分别提供 amd64 构建流程。登录 GitHub 后从 [Relay Ubuntu](https://github.com/Richardxrz/arm-controller/actions/workflows/relay-ubuntu.yml) 选择相应版本。开启下载并通过安装实测的运行会保留 7 天试用包。其他架构可先打开网页。
+
+**保留常用排列和待导入的数据。** [输入映射](https://richardxrz.github.io/arm-controller/relay/#mapping)可在本机记住最近 24 份方案的节点位置。[设备与来源](https://richardxrz.github.io/arm-controller/relay/#devices)会显示快照余量。达到 8 份或总计 30 万点时，可原地管理记录并继续加入当前预览。
 
 **分享工程前，先看会带走什么。** 从[合成示例](https://richardxrz.github.io/arm-controller/relay/#share)开始。另存副本会替换虚拟来源名、片段名和显示日期，清空当前与历史依据说明。时间、节点编号、配置和数值仍然保留。可按组比较两份工程的参数来源。[分享说明](relay/使用说明.md#分享前检查) · [截图](relay/检查图/分享前检查.jpg) · [验证记录](relay/验证/工程分享0.28.md)
 
@@ -47,7 +53,7 @@ Windows 和 Mac 可以用浏览器打开同一版工作台。查看只读输入�
 
 ## 下载与打开
 
-本次 0.28.0 首选网页版。仓库快照中也可直接打开 `relay/Relay.html`，请保留同目录的 `project` 文件夹。独立的 Windows 试用版没有替换 GitHub 上的正式安装包。
+本次 0.29.0 首选网页版。仓库快照中也可直接打开 `relay/Relay.html`，请保留同目录的 `project` 文件夹。独立的 Windows 试用版没有替换 GitHub 上的正式安装包。
 
 以下文件属于 **0.21.0**。与新版本协作时请从新版导出兼容工程，旧版本不能读取新版录制上下文。
 

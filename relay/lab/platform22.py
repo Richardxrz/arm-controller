@@ -181,7 +181,7 @@ class Suite:
         a=lambda x:p.get_by_label(x,exact=True)
         b=lambda x:p.get_by_role('button',name=x,exact=True)
         a('节点编辑器').wait_for()
-        status=p.locator('.patch-tools [role="status"]')
+        status=p.locator('.patch-tools [role="status"]:not([data-route-layout])')
         def check_hint():
             # Immediate check: a retry could pass only because the old message timed out.
             text=status.inner_text()

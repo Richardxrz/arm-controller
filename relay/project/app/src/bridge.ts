@@ -5,7 +5,7 @@ export type PlatformInfo=Readonly<{
   appVersion:string
   qtVersion:string
   architecture:'x86_64'|'arm64'|'x86'|'arm'|'other'
-  platform:'windows'|'macos'|'other'
+  platform:'windows'|'macos'|'linux'|'other'
   serialPort:boolean
 }>
 type Native = {
@@ -58,7 +58,7 @@ export async function getPlatformInfo():Promise<PlatformInfo|null>{
     const {appVersion,qtVersion,architecture,platform,serialPort}=info as Record<string,unknown>
     if(!versionNumber(appVersion)||!versionNumber(qtVersion)||typeof serialPort!=='boolean'||
       (architecture!=='x86_64'&&architecture!=='arm64'&&architecture!=='x86'&&architecture!=='arm'&&architecture!=='other')||
-      (platform!=='windows'&&platform!=='macos'&&platform!=='other'))return null
+      (platform!=='windows'&&platform!=='macos'&&platform!=='linux'&&platform!=='other'))return null
     return Object.freeze({appVersion,qtVersion,architecture,platform,serialPort})
   }catch{return null}
 }

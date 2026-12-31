@@ -11,7 +11,8 @@ import {formatLogNumber as number} from './logSeries.ts'
 import {demoSources,diagnose,type SourceChannel,type SourceSnapshot} from './sourceData.ts'
 import {Comparison} from './Comparison.tsx'
 import {SourceHistory} from './sourceHistory.ts'
-import {sourceShelf,maxSources} from './sourceShelf.ts'
+import {sourceCapacity,sourceShelf,maxSources,maxPoints} from './sourceShelf.ts'
+import {SourceCapacity} from './SourcePin.tsx'
 
 const kinds={window:'窗口输入',simulation:'模拟板卡',pad:'手柄',serial:'串口',text:'文本',log:'日志'}
 const time=(ms:number)=>number(ms)+' ms'
@@ -152,7 +153,7 @@ export function SourceCenter({device,inputs,close}:{device:Device;inputs?:()=>vo
   const [comparing,compare]=useState(false)
   const [histories]=useState(()=>new Map(devices.map(d=>[d.id,new SourceHistory()])))
   const [sourceId,pick]=useState(()=>saved.length?'saved-'+saved[0].id:'live-'+device.id)
-  const [confirm,ask]=useState<'clear'|'one'|null>(null)
+  const [confirm,ask]=useState<'one'|'clear'|null>(null)
   const recent=useRef(saved[0]?.id??0)
   const title=useRef<HTMLHeadingElement>(null)
   const panel=useRef<HTMLDivElement>(null)
@@ -171,7 +172,10 @@ export function SourceCenter({device,inputs,close}:{device:Device;inputs?:()=>vo
     else if(sourceId.startsWith('saved-')&&!active)choose('live-'+device.id)
   },[saved,active,sourceId,device.id])
   useLayoutEffect(()=>{if(panel.current)panel.current.scrollTop=0},[sourceId])
+  // 其他面板改变来源库后，旧确认不能用于清空新的列表。
+  useLayoutEffect(()=>ask(null),[saved])
   const remove=()=>{
+    if(saved!==sourceShelf.read()){ask(null);return}
     if(confirm==='one'&&active)sourceShelf.remove(active.id)
     else if(confirm==='clear')sourceShelf.clear()
     choose('live-'+device.id)
@@ -210,11 +214,12 @@ export function SourceCenter({device,inputs,close}:{device:Device;inputs?:()=>vo
       <button onClick={()=>ask(null)}>取消</button><button onClick={remove}>{confirm==='one'?'确认移除':'确认清空'}</button>
     </div>}
     <div className="io-scroll" ref={panel}>
+      <SourceCapacity saved={saved} capacity={sourceCapacity(saved)}/>
       {snapshot?<SourceView source={snapshot} key={sourceId}/>:<LiveView key={live.id} device={live} history={history}/>}
       <div className="io-lifetime">
         <strong>仅观察 · 不接入映射</strong>
         <p>实时历史只记录选中来源的数值，最多保留近 30 秒，退出来源页即清空。内置示例不连接设备。</p>
-        <p>在「输入观察」中停止观察或打开日志，点「加入设备中心」复制快照。关闭输入观察会清除原缓存。最多保留 {maxSources} 份副本，刷新、切换工程或离开本页即清空，不写入工程。</p>
+        <p>在「输入观察」中停止观察或打开日志，点「加入设备中心」复制快照。关闭输入观察会清除原缓存。最多保留 {maxSources} 份副本，各通道合计最多 {maxPoints.toLocaleString('zh-CN')} 点。刷新、切换工程或离开本页即清空，不写入工程。</p>
       </div>
     </div>
   </article>

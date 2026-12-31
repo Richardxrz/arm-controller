@@ -1,8 +1,14 @@
-# Relay 0.28.0 · 六轴机械臂工作台
+# Relay 0.29.0 · 六轴机械臂工作台
 
-[在线工作台](https://richardxrz.github.io/arm-controller/relay/) · [历史下载 0.21.0](https://github.com/Richardxrz/arm-controller/releases/tag/relay-v0.21.0) · [离线图文入口](先读我.html) · [项目及快捷操作](使用说明.md) · [工程分享复核](验证/工程分享0.28.md) · [扩展中心复核](验证/扩展中心0.27.md) · [视频观察复核](验证/视频观察0.26.md) · [联合回放复核](验证/联合回放0.25.md) · [Mac 原生试用核验](验证/Mac原生复验0.24.md) · [采集诊断复核](验证/采集诊断0.23.md) · [0.22 平台复核](验证/工作平台0.22.md)
+[在线工作台](https://richardxrz.github.io/arm-controller/relay/) · [历史下载 0.21.0](https://github.com/Richardxrz/arm-controller/releases/tag/relay-v0.21.0) · [离线图文入口](先读我.html) · [项目及快捷操作](使用说明.md) · [工作台布局复核](验证/工作台布局0.29.md) · [工程分享复核](验证/工程分享0.28.md) · [扩展中心复核](验证/扩展中心0.27.md) · [视频观察复核](验证/视频观察0.26.md) · [联合回放复核](验证/联合回放0.25.md) · [Mac 原生试用核验](验证/Mac原生复验0.24.md) · [采集诊断复核](验证/采集诊断0.23.md) · [0.22 平台复核](验证/工作平台0.22.md)
 
-**0.28 在线试用**　[分享前检查](https://richardxrz.github.io/arm-controller/relay/#share) · [扩展中心](https://richardxrz.github.io/arm-controller/relay/#extensions) · [视频观察](https://richardxrz.github.io/arm-controller/relay/#video) · [联合回放](https://richardxrz.github.io/arm-controller/relay/#sync) · [版本与更新](https://richardxrz.github.io/arm-controller/relay/#versions) · [采集诊断](https://richardxrz.github.io/arm-controller/relay/#diagnostics) · [设备与来源](https://richardxrz.github.io/arm-controller/relay/#devices) · [节点映射](https://richardxrz.github.io/arm-controller/relay/#mapping) · [工作台布局](https://richardxrz.github.io/arm-controller/relay/#layout) · [交接示例](https://richardxrz.github.io/arm-controller/relay/#handoff)
+[Ubuntu 22.04 / 24.04 试用说明](Ubuntu%20试用.md) · [Linux 构建记录](https://github.com/Richardxrz/arm-controller/actions/workflows/relay-ubuntu.yml)
+
+**0.29 在线试用**　[分享前检查](https://richardxrz.github.io/arm-controller/relay/#share) · [扩展中心](https://richardxrz.github.io/arm-controller/relay/#extensions) · [视频观察](https://richardxrz.github.io/arm-controller/relay/#video) · [联合回放](https://richardxrz.github.io/arm-controller/relay/#sync) · [版本与更新](https://richardxrz.github.io/arm-controller/relay/#versions) · [采集诊断](https://richardxrz.github.io/arm-controller/relay/#diagnostics) · [设备与来源](https://richardxrz.github.io/arm-controller/relay/#devices) · [节点映射](https://richardxrz.github.io/arm-controller/relay/#mapping) · [工作台布局](https://richardxrz.github.io/arm-controller/relay/#layout) · [交接示例](https://richardxrz.github.io/arm-controller/relay/#handoff)
+
+[个人布局](Relay.html#layout) · [使用方法](使用说明.html#personal) · [布局示例](检查图/个人布局.jpg)
+
+可以把常用排列保存成最多 8 套个人布局。点名称先预览，点「应用布局」后生效。工程携带已应用的排列，个人名称和节点位置留在本机。
 
 [分享前检查](Relay.html#share) · [分享说明](使用说明.html#share) · [检查界面](检查图/分享前检查.jpg)
 

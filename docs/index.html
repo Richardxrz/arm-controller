@@ -4,13 +4,13 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="theme-color" content="#faf8fa">
-<meta name="description" content="直接打开 Relay 0.28.0 在线工作台。可分享工程副本、定制环境卡片、预览视频或核对多机记录。支持 Windows 和 Mac 浏览器。">
-<meta property="og:title" content="Relay 0.28.0 · 六轴机械臂工作台">
+<meta name="description" content="直接打开 Relay 0.29.0 在线工作台。可分享工程副本、定制环境卡片、预览视频或核对多机记录。支持 Windows、Mac 和 Linux 浏览器。">
+<meta property="og:title" content="Relay 0.29.0 · 六轴机械臂工作台">
 <meta property="og:description" content="核对采样间隔和序号异常，分享只读快照、录制和工程。">
-<meta property="og:image" content="https://richardxrz.github.io/arm-controller/asset/relay-0.28.0.jpg">
+<meta property="og:image" content="https://richardxrz.github.io/arm-controller/asset/relay-0.29.0.jpg">
 <meta property="og:image:width" content="1440">
 <meta property="og:image:height" content="900">
-<title>Relay 0.28.0 · 六轴机械臂工作台</title>
+<title>Relay 0.29.0 · 六轴机械臂工作台</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 40'%3E%3Crect width='40' height='40' rx='10' fill='%231d1c25'/%3E%3Cpath fill='%23ffecf6' d='M5 30 16 10h8L13 30zM16 30l11-20h8L24 30zM27 30l4-7 4 7z'/%3E%3C/svg%3E">
 <style>
 *{box-sizing:border-box}
@@ -97,7 +97,7 @@ footer div:first-child{flex-basis:100%}
 <header class="wrap">
   <div class="identity">
     <svg viewBox="0 0 40 36" aria-hidden="true"><path d="M1 31 15.2 5h8.1L9.1 31Z M13 31 27.2 5h8.1L21.1 31Z M25 31l6.8-12.5 6.7 12.5Z"/></svg>
-    Relay <span class="version">0.28.0</span>
+    Relay <span class="version">0.29.0</span>
   </div>
   <nav aria-label="项目导航">
     <a href="relay/#versions">版本与更新</a>
@@ -110,15 +110,15 @@ footer div:first-child{flex-basis:100%}
     <div>
       <p class="overline">RM2027 · Relay 在线版</p>
       <h1 id="headline">六轴机械臂<br>工作台</h1>
-      <p class="copy">预览六轴姿态，核对输入和多机记录。把工程交给队友前，先检查名称和依据说明，另存隐藏这些文字的副本。</p>
+      <p class="copy">按自己的习惯排列面板，预览六轴姿态、核对输入和多机记录。把工程交给队友时，保留已应用的排列。</p>
       <div class="buttons">
         <a class="action primary" href="relay/">打开工作台<svg aria-hidden="true"><use href="#go"/></svg></a>
         <a class="action" href="relay/#sync"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 5h6m3 0h9M3 12h12m3 0h3M3 19h3m3 0h12M9 3v4m6 3v4m-9 3v4"/></svg>联合回放</a>
       </div>
-      <p class="hint"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 11v5m0-9v.5"/></svg><span>Windows 和 Mac 均可在线使用，无需安装</span></p>
+      <p class="hint"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 11v5m0-9v.5"/></svg><span>Windows、Mac 和 Linux 均可在线使用</span></p>
     </div>
-    <a class="preview" href="relay/" aria-label="打开 Relay 0.28.0 工作台">
-      <img src="asset/relay-0.28.0.jpg" width="1440" height="900" fetchpriority="high" alt="Relay 工作台中的六轴预览、实时波形与关节监视">
+    <a class="preview" href="relay/" aria-label="打开 Relay 0.29.0 工作台">
+      <img src="asset/relay-0.29.0.jpg" width="1440" height="900" fetchpriority="high" alt="Relay 工作台中的六轴预览、实时波形与关节监视">
     </a>
   </section>
   <nav class="links" aria-label="工作台快捷入口">
@@ -136,7 +136,7 @@ footer div:first-child{flex-basis:100%}
     </a>
     <a href="relay/#layout">
       <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="3"/><path d="M15 4v16M3 15h12"/></svg>
-      <span><strong>工作台布局</strong><small>切换五种工作空间</small></span><svg aria-hidden="true"><use href="#out"/></svg>
+      <span><strong>工作台布局</strong><small>保存与切换个人布局</small></span><svg aria-hidden="true"><use href="#out"/></svg>
     </a>
   </nav>
 </main>
@@ -160,6 +160,7 @@ footer div:first-child{flex-basis:100%}
     <a href="demo/">原版演示</a>
     <a href="demo/arm3d.html">原版三维姿态</a>
     <a href="https://github.com/Richardxrz/arm-controller#本机启动">本机串口连接</a>
+    <a href="https://github.com/Richardxrz/arm-controller/blob/main/relay/Ubuntu%20试用.md">Ubuntu 试用</a>
     <a href="https://github.com/Richardxrz/arm-controller/actions/workflows/relay-desktop.yml">Mac 试用构建</a>
     <a href="relay-versions.json" download>版本清单</a>
     <a href="https://github.com/Richardxrz/arm-controller/tree/main/relay/project/notices">第三方声明</a>

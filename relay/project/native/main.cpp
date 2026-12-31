@@ -26,6 +26,13 @@
 #include "stream.h"
 #include "port_observer.h"
 
+#if defined(Q_OS_LINUX) && !defined(Q_OS_ANDROID)
+#include "linux_storage.hpp"
+#include <QLabel>
+#include <QPalette>
+#include <memory>
+#endif
+
 #ifdef Q_OS_WIN
 #include <windows.h>
 #include <dwmapi.h>
@@ -663,10 +670,27 @@ int main(int argc,char **argv){
     QApplication::setAttribute(Qt::AA_ShareOpenGLContexts);
     QApplication app(argc,argv);
     app.setApplicationName(QStringLiteral("Relay"));
+#if defined(Q_OS_LINUX) && !defined(Q_OS_ANDROID)
+    app.setDesktopFileName(QStringLiteral("relay-workbench"));
+#endif
     app.setApplicationVersion(QStringLiteral(RELAY_VERSION));
     app.setWindowIcon(QIcon(QStringLiteral(":/brand/relay.png")));
     LocalResources resources;
     const bool verifying=app.arguments().contains("--verify");
+#if defined(Q_OS_LINUX) && !defined(Q_OS_ANDROID)
+    // --verify 沿用原先的独立配置，不查询或创建本机存档目录。
+    std::optional<relay::linux_storage::Paths> storage;
+    if(!verifying)
+        storage=relay::linux_storage::prepare(QStandardPaths::writableLocation(QStandardPaths::AppLocalDataLocation));
+    const bool temporary=!verifying&&!storage;
+    auto profileOwner=temporary?std::make_unique<QWebEngineProfile>():
+        std::make_unique<QWebEngineProfile>(verifying?QString():QStringLiteral("RelayLocal"));
+    auto &profile=*profileOwner;
+    if(storage){
+        profile.setPersistentStoragePath(storage->library);
+        profile.setCachePath(storage->cache);
+    }
+#else
     QWebEngineProfile profile(verifying?QString():QStringLiteral("RelayLocal"));
     if(!verifying){
 #ifdef Q_OS_WIN
@@ -677,10 +701,24 @@ int main(int argc,char **argv){
         profile.setPersistentStoragePath(QDir::cleanPath(data+QStringLiteral("/library")));
         profile.setCachePath(QDir::cleanPath(data+QStringLiteral("/cache")));
     }
+#endif
     profile.setUrlRequestInterceptor(&resources);
     profile.setHttpCacheType(QWebEngineProfile::MemoryHttpCache);
     profile.setPersistentCookiesPolicy(QWebEngineProfile::NoPersistentCookies);
     Workbench window(&profile);
+#if defined(Q_OS_LINUX) && !defined(Q_OS_ANDROID)
+    if(temporary){
+        auto *notice=new QLabel(QStringLiteral("临时会话 · 本机存档目录不可用，关闭后不会保留本次存档。请在关闭前从「项目与存档」导出 .relay 文件。"),&window);
+        notice->setTextFormat(Qt::PlainText);
+        notice->setAlignment(Qt::AlignCenter);
+        notice->setWordWrap(true);
+        notice->setMargin(8);
+        notice->setBackgroundRole(QPalette::Highlight);
+        notice->setForegroundRole(QPalette::HighlightedText);
+        notice->setAutoFillBackground(true);
+        window.setMenuWidget(notice);
+    }
+#endif
     auto page=window.view->page();
     auto settings=page->settings();
     settings->setAttribute(QWebEngineSettings::LocalContentCanAccessRemoteUrls,false);

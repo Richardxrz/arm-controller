@@ -72,13 +72,19 @@ class PagesTest(unittest.TestCase):
         entry = folder / "index.html"
         current = entry.read_text(encoding="utf8")
         entry.write_text(current.replace(f'name="relay-version" content="{pages.VERSION}"',
-                                         'name="relay-version" content="0.27.0"'), encoding="utf8")
-        old = web.inspect_web(folder, previous_version="0.27.0")
+                                         'name="relay-version" content="0.28.0"'), encoding="utf8")
+        # 旧资源必须与旧版号配对。只改入口文字无法混入新资源。
+        with patch.object(web, "WEB", folder):
+            with self.assertRaisesRegex(ValueError, "未允许"):
+                web.public_files(previous=True)
+        next(folder.glob("assets/SourcePin-*.css")).unlink()
+        next(folder.glob("assets/SourcePin-*.js")).rename(folder / "assets/Deferred-001122334455.js")
+        old = web.inspect_web(folder, layout=web.LAYOUT_028, previous_version="0.28.0")
         self.assertIn("index.html", old)
-        with self.assertRaisesRegex(ValueError, "快照与源码版本不同"):
+        with self.assertRaisesRegex(ValueError, "未允许"):
             web.inspect_web(folder)
         with self.assertRaisesRegex(ValueError, "快照与源码版本不同"):
-            web.inspect_web(folder, previous_version="0.0.1")
+            web.inspect_web(folder, layout=web.LAYOUT_028, previous_version="0.0.1")
         with patch.object(web, "WEB", folder):
             with self.assertRaisesRegex(ValueError, "校验失败"):
                 web.public_files(previous=True)
@@ -102,6 +108,8 @@ class PagesTest(unittest.TestCase):
         self.assertIn('class="action primary" href="relay/"', home)
         for key in ("share", "extensions", "video", "sync", "versions", "project", "handoff", "diagnostics", "devices", "mapping", "layout", "library", "replay", "smooth", "gamepad-demo", "controller-demo", "logs-demo"):
             self.assertIn(f'href="relay/#{key}"', home)
+        self.assertIn('href="https://github.com/Richardxrz/arm-controller/blob/main/relay/Ubuntu%20试用.md"', home)
+        self.assertIn("Windows、Mac 和 Linux 均可在线使用", home)
         self.assertNotIn(".exe", home)
         self.assertNotIn("archive/refs/heads", home)
         self.assertIn("/releases/tag/relay-v0.21.0", home)
@@ -112,7 +120,7 @@ class PagesTest(unittest.TestCase):
         self.assertIn(f'<span class="version">{pages.VERSION}</span>', home)
         self.assertIn("输入观察", home)
         self.assertEqual(json.loads((web.APP / "package.json").read_text(encoding="utf8"))["version"], pages.VERSION)
-        for older in ("0.17.0", "0.18.0", "0.21.0", "0.22.0", "0.23.0", "0.24.0", "0.25.0", "0.26.0", "0.27.0"):
+        for older in ("0.17.0", "0.18.0", "0.21.0", "0.22.0", "0.23.0", "0.24.0", "0.25.0", "0.26.0", "0.27.0", "0.28.0"):
             name = f"asset/relay-{older}.jpg"
             self.assertEqual((self.out / name).read_bytes(), (pages.PAGES / name).read_bytes())
         self.assertIn(f"新版 Relay {pages.VERSION}", (self.out / "demo/index.html").read_text(encoding="utf8"))
@@ -120,7 +128,7 @@ class PagesTest(unittest.TestCase):
     def test_require_diagnostic_and_cooperation_chunks_and_current_cover(self) -> None:
         folder = self.out.parent / "missing-panel"
         shutil.copytree(web.WEB, folder)
-        for group in ("Diagnostics", "Cooperation", "VideoPanel", "ExtensionCenter"):
+        for group in ("Diagnostics", "Cooperation", "VideoPanel", "ExtensionCenter", "SourcePin"):
             for kind in ("js", "css"):
                 with self.subTest(group=group, kind=kind):
                     chunk = next(folder.glob("assets/" + group + "-*." + kind))

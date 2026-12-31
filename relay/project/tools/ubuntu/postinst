@@ -1,0 +1,10 @@
+#!/bin/sh
+set -eu
+# 只加载随此包提供的两个精确路径，不改系统全局设置。
+if [ "$1" = configure ] && [ -x /usr/sbin/apparmor_parser ] &&
+   [ -r /sys/module/apparmor/parameters/enabled ] &&
+   grep -qs '^Y' /sys/module/apparmor/parameters/enabled &&
+   [ -d /sys/kernel/security/apparmor ] && [ -r /etc/apparmor.d/relay-workbench ]; then
+    /usr/sbin/apparmor_parser -r -T /etc/apparmor.d/relay-workbench
+fi
+exit 0
