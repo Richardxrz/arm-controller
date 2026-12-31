@@ -276,6 +276,24 @@ class MacTests(unittest.TestCase):
         self.assertEqual(m.read(self.folder/'verify-failure.json'),{'exitCode':8,'stage':'cad'})
         self.assertFalse((self.folder/'unexpected.json').exists())
 
+    def test_explicit_software_verification_is_scoped_and_real(self):
+        def run(log, args, cwd, env, timeout):
+            self.assertEqual(args[-1], '--verify')
+            self.assertEqual(env.get('QTWEBENGINE_CHROMIUM_FLAGS'), '--disable-gpu --disable-webgl')
+            reports(cwd)
+            report = cwd/'relay-qa.json'
+            m.store(report,{**m.read(report),'renderer':renderer})
+        for renderer in ('webgl','cpu'):
+            work = self.folder/renderer
+            work.mkdir()
+            with patch.object(m,'invoke',side_effect=run):
+                if renderer == 'cpu':
+                    proof = m.smoke(self.app,work,work/'verify.log',VERSION,True)
+                    self.assertEqual((proof['graphics'], proof['renderer']), ('software','cpu'))
+                else:
+                    with self.assertRaisesRegex(ValueError,'CPU'):
+                        m.smoke(self.app,work,work/'verify.log',VERSION,True)
+
     def test_invoke_handles_timeout_without_external_process(self):
         with patch.object(subprocess,'run',side_effect=subprocess.TimeoutExpired('fixture',90)), \
                 self.assertRaisesRegex(RuntimeError,'超过 90 秒'):
@@ -326,6 +344,7 @@ class MacTests(unittest.TestCase):
                         self.assertIn('离线 验收',args[0].parts)
                         self.assertTrue(Path(env['HOME']).is_relative_to(cwd))
                         self.assertEqual(timeout,90)
+                        self.assertNotIn('QTWEBENGINE_CHROMIUM_FLAGS',env)
                         reports(cwd)
                     elif log.name == 'dmg.log':
                         self.assertEqual(args[1],'create')

@@ -32,7 +32,7 @@ class DistributionTest(unittest.TestCase):
         self.proof = dict(complete=True, arch=self.arch, version=self.version, signing="ad-hoc",
                           signatureVerified=True, notarized=False, serialPort=True,
                           dmgCheck="hdiutil verify", zipVerified=True, profile=dict(qt="6.10.3",arch=self.arch),
-                          ctest=list(range(8)), verify=dict(reports=4, observations=6),
+                          ctest=list(range(8)), verify=dict(reports=4, observations=6,graphics="software",renderer="cpu"),
                           sha256={self.name:sha256(b"synthetic").hexdigest()}, systemPath="unlisted")
         self.platform = dict(platform="macos",architecture="arm64",appVersion=self.version,qtVersion="6.10.3",serialPort=True)
         self.checked = dict(ok=True, platformChecked=True, platformInfo=self.platform)
@@ -59,7 +59,7 @@ class DistributionTest(unittest.TestCase):
     def test_mac_incomplete_and_unverified(self):
         for key, bad in [("complete",False),("signing","unknown"),("version","0.23.0"),("signatureVerified",False),
                          ("serialPort",False),("dmgCheck",None),("zipVerified",False),("ctest",[]),
-                         ("verify",dict(reports=3)),("arch","x86_64"),("notarized",True)]:
+                         ("verify",dict(reports=3)),("verify",dict(reports=4, observations=6,graphics="software",renderer="webgl")),("arch","x86_64"),("notarized",True)]:
             old = self.proof[key]
             self.proof[key] = bad
             with self.subTest(key=key), self.assertRaises(ValueError):
@@ -97,6 +97,7 @@ class DistributionTest(unittest.TestCase):
         self.assertEqual(text.count("uses: "),len(re.findall(r"uses: actions/[\w-]+@[0-9a-f]{40}\b",text)))
         self.assertIn("path: ${{ runner.temp }}/relay-download/",text)
         self.assertNotIn("--makensis",text)
+        self.assertIn('if [[ "$arch" == arm64 ]]; then set -- --verify-software; fi',text)
 
     def test_build_tool_hashes(self):
         lock=(LAB/"qt-build-requirements.txt").read_text(encoding="utf8").replace("\\\n","")

@@ -31,6 +31,10 @@ def package(source: Path, output: Path, version: str, arch: str, revision: str):
     need(item.get("serialPort") is True and item.get("dmgCheck") == "hdiutil verify" and item.get("zipVerified") is True, "模块或归档检查不完整")
     need(item["profile"]["qt"] == "6.10.3" and item["profile"]["arch"] == arch, "工具链不一致")
     need(item["verify"].get("reports") == 4 and item["verify"].get("observations") == 6 and len(item["ctest"]) >= 8, "缺少 UI 或原生自测结果")
+    graphics = item["verify"].get("graphics")
+    renderer = item["verify"].get("renderer")
+    need(graphics in ("default","software") and renderer in ("cpu","webgl") and
+         (graphics != "software" or renderer == "cpu"), "缺少可信的图形验证结果")
     reports = list((source / "logs").glob("run-*/project-qa.json"))
     need(len(reports) == 1, "托管构建须使用新目录")
     checks = json.loads(reports[0].read_text(encoding="utf8"))
@@ -46,16 +50,19 @@ def package(source: Path, output: Path, version: str, arch: str, revision: str):
     # 只提交本次下载涉及的字段。日志、设备数据及工作机路径不随包上传。
     proof = dict(version=version, architecture=arch, revision=revision, qt=expected["qtVersion"],
                  signedWith="ad-hoc", notarized=False, tests=len(item["ctest"]), nativeChecks=4,
-                 verifiedDmg=True, files={name:item["sha256"][name]})
+                 verifiedDmg=True, verificationMode=graphics, renderer=renderer, files={name:item["sha256"][name]})
     summary = output / "receipt.json"
     summary.write_text(json.dumps(proof, indent=2) + "\n", encoding="utf8")
     about = output / "先读我.txt"
+    graphics_note = ("本次托管自测使用 CPU 绘制，未验证硬件加速。正常启动仍使用系统默认图形模式。"
+                     if graphics == "software" else "本次托管自测使用默认图形配置。")
     about.write_text(
         f"Relay {version} · macOS {arch} · 原生试用版\n"
         "先完整解压。请在这个目录运行 shasum -a 256 -c SHA256SUMS.txt 核对下载内容。\n"
         "双击磁盘映像，保留其中的 Relay.app 及随附说明，勿覆盖以前的应用或原工程。\n"
         "应用使用本机临时签名，没有 Developer ID 签名，未经 Apple 公证。\n"
         "若 macOS 阻止运行，请使用网页版 https://richardxrz.github.io/arm-controller/relay/ 。\n"
+        f"{graphics_note}\n"
         "验证基于合成数据，未测试你的外设。版本信息见工作台底栏。\n"
         f"对应源码 https://github.com/Richardxrz/arm-controller/tree/{revision}/relay\n", encoding="utf8")
     (output / "SHA256SUMS.txt").write_text(

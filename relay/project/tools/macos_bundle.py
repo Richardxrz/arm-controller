@@ -283,19 +283,31 @@ def invoke(log, argv, cwd, env, timeout=1200):
             raise RuntimeError(f'无法启动 {Path(argv[0]).name}，{exc.strerror}') from exc
 
 
-def smoke(bundle, work, log, version):
+def smoke(bundle, work, log, version, software=False):
     # 仅使用新解压的本机构建，--verify 在应用内启用临时配置和 TEST-CSV 内存端口。
     qa = work/'本机自测'
     qa.mkdir()
+    env = isolated_env(qa)
+    # 无可用 GPU 的托管机可独立验证 CPU 路径。只传给隔离测试进程，不改动应用或用户设置。
+    if software:
+        env['QTWEBENGINE_CHROMIUM_FLAGS'] = '--disable-gpu --disable-webgl'
+    print('隔离复验图形模式', '软件绘制' if software else '系统默认', flush=True)
+    completed = []
     try:
-        invoke(log, [bundle/'Contents/MacOS/Relay','--verify'], qa, isolated_env(qa), timeout=90)
+        invoke(log, [bundle/'Contents/MacOS/Relay','--verify'], qa, env, timeout=90)
     finally:
         # 仅保留本次自测的合成摘要，出错时也可定位最后一个通过的阶段。
         for name in ('relay-qa.json','cad-qa.json','loads-qa.json','project-qa.json','verify-failure.json'):
             file = qa/name
             if file.is_file() and not file.is_symlink() and file.stat().st_size <= 1024*1024:
                 shutil.copyfile(file, log.parent/name)
-    return qa_results(qa, version)
+                completed.append(name)
+        print('隔离复验报告', ', '.join(completed) or '未生成', flush=True)
+    result = qa_results(qa, version)
+    if software:
+        require(result['renderer'] == 'cpu', '未实际进入 CPU 绘制模式')
+    print('实际绘制路径', result['renderer'], flush=True)
+    return {**result, 'graphics':'software' if software else 'default'}
 
 
 def verify_signature(bundle, work, logs, env):
@@ -405,7 +417,7 @@ def verify_unpacked(unpack, name, original):
     return restored/'Relay.app'
 
 
-def checked_package(project, out, work, logs, profile, app, serial, passed, dmg):
+def checked_package(project, out, work, logs, profile, app, serial, passed, dmg, software=False):
     version, arch = profile['version'],profile['arch']
     name = f'Relay-{version}-macOS-{arch}'
     candidate = work/name
@@ -424,7 +436,7 @@ def checked_package(project, out, work, logs, profile, app, serial, passed, dmg)
     restored = verify_unpacked(unpack, name, original)
     components = audit(restored, profile, serial)
     verify_signature(restored, work, logs, env)
-    qa = smoke(restored, work, logs/'verify.log', version)
+    qa = smoke(restored, work, logs/'verify.log', version, software)
     files = [archive]
     if dmg:
         print('[6/6] 创建并验证只读 DMG 镜像', flush=True)
@@ -452,10 +464,11 @@ def arguments(argv):
     parser.add_argument('--arch', choices=ARCHES, help='默认使用本机原生架构')
     parser.add_argument('--output', type=Path, default=PROJECT/'build-macos', help='输出目录，默认 project/build-macos')
     parser.add_argument('--dmg', action='store_true', help='额外生成并验证 DMG，未公证')
+    parser.add_argument('--verify-software', action='store_true', help='仅在隔离复验中使用 CPU 绘制，应用仍使用系统默认图形模式')
     parser.add_argument('--inspect', action='store_true', help='仅核对工程输入，可在非 Mac 系统执行')
     parser.add_argument('--profile', type=Path, help='可选。要求工具链和工程输入与已核对的 receipt.json 一致')
     args = parser.parse_args(argv)
-    if args.inspect and (args.dmg or args.profile):
+    if args.inspect and (args.dmg or args.profile or args.verify_software):
         parser.error('--inspect 不构建产物，请单独运行')
     return args
 
@@ -482,7 +495,7 @@ def main(argv):
     with workspace(out) as (work, logs):
         print('构建日志',logs,flush=True)
         app, serial, passed = build_app(PROJECT,qt,profile,work,logs)
-        checked_package(PROJECT,out,work,logs,profile,app,serial,passed,args.dmg)
+        checked_package(PROJECT,out,work,logs,profile,app,serial,passed,args.dmg,args.verify_software)
     print('本机验收通过，采用临时签名，未公证。')
     print('应用',out/'Relay.app')
     print('下载文件与回执',out/'artifacts')

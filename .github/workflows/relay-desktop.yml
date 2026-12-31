@@ -72,7 +72,10 @@ jobs:
           test -x "$qt/bin/macdeployqt"
           test -f "$qt/lib/cmake/Qt6SerialPort/Qt6SerialPortConfig.cmake"
           out="$RUNNER_TEMP/relay-macos"
-          sh relay/project/tools/build-macos.sh "$qt" --arch "$arch" --output "$out" --dmg
+          # ARM 托管机的共享图像服务可能不可用，仅隔离自测选 CPU，不改变交付的应用。
+          set --
+          if [[ "$arch" == arm64 ]]; then set -- --verify-software; fi
+          sh relay/project/tools/build-macos.sh "$qt" --arch "$arch" --output "$out" --dmg "$@"
           python relay/lab/stage_macos.py "$out" "$RUNNER_TEMP/relay-download" "$arch" "$GITHUB_SHA"
           (cd "$RUNNER_TEMP/relay-download" && shasum -a 256 -c SHA256SUMS.txt)
 
